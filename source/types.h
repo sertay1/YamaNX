@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <cstdint>
+#include "patch_management.hpp"
 
 // ─── Veri Modeli ────────────────────────────────────────────────
 struct Patch {
@@ -16,6 +17,8 @@ struct Patch {
     bool is_installed  = false;
     bool game_installed = false;
     bool is_favorited = false;
+    PatchManagement::Files patch_files = PatchManagement::Files::Untracked;
+    PatchManagement::Storage game_storage = PatchManagement::Storage::Unknown;
 };
 
 // ─── Sıralama Modları ───────────────────────────────────────────
@@ -30,4 +33,4 @@ enum SortMode {
 
 // ─── Uygulama Durumları ─────────────────────────────────────────
 enum AppState  { STATE_TUM_YAMALAR, STATE_YENI_EKLENENLER, STATE_YUKLU_YAMALAR, STATE_FAVORILER, STATE_HAKKINDA, STATE_AYARLAR };
-enum ModalType { MODAL_NONE, MODAL_GAME_INFO, MODAL_DOWNLOADING, MODAL_UPDATE_AVAILABLE, MODAL_UPDATE_DOWNLOADING, MODAL_SORT, MODAL_SHORTCUT_INFO, MODAL_APPLET_WARNING };
+enum ModalType { MODAL_NONE, MODAL_GAME_INFO, MODAL_DOWNLOADING, MODAL_UPDATE_AVAILABLE, MODAL_UPDATE_DOWNLOADING, MODAL_SORT, MODAL_SHORTCUT_INFO, MODAL_APPLET_WARNING, MODAL_REMOVE_PATCH };
