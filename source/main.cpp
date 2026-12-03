@@ -29,6 +29,7 @@
 extern "C" { mode_t umask(mode_t mask) { return 022; } }
 
 #include "types.h"
+#include "patch_management.hpp"
 #include "updater.hpp"
 #include "home_menu_installer.hpp"
 
@@ -51,6 +52,23 @@ void filterPatches();
 
 // --- Favorites and Sorting Globals & Helpers ---
 static std::set<std::string> g_favorites;
+static std::set<std::string> g_hiddenInstalled;
+static bool showHiddenInstalled = false;
+static const char* hiddenDir = "sdmc:/config/YamaNX/hidden_installed";
+
+static void loadHiddenInstalled() {
+    g_hiddenInstalled = PatchManagement::loadHidden(hiddenDir);
+}
+
+static bool setHiddenInstalled(const std::string& id, bool hide) {
+    mkdir("sdmc:/config", 0777);
+    mkdir("sdmc:/config/YamaNX", 0777);
+    mkdir(hiddenDir, 0777);
+    if (!PatchManagement::setHidden(hiddenDir, id, hide)) return false;
+    if (hide) g_hiddenInstalled.insert(id);
+    else g_hiddenInstalled.erase(id);
+    return true;
+}
 static SortMode currentSortMode = SORT_NAME_ASC;
 static int sortModalSelection = 0;
 
@@ -309,6 +327,7 @@ static void createShortcutNsp() {
 
 // --- globals ---
 std::vector<Patch> all_patches;
+static int catalogPatchCount = 0;
 
 std::atomic<float> splashProgress(0.0f);
 std::string splashStatusText = "Başlatılıyor...";
@@ -427,10 +446,12 @@ static std::string getDownloadStatus() {
     return downloadStatusText;
 }
 
-bool checkInstalled(const std::string& title_id) {
-    std::string manifestPath = "sdmc:/atmosphere/contents/" + title_id + "/YamaNX_manifest.txt";
+static void refreshPatchFiles(Patch& p) {
+    const auto state = PatchManagement::inspect("sdmc:/atmosphere", p.title_id);
     struct stat st;
-    return stat(manifestPath.c_str(), &st) == 0;
+    p.is_installed = PatchManagement::validTitleId(p.title_id) &&
+        stat(PatchManagement::manifestPath("sdmc:/atmosphere", p.title_id).c_str(), &st) == 0;
+    p.patch_files = state;
 }
 
 std::string getDeviceGameVersion(const std::string& title_id_str) {
@@ -493,60 +514,9 @@ void removeDir(const std::string& path) {
     fsdevDeleteDirectoryRecursively(path.c_str());
 }
 
-// Boş bir klasörü siler (içi doluysa dokunmaz)
-static void removeIfEmptyDir(const std::string& path) {
-    DIR* d = opendir(path.c_str());
-    if (!d) return;
-    bool empty = true;
-    struct dirent* ent;
-    while ((ent = readdir(d)) != NULL) {
-        if (strcmp(ent->d_name, ".") != 0 && strcmp(ent->d_name, "..") != 0) {
-            empty = false; break;
-        }
-    }
-    closedir(d);
-    if (empty) rmdir(path.c_str());
-}
-
-void removePatchByManifest(const std::string& title_id) {
-    std::string manifestPath = "sdmc:/atmosphere/contents/" + title_id + "/YamaNX_manifest.txt";
-    FILE* mf = fopen(manifestPath.c_str(), "r");
-    if (!mf) return; // Manifest yoksa yapacak bir şey yok
-
-    std::vector<std::string> files;
-    char line[1024];
-    while (fgets(line, sizeof(line), mf)) {
-        size_t len = strlen(line);
-        while (len > 0 && (line[len-1] == '\n' || line[len-1] == '\r')) line[--len] = '\0';
-        if (len > 0) files.push_back(std::string(line));
-    }
-    fclose(mf);
-
-    // Tüm dosyaları sil, üst klasörleri topla
-    std::set<std::string> dirs;
-    for (const auto& f : files) {
-        remove(f.c_str());
-        size_t pos = f.find('/', 7); // sdmc:/ sonrasından başla
-        while (pos != std::string::npos) {
-            dirs.insert(f.substr(0, pos));
-            pos = f.find('/', pos + 1);
-        }
-    }
-
-    // Manifest'i sil
-    remove(manifestPath.c_str());
-
-    // Boş klasörleri derinlikten yüzeye doğru temizle
-    std::vector<std::string> sortedDirs(dirs.begin(), dirs.end());
-    std::sort(sortedDirs.begin(), sortedDirs.end(), [](const std::string& a, const std::string& b) {
-        return a.length() > b.length();
-    });
-    for (const auto& d : sortedDirs) {
-        removeIfEmptyDir(d);
-    }
-
-    // titleID klasörü de boşsa kaldır
-    removeIfEmptyDir("sdmc:/atmosphere/contents/" + title_id);
+// Remove only paths recorded by YamaNX; preserve the manifest on failure.
+static bool removePatchByManifest(const std::string& title_id) {
+    return PatchManagement::uninstall("sdmc:/atmosphere", title_id);
 }
 
 // Advance bytePos by one UTF-8 codepoint, return new position
@@ -634,26 +604,58 @@ std::string normalizeString(const std::string& str) {
 }
 
 // Refresh installed status for all patches (only call when needed, not on every filter)
-void refreshInstallStatus() {
-    std::set<std::string> installed_games_cache;
-    s32 total_out = 0;
-    NsApplicationRecord* records = new NsApplicationRecord[2048];
-    if (R_SUCCEEDED(nsListApplicationRecord(records, 2048, 0, &total_out))) {
-        for (s32 i = 0; i < total_out; i++) {
-            char hex[32];
-            sprintf(hex, "%016lX", records[i].application_id);
-            std::string id_str = hex;
-            std::transform(id_str.begin(), id_str.end(), id_str.begin(), ::tolower);
-            installed_games_cache.insert(id_str);
+static PatchManagement::Storage gameStorage(u64 id) {
+    using Storage = PatchManagement::Storage;
+    // Only the base application determines where the game resides (not DLC/updates).
+    Storage best = Storage::Unknown;
+    NsApplicationContentMetaStatus entries[32];
+    for (s32 offset = 0; ; ) {
+        s32 count = 0;
+        if (R_FAILED(nsListApplicationContentMetaStatus(id, offset, entries, 32, &count)))
+            return Storage::Unknown;
+        for (s32 i = 0; i < count; ++i) {
+            if (entries[i].meta_type != NcmContentMetaType_Application) continue;
+            switch (entries[i].storageID) {
+                case NcmStorageId_SdCard: return Storage::SD;
+                case NcmStorageId_BuiltInUser: best = Storage::NAND; break;
+                case NcmStorageId_GameCard:
+                    if (best != Storage::NAND) best = Storage::GameCard;
+                    break;
+                case NcmStorageId_None:
+                    if (best == Storage::Unknown) best = Storage::Absent;
+                    break;
+                default: break;
+            }
         }
+        if (count < 32) return best;
+        offset += count;
     }
-    delete[] records;
+}
 
+void refreshInstallStatus() {
+    std::set<std::string> installedGames;
+    bool scanOK = true;
+    NsApplicationRecord records[128];
+    for (s32 offset = 0; ; ) {
+        s32 count = 0;
+        if (R_FAILED(nsListApplicationRecord(records, 128, offset, &count))) {
+            scanOK = false;
+            break;
+        }
+        for (s32 i = 0; i < count; ++i) {
+            char hex[32];
+            snprintf(hex, sizeof(hex), "%016llX", (unsigned long long)records[i].application_id);
+            installedGames.insert(hex);
+        }
+        if (count < 128) break;
+        offset += count;
+    }
     for (auto& p : all_patches) {
-        p.is_installed = checkInstalled(p.title_id);
-        std::string t_id = p.title_id;
-        std::transform(t_id.begin(), t_id.end(), t_id.begin(), ::tolower);
-        p.game_installed = installed_games_cache.count(t_id) > 0;
+        refreshPatchFiles(p);
+        p.game_installed = installedGames.count(p.title_id) > 0;
+        p.game_storage = p.game_installed
+            ? (p.is_installed ? gameStorage(strtoull(p.title_id.c_str(), nullptr, 16)) : PatchManagement::Storage::Unknown)
+            : (scanOK ? PatchManagement::Storage::Absent : PatchManagement::Storage::Unknown);
     }
 }
 
@@ -664,8 +666,11 @@ void filterPatches() {
     if (!searchQuery.empty()) nSearch = normalizeString(searchQuery);
     
     for (auto& p : all_patches) {
+        if (p.original_index < 0 && (currentState != STATE_YUKLU_YAMALAR || !p.is_installed)) continue;
         if ((currentState == STATE_TUM_YAMALAR || currentState == STATE_YENI_EKLENENLER) && isOfflineMode) continue;
-        if (currentState == STATE_YUKLU_YAMALAR && !p.is_installed && !p.game_installed) continue;
+        if (currentState == STATE_YUKLU_YAMALAR &&
+            !PatchManagement::visible(p.is_installed, p.game_installed,
+                g_hiddenInstalled.count(p.title_id) > 0, showHiddenInstalled)) continue;
         if (currentState == STATE_FAVORILER && !p.is_favorited) continue;
         if (!searchQuery.empty()) {
             if (p.normalized_name.find(nSearch) == std::string::npos) continue;
@@ -689,9 +694,8 @@ void filterPatches() {
 
     if (currentState == STATE_YUKLU_YAMALAR) {
         std::stable_sort(filtered_patches.begin(), filtered_patches.end(), [](const Patch& a, const Patch& b) {
-            bool a_needs_patch = a.game_installed && !a.is_installed;
-            bool b_needs_patch = b.game_installed && !b.is_installed;
-            return a_needs_patch && !b_needs_patch;
+            return PatchManagement::priority(a.is_installed, a.patch_files, a.game_storage) <
+                   PatchManagement::priority(b.is_installed, b.patch_files, b.game_storage);
         });
     }
 
@@ -978,6 +982,30 @@ void fetchPatches(const std::string& gist_url) {
 void patchFetcherFunc(void* arg) {
     fetchPatches("https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt");
     { std::lock_guard<std::mutex> lk(splashMutex); splashStatusText = "Cihazdaki oyunlar taranıyor..."; }
+    catalogPatchCount = (int)all_patches.size();
+    // Installed manifests must remain removable even when their catalog entry disappears.
+    std::set<std::string> known;
+    for (const auto& p : all_patches) known.insert(p.title_id);
+    if (DIR* dir = opendir("sdmc:/atmosphere/contents")) {
+        while (auto* entry = readdir(dir)) {
+            std::string id = entry->d_name;
+            if (!PatchManagement::validTitleId(id)) continue;
+            std::transform(id.begin(), id.end(), id.begin(), ::toupper);
+            if (known.count(id)) continue;
+            Patch p;
+            p.title_id = id;
+            refreshPatchFiles(p);
+            if (!p.is_installed) continue;
+            p.name = "Yama " + id;
+            p.normalized_name = normalizeString(p.name);
+            p.size = "Bilinmiyor";
+            p.original_index = -1;
+            p.is_favorited = isFavorite(id);
+            all_patches.push_back(p);
+            known.insert(id);
+        }
+        closedir(dir);
+    }
     refreshInstallStatus();
     filterPatches(); // Rozetler: install durumu güncellendikten sonra listeyi yenile
     { std::lock_guard<std::mutex> lk(splashMutex); splashStatusText = "Hoş geldiniz!"; }
@@ -1687,6 +1715,7 @@ int main(int argc, char **argv) {
     }
     syncShortcutPaths();
     loadFavorites();
+    loadHiddenInstalled();
     loadSortMode();
     Updater::instance().init(argc > 0 ? argv[0] : nullptr);
     Updater::instance().checkUpdate(true);
@@ -1909,18 +1938,25 @@ int main(int argc, char **argv) {
                             }
                         }
                     } else if (currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR && canSelect) {
-                        if (touchStartY >= SCREEN_H - 45) {
+                        if (currentState == STATE_YUKLU_YAMALAR && touchStartX >= 850 &&
+                            touchStartX <= 1237 &&
+                            touchStartY >= 22 - currentScrollOffset + (int)contentOffsetY &&
+                            touchStartY <= 56 - currentScrollOffset + (int)contentOffsetY) {
+                            showHiddenInstalled = !showHiddenInstalled;
+                            selectedIndex = 0; currentScrollOffset = targetScrollOffset = 0;
+                            filterPatches();
+                        } else if (touchStartY >= SCREEN_H - 45) {
                             sortModalSelection = (int)currentSortMode;
                             activeModal = MODAL_SORT;
                         } else {
-                            int startX = 320, startY = 78 - currentScrollOffset, itemW = 210, itemH = 120;
+                            int startX = 330, startY = 78 - currentScrollOffset + (int)contentOffsetY, itemW = 210, itemH = 120;
                             for(int i=0; i<(int)filtered_patches.size(); i++) {
                                 int col = i % 4, r = i / 4;
                                 int ix = startX + col * (itemW + 25), iy = startY + r * (itemH + 70);
                                 if (touchStartX >= ix && touchStartX <= ix+itemW && touchStartY >= iy && touchStartY <= iy+itemH) {
                                     selectedIndex = i;
                                     activePatchCopy = filtered_patches[i]; hasActivePatch = true;
-                                    activePatchCopy.is_installed = checkInstalled(activePatchCopy.title_id);
+                                    refreshPatchFiles(activePatchCopy);
                                     deviceGameVersion = getDeviceGameVersion(activePatchCopy.title_id);
                                     activeModal = MODAL_GAME_INFO; break;
                                 }
@@ -1941,6 +1977,11 @@ int main(int argc, char **argv) {
                 }
             }
 
+            if ((kDown & HidNpadButton_StickR) && currentState == STATE_YUKLU_YAMALAR && canSelect) {
+                showHiddenInstalled = !showHiddenInstalled;
+                selectedIndex = 0; currentScrollOffset = targetScrollOffset = 0;
+                filterPatches();
+            }
             if (kDown & HidNpadButton_Y) {
                 if (Updater::instance().isUpdateAvailable()) {
                     activeModal = MODAL_UPDATE_AVAILABLE;
@@ -2070,7 +2111,7 @@ int main(int argc, char **argv) {
 
                 if (kDown & HidNpadButton_A && filtered_patches.size() > 0 && canSelect) {
                     activePatchCopy = filtered_patches[selectedIndex]; hasActivePatch = true;
-                    activePatchCopy.is_installed = checkInstalled(activePatchCopy.title_id);
+                    refreshPatchFiles(activePatchCopy);
                     deviceGameVersion = getDeviceGameVersion(activePatchCopy.title_id);
                     activeModal = MODAL_GAME_INFO;
                 }
@@ -2082,16 +2123,33 @@ int main(int argc, char **argv) {
                 }
             }
         } else if (activeModal == MODAL_GAME_INFO) {
-            if (kDown & HidNpadButton_B) { activeModal = MODAL_NONE; }
-            if ((kDown & HidNpadButton_X) && hasActivePatch) {
+            int bx = 320, by = 160, bw = 640;
+            bool tap = touchJustReleased && !touchMoved;
+            auto hit = [&](int x1, int y1, int x2, int y2) {
+                return tap && touchStartX >= bx+x1 && touchStartX <= bx+x2 &&
+                    touchStartY >= by+y1 && touchStartY <= by+y2;
+            };
+            if ((kDown & HidNpadButton_B) || hit(260,330,610,365) ||
+                (tap && (touchStartX < bx || touchStartX > bx+bw || touchStartY < by || touchStartY > by+400))) {
+                activeModal = MODAL_NONE;
+            } else if (hasActivePatch && ((kDown & HidNpadButton_X) || hit(30,170,240,212))) {
                 toggleFavorite(activePatchCopy.title_id);
-            }
-            if (kDown & HidNpadButton_A && hasActivePatch) {
+            } else if (hasActivePatch && !activePatchCopy.is_installed && activePatchCopy.game_installed &&
+                       currentState == STATE_YUKLU_YAMALAR &&
+                       ((kDown & HidNpadButton_Y) || hit(30,222,240,264))) {
+                bool hide = g_hiddenInstalled.count(activePatchCopy.title_id) == 0;
+                if (setHiddenInstalled(activePatchCopy.title_id, hide)) {
+                    showToast(hide ? "Listeden gizlendi." : "Listeye geri eklendi.");
+                    activeModal = MODAL_NONE;
+                    filterPatches();
+                    currentScrollOffset = targetScrollOffset = 0;
+                    selectedIndex = 0;
+                } else showToast("Liste kaydedilemedi!");
+            } else if (hasActivePatch && ((kDown & HidNpadButton_A) || hit(260,270,610,320))) {
                 if (activePatchCopy.is_installed) {
-                    removePatchByManifest(activePatchCopy.title_id);
-                    activePatchCopy.is_installed = false;
-                    for (auto& p : all_patches) { if (p.title_id == activePatchCopy.title_id) { p.is_installed = false; break; } }
-                    activeModal = MODAL_NONE; filterPatches();
+                    activeModal = MODAL_REMOVE_PATCH;
+                } else if (isOfflineMode) {
+                    showToast("İndirmek için internet gerekli.");
                 } else {
                     activeModal = MODAL_DOWNLOADING;
                     isDownloading = true; cancelDownload = false; threadActive = true;
@@ -2099,27 +2157,18 @@ int main(int argc, char **argv) {
                     threadStart(&downloadThread);
                 }
             }
-            if (touchJustReleased && !touchMoved) {
-                int bx = 320, by = 160, bw = 640;
-                if (touchStartX >= bx+30 && touchStartX <= bx+240 && touchStartY >= by+170 && touchStartY <= by+212 && hasActivePatch) {
-                    toggleFavorite(activePatchCopy.title_id);
-                } else if (touchStartX >= bx+260 && touchStartX <= bx+610 && touchStartY >= by+270 && touchStartY <= by+320 && hasActivePatch) {
-                    if (activePatchCopy.is_installed) {
-                        removePatchByManifest(activePatchCopy.title_id);
-                        activePatchCopy.is_installed = false;
-                        for (auto& p : all_patches) { if (p.title_id == activePatchCopy.title_id) { p.is_installed = false; break; } }
-                        activeModal = MODAL_NONE; filterPatches();
-                    } else {
-                        activeModal = MODAL_DOWNLOADING;
-                        isDownloading = true; cancelDownload = false; threadActive = true;
-                        threadCreate(&downloadThread, downloadThreadFunc, &activePatchCopy, downloadThreadStack, sizeof(downloadThreadStack), 0x2B, -2);
-                        threadStart(&downloadThread);
-                    }
-                } else if (touchStartX >= bx+260 && touchStartX <= bx+610 && touchStartY >= by+330 && touchStartY <= by+365) {
-                    activeModal = MODAL_NONE;
-                } else if (touchStartX < bx || touchStartX > bx+bw || touchStartY < by || touchStartY > by+400) {
-                    activeModal = MODAL_NONE;
-                }
+        } else if (activeModal == MODAL_REMOVE_PATCH) {
+            bool tap = touchJustReleased && !touchMoved;
+            if ((kDown & HidNpadButton_B) || (tap && touchStartX >= 580 && touchStartX <= 900 && touchStartY >= 460 && touchStartY <= 510)) {
+                activeModal = MODAL_GAME_INFO;
+            } else if ((kDown & HidNpadButton_A) || (tap && touchStartX >= 380 && touchStartX <= 560 && touchStartY >= 460 && touchStartY <= 510)) {
+                bool ok = removePatchByManifest(activePatchCopy.title_id);
+                showToast(ok ? "Yama kaldırıldı." : "Kaldırma tamamlanamadı!");
+                refreshInstallStatus();
+                filterPatches();
+                activeModal = MODAL_NONE;
+                currentScrollOffset = targetScrollOffset = 0;
+                selectedIndex = 0;
             }
         } else if (activeModal == MODAL_DOWNLOADING) {
             if (!cancelDownload && downloadProgress < 100 && (kDown & HidNpadButton_B)) {
@@ -2128,10 +2177,7 @@ int main(int argc, char **argv) {
             } else if (!isDownloading) {
                 if (kDown & (HidNpadButton_A | HidNpadButton_B)) {
                     activeModal = MODAL_NONE;
-                    if (hasActivePatch) {
-                        activePatchCopy.is_installed = checkInstalled(activePatchCopy.title_id);
-                        for (auto& p : all_patches) { if (p.title_id == activePatchCopy.title_id) { p.is_installed = activePatchCopy.is_installed; break; } }
-                    }
+                    refreshInstallStatus();
                     filterPatches();
                 }
             }
@@ -2844,7 +2890,18 @@ int main(int argc, char **argv) {
                     drawTextCentered(badgeText, nbx + nbw / 2, nby + 4, textColor, fontSmall);
 
                     drawText(titleText, nbx + nbw + 14, bannerY + 11, colorWhite, fontMid);
+                    if (currentState == STATE_YUKLU_YAMALAR) {
+                        roundedBoxRGBA(renderer, 850, bannerY+6, boxX+boxW-8, bannerY+40, 8, 65, 65, 90, 255);
+                        drawTextCentered(showHiddenInstalled ? "Gizlenenleri kapat (R3)" : "Gizlenenleri göster (R3)",
+                            (850+boxX+boxW-8)/2, bannerY+12, colorWhite, fontSmall);
+                    }
                 }
+            }
+
+            if (currentState == STATE_YUKLU_YAMALAR && filtered_patches.empty()) {
+                drawTextCentered("Gösterilecek yama yok.", 790, 300, colorWhite, fontMid);
+                drawTextCentered("Gizlenenleri göstermek için R3 veya üstteki düğmeyi kullanın.",
+                    790, 338, colorGray, fontSmall);
             }
 
             // PASS 1: Covers
@@ -2919,7 +2976,8 @@ int main(int argc, char **argv) {
                         }
 
                         // "YENİ" Rozeti (Son eklenen 15 yama veya Yeni Eklenenler sekmesi)
-                        bool isNewPatch = (filtered_patches[i].original_index >= (int)all_patches.size() - 15) || (currentState == STATE_YENI_EKLENENLER);
+                        bool isNewPatch = filtered_patches[i].original_index >= 0 &&
+                            (filtered_patches[i].original_index >= catalogPatchCount - 15 || currentState == STATE_YENI_EKLENENLER);
                         if (isNewPatch) {
                             int nbw = 46, nbh = 22;
                             int nbx = filtered_patches[i].is_favorited ? (x + 25) : (x - 4);
@@ -2928,18 +2986,25 @@ int main(int argc, char **argv) {
                             drawTextCentered("YENİ", nbx + nbw/2, nby + 3, colorWhite, fontSmall);
                         }
 
-                        if (filtered_patches[i].is_installed) {
-                            int bw = 64, bh = 24;
-                            int bx = x + itemW - bw + 8;
-                            int by = y - 8;
-                            roundedBoxRGBA(renderer, bx, by, bx + bw, by + bh, 6, 30, 140, 70, 255);
-                            drawTextCentered("Yüklü", bx + bw/2, by + 4, colorWhite, fontSmall);
-                        } else if (filtered_patches[i].game_installed) {
-                            int bw = 110, bh = 24;
-                            int bx = x + itemW - bw + 8;
-                            int by = y - 8;
-                            roundedBoxRGBA(renderer, bx, by, bx + bw, by + bh, 6, 190, 80, 20, 255);
-                            drawTextCentered("Yüklü Değil", bx + bw/2, by + 4, colorWhite, fontSmall);
+                        const auto& patch = filtered_patches[i];
+                        const char* status = nullptr;
+                        SDL_Color statusColor = {190, 80, 20, 255};
+                        if (patch.is_installed) {
+                            status = PatchManagement::label(patch.patch_files, patch.game_storage);
+                            statusColor = PatchManagement::priority(true, patch.patch_files, patch.game_storage) == 2
+                                ? SDL_Color{30,140,70,255} : SDL_Color{160,65,100,255};
+                        } else if (patch.game_installed) {
+                            status = currentState == STATE_YUKLU_YAMALAR && g_hiddenInstalled.count(patch.title_id)
+                                ? "Gizli" : "Yüklü Değil";
+                        }
+                        if (status) {
+                            int tw = 0, th = 0;
+                            TTF_SizeUTF8(fontSmall, status, &tw, &th);
+                            int bw = tw + 16, bh = 24;
+                            int bx = x + itemW - bw + 8, by = y + itemH - bh;
+                            roundedBoxRGBA(renderer, bx, by, bx+bw, by+bh, 6,
+                                statusColor.r, statusColor.g, statusColor.b, 255);
+                            drawTextCentered(status, bx+bw/2, by+4, colorWhite, fontSmall);
                         }
                     }
                 }
@@ -3089,7 +3154,14 @@ int main(int argc, char **argv) {
                     drawTextCentered("Favorilere Ekle (X)", bx+135, by+182, colorWhite, fontSmall);
                 }
                 
+                if (currentState == STATE_YUKLU_YAMALAR && !activePatchCopy.is_installed && activePatchCopy.game_installed) {
+                    roundedBoxRGBA(renderer, bx+30, by+222, bx+240, by+264, 8, 65, 65, 90, 255);
+                    drawTextCentered(g_hiddenInstalled.count(activePatchCopy.title_id) ? "Listeye Ekle (Y)" : "Listeden Gizle (Y)",
+                        bx+135, by+234, colorWhite, fontSmall);
+                }
                 if (activePatchCopy.is_installed) {
+                    drawTextCentered(PatchManagement::label(activePatchCopy.patch_files, activePatchCopy.game_storage),
+                        bx+135, by+230, colorWhite, fontSmall);
                     roundedBoxRGBA(renderer, bx+260, by+270, bx+610, by+320, 10, 200, 50, 50, 255);
                     drawTextCentered("KALDIR (A)", btnCenterX, by+285, colorWhite, fontMid);
                 } else {
@@ -3111,6 +3183,15 @@ int main(int argc, char **argv) {
                     drawText("Yüksek Boyutlu Yama!", bx + 30, by + 360, {230, 126, 34, 255}, fontSmall);
                 }
                 
+            } else if (activeModal == MODAL_REMOVE_PATCH) {
+                drawTextCentered("Yama kaldırılsın mı?", bx+bw/2, by+45, colorWhite, fontBig);
+                drawTextCentered(wrapText(activePatchCopy.name, 40).c_str(), bx+bw/2, by+105, colorWhite, fontMid);
+                drawTextCentered("Sadece YamaNX manifestindeki dosyalar silinir.", bx+bw/2, by+205, colorGray, fontSmall);
+                drawTextCentered("Oyun ve kayıt dosyaları silinmez.", bx+bw/2, by+235, colorGray, fontSmall);
+                roundedBoxRGBA(renderer, 380,460,560,510,8,200,50,50,255);
+                drawTextCentered("Kaldır (A)",470,475,colorWhite,fontMid);
+                roundedBoxRGBA(renderer,580,460,900,510,8,65,65,90,255);
+                drawTextCentered("Vazgeç (B)",740,475,colorWhite,fontMid);
             } else if (activeModal == MODAL_DOWNLOADING) {
                 std::string mName = activePatchCopy.name;
                 std::string wrappedName = wrapText(mName, 35);
