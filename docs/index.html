@@ -189,7 +189,7 @@
     .hero {
       position: relative; isolation: isolate;
       min-height: 760px; height: 92vh; max-height: 940px;
-      display: grid; place-items: center; text-align: center;
+      display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; text-align: center;
       overflow: hidden;
     }
     .mosaic {
@@ -213,10 +213,10 @@
         radial-gradient(ellipse 60% 55% at 50% 50%, rgba(var(--bg-rgb), 0.94) 0%, rgba(var(--bg-rgb), 0.74) 55%, rgba(var(--bg-rgb), 0.35) 100%),
         linear-gradient(180deg, rgba(var(--bg-rgb), 0.9) 0%, transparent 24%, transparent 70%, var(--bg) 100%);
     }
-    .hero-inner { padding: 170px 0 140px; max-width: 920px; }
+    .hero-inner { padding: 170px 0 140px; width: min(920px, 100% - 40px); min-width: 0; }
 
     .live {
-      display: inline-flex; align-items: center; gap: 10px; max-width: 100%;
+      display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0; overflow: hidden;
       padding: 7px 8px 7px 14px; border-radius: 999px;
       background: var(--glass); border: 1px solid var(--line-2);
       backdrop-filter: blur(10px);
@@ -225,7 +225,8 @@
       transition: border-color .2s, transform .2s;
     }
     .live:hover { border-color: var(--red); transform: translateY(-1px); }
-    .live b { color: var(--text); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .live > span { flex: none; white-space: nowrap; }
+    .live b { color: var(--text); font-weight: 800; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .live .go { flex: none; padding: 3px 10px; border-radius: 999px; background: var(--red); color: #fff; font-size: 12px; font-weight: 800; }
     .pulse { position: relative; width: 9px; height: 9px; border-radius: 50%; background: #22C55E; flex: none; }
     .pulse::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #22C55E; animation: ping 1.8s ease-out infinite; }
@@ -466,12 +467,12 @@
       .nav-item { padding: 0 10px; height: 36px; }
       .theme-btn { width: 36px; padding: 0; }
       .hero { min-height: 0; height: auto; }
-      .hero-inner { padding: 126px 0 88px; }
+      .hero-inner { padding: 126px 0 88px; width: calc(100% - 28px); }
       .live { font-size: 12.5px; padding: 6px 7px 6px 12px; margin-bottom: 18px; }
       .hero h1 { font-size: clamp(36px, 10.6vw, 52px); line-height: 0.98; }
       .hero p { margin-top: 20px; font-size: 15px; line-height: 1.55; }
       .cta { margin-top: 24px; gap: 10px; }
-      .cta .btn-red, .cta .btn-ghost { height: 48px; font-size: 15px; width: 100%; justify-content: center; }
+      .cta .btn-red, .cta .btn-ghost { height: 48px; font-size: 15px; width: 100%; max-width: 100%; justify-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
       .m-tile { width: 170px; margin-right: 12px; border-radius: 10px; }
       .mosaic { gap: 12px; }
       .dock { top: 8px; margin-top: -48px; }
