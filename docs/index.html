@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#E60012">
   <title>YamaNX — Nintendo Switch Türkçe Yama Arşivi</title>
   <meta name="description" content="YamaNX ile 730+ Nintendo Switch Türkçe yamasını tek arşivde keşfet. Switch, PC, Android ve iOS için oyununu bul, yama detaylarını incele ve tek dokunuşla kur.">
   <meta name="keywords" content="YamaNX, YamaNX indir, Nintendo Switch Türkçe yama, Switch Türkçe yama arşivi, Switch Türkçe yama kurulumu, Ryujinx Türkçe yama, Eden Türkçe yama, iOS Switch Türkçe yama, SertAy">
@@ -15,13 +16,16 @@
   <meta property="og:title" content="YamaNX — Switch Oyunların Artık Türkçe.">
   <meta property="og:description" content="Gönüllü çevirmenlerin hazırladığı 730+ Nintendo Switch Türkçe yaması tek arşivde. Oyununu bul, YamaNX ile tek dokunuşla kur.">
   <meta property="og:url" content="https://sertay1.github.io/YamaNX/">
-  <meta property="og:image" content="https://sertay1.github.io/YamaNX/og-preview.png">
+  <meta property="og:image" content="https://sertay1.github.io/YamaNX/og-preview.jpg">
+  <meta property="og:image:secure_url" content="https://sertay1.github.io/YamaNX/og-preview.jpg">
+  <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="YamaNX — Switch Oyunların Artık Türkçe.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="YamaNX — Switch Oyunların Artık Türkçe.">
   <meta name="twitter:description" content="730+ Nintendo Switch Türkçe yaması tek arşivde. Switch, PC, Android ve iOS için YamaNX ile tek dokunuşla kur.">
-  <meta name="twitter:image" content="https://sertay1.github.io/YamaNX/og-preview.png">
+  <meta name="twitter:image" content="https://sertay1.github.io/YamaNX/og-preview.jpg">
   <link rel="icon" type="image/png" href="./logo-icon.png">
   <script type="application/ld+json">
     {
@@ -198,7 +202,7 @@
     .m-row.r2 .m-track { animation-duration: 58s; }
     .m-tile { width: 280px; aspect-ratio: 16 / 9; margin-right: 16px; flex: none; border-radius: 14px; overflow: hidden; background: var(--surface); }
     .m-tile img { width: 100%; height: 100%; object-fit: cover; }
-    @keyframes drift { to { transform: translateX(-50%); } }
+    @keyframes drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
     #live-name { transition: opacity .25s ease; }
     #live-name.fade { opacity: 0; }
     .btn-ghost.rolling .die { animation: spin .35s linear infinite; }
@@ -472,8 +476,8 @@
       .sheet-title { font-size: 25px; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .m-track, .announce, .btn-red::after, .pulse::after { animation: none; }
-      .hero h1 .tr path { animation: none; stroke-dashoffset: 0; }
+      .announce, .btn-red::after, .pulse::after { animation: none; }
+      .m-track { animation-duration: 70s; }
     }
   </style>
 </head>
