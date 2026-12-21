@@ -2,22 +2,22 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#E60012">
   <title>YamaNX — Nintendo Switch Türkçe Yama Arşivi</title>
   <meta name="description" content="YamaNX ile 730+ Nintendo Switch Türkçe yamasını tek arşivde keşfet. Switch, PC, Android ve iOS için oyununu bul, yama detaylarını incele ve tek dokunuşla kur.">
   <meta name="keywords" content="YamaNX, YamaNX indir, Nintendo Switch Türkçe yama, Switch Türkçe yama arşivi, Switch Türkçe yama kurulumu, Ryujinx Türkçe yama, Eden Türkçe yama, iOS Switch Türkçe yama, SertAy">
   <meta name="author" content="SertAy">
   <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://yamanx.pages.dev/">
+  <link rel="canonical" href="https://sertay1.github.io/YamaNX/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="tr_TR">
   <meta property="og:site_name" content="YamaNX">
   <meta property="og:title" content="YamaNX — Switch Oyunların Artık Türkçe.">
   <meta property="og:description" content="Gönüllü çevirmenlerin hazırladığı 730+ Nintendo Switch Türkçe yaması tek arşivde. Oyununu bul, YamaNX ile tek dokunuşla kur.">
-  <meta property="og:url" content="https://yamanx.pages.dev/">
-  <meta property="og:image" content="https://yamanx.pages.dev/og-preview.jpg">
-  <meta property="og:image:secure_url" content="https://yamanx.pages.dev/og-preview.jpg">
+  <meta property="og:url" content="https://sertay1.github.io/YamaNX/">
+  <meta property="og:image" content="https://sertay1.github.io/YamaNX/og-preview.jpg">
+  <meta property="og:image:secure_url" content="https://sertay1.github.io/YamaNX/og-preview.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -25,7 +25,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="YamaNX — Switch Oyunların Artık Türkçe.">
   <meta name="twitter:description" content="730+ Nintendo Switch Türkçe yaması tek arşivde. Switch, PC, Android ve iOS için YamaNX ile tek dokunuşla kur.">
-  <meta name="twitter:image" content="https://yamanx.pages.dev/og-preview.jpg">
+  <meta name="twitter:image" content="https://sertay1.github.io/YamaNX/og-preview.jpg">
   <link rel="icon" type="image/png" href="./logo-icon.png">
   <script type="application/ld+json">
     {
@@ -33,7 +33,7 @@
       "@type": "SoftwareApplication",
       "name": "YamaNX",
       "alternateName": "YamaNX Türkçe Yama Yükleyicisi",
-      "url": "https://yamanx.pages.dev/",
+      "url": "https://sertay1.github.io/YamaNX/",
       "downloadUrl": "https://github.com/sertay1/YamaNX/releases/latest",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Nintendo Switch, Windows, Android, iOS",
@@ -97,7 +97,7 @@
       --display: "Bricolage Grotesque", "Manrope", sans-serif;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html { scroll-behavior: smooth; }
     body {
       font-family: "Manrope", -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -105,7 +105,8 @@
       color: var(--text);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
+      overflow-x: clip;
+      touch-action: manipulation;
       transition: background-color .3s, color .3s;
     }
     body.locked { overflow: hidden; }
@@ -456,24 +457,80 @@
       .nav-item { padding: 0 12px; }
     }
     @media (max-width: 640px) {
-      .announce { font-size: 12.5px; padding: 9px 12px; }
+      .wrap { width: min(1240px, 100% - 28px); }
+      .announce { font-size: 12px; padding: 8px 10px; gap: 6px; }
       .announce .txt-long { display: none; }
-      .brand-logo { height: 46px; }
-      .nav-item { padding: 0 11px; height: 38px; }
-      .theme-btn { width: 38px; padding: 0; }
-      .hero { min-height: 680px; height: auto; }
-      .hero-inner { padding: 150px 0 120px; }
-      .cta .btn-red, .cta .btn-ghost { height: 50px; font-size: 15px; width: 100%; justify-content: center; }
-      .m-tile { width: 190px; }
-      .dock-inner { flex-direction: column; align-items: stretch; border-radius: 20px; }
-      .seg button { flex: 1; }
+      .nav { padding: 12px 0; }
+      .brand-logo { height: 42px; }
+      .nav-bar { padding: 4px; gap: 2px; }
+      .nav-item { padding: 0 10px; height: 36px; }
+      .theme-btn { width: 36px; padding: 0; }
+      .hero { min-height: 0; height: auto; }
+      .hero-inner { padding: 126px 0 88px; }
+      .live { font-size: 12.5px; padding: 6px 7px 6px 12px; margin-bottom: 18px; }
+      .hero h1 { font-size: clamp(36px, 10.6vw, 52px); line-height: 0.98; }
+      .hero p { margin-top: 20px; font-size: 15px; line-height: 1.55; }
+      .cta { margin-top: 24px; gap: 10px; }
+      .cta .btn-red, .cta .btn-ghost { height: 48px; font-size: 15px; width: 100%; justify-content: center; }
+      .m-tile { width: 170px; margin-right: 12px; border-radius: 10px; }
+      .mosaic { gap: 12px; }
+      .dock { top: 8px; margin-top: -48px; }
+      .dock-inner { width: calc(100% - 24px); flex-direction: column; align-items: stretch; padding: 6px; gap: 6px; border-radius: 18px; }
+      .search { padding: 0 6px 0 10px; }
+      .search input { height: 42px; font-size: 16px; }
+      .seg button { flex: 1; padding: 8px 10px; font-size: 12.5px; }
       .kbd { display: none; }
-      .grid { grid-template-columns: repeat(2, 1fr); gap: 18px 12px; }
-      .card-name { font-size: 14px; }
-      .rail { grid-auto-columns: 82%; }
-      .facts { grid-template-columns: 1fr; }
-      .sheet-body { padding: 0 20px 22px; }
-      .sheet-title { font-size: 25px; }
+      main { padding-top: 40px; }
+      .sec-head { margin-bottom: 14px; }
+      .sec-title { font-size: 22px; }
+      .arrows { display: none; }
+      .fresh { margin-bottom: 42px; }
+      .rail { grid-auto-columns: 78%; gap: 12px; }
+      .poster { border-radius: 14px; }
+      .grid { grid-template-columns: repeat(2, 1fr); gap: 16px 11px; }
+      .card-cover { border-radius: 12px; }
+      .card-name { font-size: 13.5px; margin-top: 8px; }
+      .card-meta { font-size: 12px; }
+      .req-bar { flex-direction: column; align-items: stretch; text-align: center; padding: 18px 16px; }
+      .req-bar .btn-red { width: 100%; height: 44px; }
+      .how { margin-top: 64px; padding: 26px 18px; border-radius: 22px; }
+      .how h2 { font-size: 26px; }
+      .how-lead { font-size: 14.5px; }
+      .platforms { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 20px -18px 0; padding: 0 18px 4px; -webkit-overflow-scrolling: touch; }
+      .platforms::-webkit-scrollbar { display: none; }
+      .plat { flex: none; padding: 10px 14px; font-size: 13px; }
+      .steps { gap: 12px; margin-top: 18px; }
+      .step { padding: 16px; border-radius: 14px; }
+      .step-n { font-size: 28px; }
+      .how-btns { width: 100%; }
+      .how-btns a { flex: 1; white-space: nowrap; padding: 0 14px; font-size: 13.5px; justify-content: center; }
+      .faq { margin-top: 56px; }
+      .faq summary { padding: 15px 16px; font-size: 14.5px; }
+      .faq .ans { padding: 0 16px 16px; font-size: 13.5px; }
+      .dev { margin-top: 56px; padding: 26px 18px; border-radius: 22px; }
+      .dev-bio { font-size: 14px; }
+      .dev-links { gap: 8px; }
+      .soc { padding: 11px 12px; font-size: 13px; gap: 8px; }
+      footer { margin-top: 56px; padding: 28px 0 calc(36px + env(safe-area-inset-bottom)); }
+      .legal { padding: 14px 16px; font-size: 12.5px; }
+      .to-top { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); width: 42px; height: 42px; }
+      /* Mobilde alttan kayan yerel Bottom Sheet modal */
+      .modal { align-items: end; padding: 0; }
+      .sheet { width: 100%; max-height: 90dvh; border-radius: 24px 24px 0 0; border-bottom: 0; overscroll-behavior: contain; transform: translateY(100%); }
+      .sheet::before { content: ""; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 40px; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.45); z-index: 3; }
+      .sheet-body { padding: 0 18px calc(22px + env(safe-area-inset-bottom)); margin-top: -28px; }
+      .sheet-title { font-size: 23px; }
+      .facts { grid-template-columns: 1fr 1fr; margin-top: 16px; }
+      .facts .fact:first-child { grid-column: 1 / -1; }
+      .fact { padding: 11px 14px; }
+      .fact-v { font-size: 14px; }
+      .tid-row { padding: 10px 10px 10px 14px; }
+      .tid { font-size: 13.5px; }
+      .sheet-actions { margin-top: 16px; }
+      .sheet-actions .btn-red { height: 48px; }
+    }
+    @media (max-width: 350px) {
+      .dev-links { grid-template-columns: 1fr; }
     }
     @media (prefers-reduced-motion: reduce) {
       .announce, .btn-red::after, .pulse::after { animation: none; }
@@ -581,7 +638,7 @@
       <div class="more-wrap" id="more-wrap">
         <button class="btn-ghost" id="more-btn">Daha Fazla Göster</button>
       </div>
-      <div class="req-bar">
+      <div class="req-bar" id="req-bar">
         <p><strong>Aradığın oyun listede yok mu?</strong> Yeni yama isteği veya eksik bildirimleri için Discord sunucuma katılabilirsin.</p>
         <a class="btn-red" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">Discord'dan Yama İste →</a>
       </div>
@@ -877,8 +934,10 @@
             </div>
           </div>`;
         moreWrap.style.display = "none";
+        $("req-bar").style.display = "none";
         return;
       }
+      $("req-bar").style.display = "flex";
       const step = reset && !query ? INIT_PAGE : MORE_PAGE;
       const slice = list.slice(shown, shown + step);
       grid.insertAdjacentHTML("beforeend", slice.map(cardHtml).join(""));
@@ -929,7 +988,7 @@
     }
     function resetMini(btn) { btn.textContent = "Kopyala"; btn.classList.remove("ok"); }
     function copy(btn, text) {
-      navigator.clipboard?.writeText(text).catch(() => {});
+      navigator.clipboard?.writeText(text)?.catch(() => {});
       btn.textContent = "Kopyalandı ✓";
       btn.classList.add("ok");
       setTimeout(() => resetMini(btn), 1500);

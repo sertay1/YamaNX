@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://yamanx.pages.dev/sitemap.xml
+Sitemap: https://sertay1.github.io/YamaNX/sitemap.xml
