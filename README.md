@@ -6,6 +6,12 @@
   <i>Nintendo Switch için oyunlarınızı Türkçeleştirmenin en kolay yolu!</i>
 </p>
 
+<p align="center">
+  <a href="https://yamanx.pages.dev/">
+    <img src="https://img.shields.io/badge/YamaNX_Web_Ar%C5%9Fivi-yamanx.pages.dev-E60012?style=for-the-badge" alt="YamaNX Web Arşivi"/>
+  </a>
+</p>
+
 ---
 
 ## 📸 Uygulama Ekran Görüntüleri
