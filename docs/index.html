@@ -64,7 +64,7 @@
       --muted: #A1A1B0;
       --faint: #6C6C7C;
       --cover-ph: linear-gradient(135deg, #1A1A24, #101016);
-      --mosaic-opacity: 0.42;
+      --mosaic-opacity: 0.48;
       --note-text: #EDE3CC;
       --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
       color-scheme: dark;
@@ -193,11 +193,15 @@
       transform: rotate(-7deg);
       opacity: var(--mosaic-opacity);
     }
-    .m-track { display: flex; width: max-content; animation: drift 140s linear infinite; }
-    .m-row.rev .m-track { animation-direction: reverse; animation-duration: 170s; }
+    .m-track { display: flex; width: max-content; will-change: transform; animation: drift 52s linear infinite; }
+    .m-row.rev .m-track { animation-direction: reverse; animation-duration: 64s; }
+    .m-row.r2 .m-track { animation-duration: 58s; }
     .m-tile { width: 280px; aspect-ratio: 16 / 9; margin-right: 16px; flex: none; border-radius: 14px; overflow: hidden; background: var(--surface); }
     .m-tile img { width: 100%; height: 100%; object-fit: cover; }
     @keyframes drift { to { transform: translateX(-50%); } }
+    #live-name { transition: opacity .25s ease; }
+    #live-name.fade { opacity: 0; }
+    .btn-ghost.rolling .die { animation: spin .35s linear infinite; }
     .hero::before {
       content: ""; position: absolute; inset: 0; z-index: -1;
       background:
@@ -294,9 +298,12 @@
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 26px 20px; }
     .card { cursor: pointer; min-width: 0; }
     .card-cover { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: var(--cover-ph); box-shadow: inset 0 0 0 1px var(--line); transition: transform .3s cubic-bezier(.2,.7,.2,1), box-shadow .3s; }
-    .card-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .card-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.2,.7,.2,1); }
+    .card-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.22) 50%, transparent 65%); transform: translateX(-130%); pointer-events: none; transition: transform .65s ease; }
     .card-cover .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; text-align: center; font-family: var(--display); font-weight: 800; font-size: 15px; color: var(--faint); }
     .card:hover .card-cover { transform: translateY(-5px); box-shadow: 0 0 0 2px var(--red), 0 18px 40px rgba(230, 0, 18, 0.22); }
+    .card:hover .card-cover img { transform: scale(1.06); }
+    .card:hover .card-cover::after { transform: translateX(130%); }
     .note-dot { position: absolute; top: 10px; right: 10px; padding: 3px 8px; border-radius: 7px; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(6px); color: #F5C25A; font-size: 11px; font-weight: 800; }
     .card-name { margin-top: 12px; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .card-meta { display: flex; gap: 8px; align-items: center; margin-top: 3px; font-size: 13px; color: var(--faint); min-width: 0; }
@@ -312,6 +319,14 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     .more-wrap { display: none; justify-content: center; margin-top: 34px; }
     .more-wrap .btn-ghost { height: 46px; padding: 0 24px; font-size: 14.5px; }
+    .req-bar {
+      margin-top: 28px; padding: 18px 22px; border-radius: 18px;
+      background: var(--surface); border: 1px solid var(--line);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .req-bar p { color: var(--muted); font-size: 14.5px; }
+    .req-bar strong { color: var(--text); }
+    .req-bar .btn-red { height: 40px; padding: 0 18px; font-size: 13.5px; }
 
     /* ---------- NASIL KURULUR ---------- */
     .how { margin-top: 100px; padding: 52px; border-radius: 28px; background: var(--surface); border: 1px solid var(--line); position: relative; overflow: hidden; scroll-margin-top: 110px; }
@@ -345,6 +360,8 @@
     .faq summary::after { content: "+"; font-size: 22px; font-weight: 500; color: var(--faint); line-height: 1; transition: transform .25s, color .25s; flex: none; }
     .faq details[open] summary::after { transform: rotate(45deg); color: var(--red-2); }
     .faq .ans { padding: 0 22px 20px; color: var(--muted); font-size: 14.5px; line-height: 1.65; }
+    .faq .ans a { color: var(--red-2); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+    .faq .ans a:hover { color: var(--text); }
 
     /* ---------- GELİŞTİRİCİ (SERTAY) ---------- */
     .dev {
@@ -560,6 +577,10 @@
       <div class="more-wrap" id="more-wrap">
         <button class="btn-ghost" id="more-btn">Daha Fazla Göster</button>
       </div>
+      <div class="req-bar">
+        <p><strong>Aradığın oyun listede yok mu?</strong> Yeni yama isteği veya eksik bildirimleri için Discord sunucuma katılabilirsin.</p>
+        <a class="btn-red" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">Discord'dan Yama İste →</a>
+      </div>
     </section>
 
     <section class="how" id="nasil">
@@ -596,7 +617,7 @@
         </details>
         <details>
           <summary>Büyük boyutlu yamaları Switch'te indirmek yavaşsa ne yapabilirim?</summary>
-          <div class="ans">Switch Wi-Fi hızı büyük dosyalarda yavaş kalabilir. Daha hızlı kurulum için yamayı PC üzerinden indirip Type-C kablo ile SD kartınıza aktarabilir veya PC/emülatör kullanıyorsanız doğrudan <strong>YamaNX PC</strong> uygulamasını kullanabilirsiniz.</div>
+          <div class="ans">Switch Wi-Fi hızı büyük dosyalarda yavaş kalabilir. Daha hızlı bir alternatif olarak <a href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">SertAy Discord</a> veya <a href="https://discord.com/invite/xshWw2jBK6" target="_blank" rel="noopener">Swatalk Discord</a> sunucusuna katılıp yamaları bilgisayarınıza indirebilir ve Type-C kablo ile Switch'inize manuel olarak aktarabilirsiniz.</div>
         </details>
         <details>
           <summary>Yama kurarsam Nintendo'dan ban yer miyim?</summary>
@@ -709,7 +730,6 @@
         </div>
         <div class="sheet-actions">
           <a class="btn-red" href="https://github.com/sertay1/YamaNX/releases/latest" target="_blank" rel="noopener">YamaNX ile Kur</a>
-          <button class="mini" id="m-share">Linki Kopyala</button>
         </div>
         <p class="sheet-disclaimer">Yalnızca Türkçe dil yamasıdır — oyun dosyası (ROM/NSP) içermez.</p>
       </div>
@@ -728,7 +748,7 @@
     const moreWrap = $("more-wrap"), moreBtn = $("more-btn");
     const modal = $("modal"), topBtn = $("top");
 
-    let all = [], list = [], shown = 0, query = "", sort = "az", active = null;
+    let all = [], list = [], shown = 0, query = "", sort = "az", active = null, hdCovers = {};
 
     function norm(s) {
       return String(s || "").replace(/[İIı]/g, "i").toLowerCase()
@@ -777,13 +797,23 @@
       return out;
     }
 
-    const coverImg = (p) => `<img src="${COVER}${p.titleId}.jpg" alt="" loading="lazy" onerror="this.remove()">`;
+    const coverSrc = (tid) => hdCovers[tid] || `${COVER}${tid}.jpg`;
+    window.fbImg = (img, tid) => {
+      if (!img.dataset.fb) {
+        img.dataset.fb = "1";
+        const fb = `${COVER}${tid}.jpg`;
+        if (img.src !== fb) { img.src = fb; return; }
+      }
+      img.remove();
+    };
+    const coverImg = (p) => `<img src="${coverSrc(p.titleId)}" alt="" loading="lazy" onerror="fbImg(this,'${p.titleId}')">`;
 
     function renderMosaic() {
       const pool = all.slice(-54).reverse();
       $("mosaic").innerHTML = [0, 1, 2].map((r) => {
         const tiles = pool.filter((_, i) => i % 3 === r).map((p) => `<div class="m-tile">${coverImg(p)}</div>`).join("");
-        return `<div class="m-row ${r === 1 ? "rev" : ""}"><div class="m-track">${tiles}${tiles}</div></div>`;
+        const cls = r === 1 ? "rev" : r === 2 ? "r2" : "";
+        return `<div class="m-row ${cls}"><div class="m-track">${tiles}${tiles}</div></div>`;
       }).join("");
     }
 
@@ -798,10 +828,20 @@
             <div class="poster-meta">${esc(p.author)}${p.size !== "—" ? " · " + esc(p.size) : ""}</div>
           </div>
         </div>`).join("");
-      if (latest[0]) {
-        $("live-name").textContent = latest[0].name;
-        $("live").dataset.tid = latest[0].titleId;
-        $("live").style.visibility = "visible";
+      const hot = latest.slice(0, 6);
+      if (hot.length) {
+        let hi = 0;
+        const liveEl = $("live"), liveName = $("live-name");
+        const setHot = (p) => { liveName.textContent = p.name; liveEl.dataset.tid = p.titleId; };
+        setHot(hot[0]);
+        liveEl.style.visibility = "visible";
+        if (hot.length > 1) {
+          setInterval(() => {
+            hi = (hi + 1) % hot.length;
+            liveName.classList.add("fade");
+            setTimeout(() => { setHot(hot[hi]); liveName.classList.remove("fade"); }, 220);
+          }, 4200);
+        }
       }
     }
 
@@ -829,8 +869,7 @@
             <b>Aradığın oyun arşivde yok gibi görünüyor</b>
             Farklı bir oyun adı ya da Title ID dene; aradığın yama eksikse Discord üzerinden bildirebilirsin.
             <div class="state-actions">
-              <a class="btn-red" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">SertAy Discord'da Bildir</a>
-              <a class="btn-ghost" href="https://discord.com/invite/xshWw2jBK6" target="_blank" rel="noopener">Swatalk Discord (Yama İste)</a>
+              <a class="btn-red" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">Discord'dan Yama İste / Bildir</a>
             </div>
           </div>`;
         moreWrap.style.display = "none";
@@ -862,8 +901,13 @@
       active = p;
       const img = $("m-cover");
       img.style.visibility = "visible";
-      img.onerror = () => { img.style.visibility = "hidden"; };
-      img.src = `${COVER}${p.titleId}.jpg`;
+      let triedFb = false;
+      img.onerror = () => {
+        const fb = `${COVER}${p.titleId}.jpg`;
+        if (!triedFb && img.src !== fb) { triedFb = true; img.src = fb; }
+        else { img.style.visibility = "hidden"; }
+      };
+      img.src = coverSrc(p.titleId);
       $("m-title").textContent = p.name;
       $("m-author").textContent = p.author;
       $("m-version").textContent = p.version;
@@ -871,7 +915,7 @@
       $("m-tid").textContent = p.titleId;
       $("m-note").style.display = p.note ? "block" : "none";
       $("m-note-text").textContent = p.note;
-      ["m-copy", "m-share"].forEach((id) => resetMini($(id)));
+      resetMini($("m-copy"));
       modal.classList.add("open");
       document.body.classList.add("locked");
     }
@@ -879,8 +923,7 @@
       modal.classList.remove("open");
       document.body.classList.remove("locked");
     }
-    const labels = { "m-copy": "Kopyala", "m-share": "Linki Kopyala" };
-    function resetMini(btn) { btn.textContent = labels[btn.id]; btn.classList.remove("ok"); }
+    function resetMini(btn) { btn.textContent = "Kopyala"; btn.classList.remove("ok"); }
     function copy(btn, text) {
       navigator.clipboard?.writeText(text).catch(() => {});
       btn.textContent = "Kopyalandı ✓";
@@ -983,16 +1026,33 @@
     grid.addEventListener("click", onPick);
     rail.addEventListener("click", onPick);
     $("live").addEventListener("click", onPick);
+    let rolling = false;
     $("random").addEventListener("click", () => {
-      if (all.length) openModal(all[Math.floor(Math.random() * all.length)]);
+      if (!all.length || rolling) return;
+      rolling = true;
+      const btn = $("random");
+      const orig = btn.innerHTML;
+      btn.classList.add("rolling");
+      let ticks = 0;
+      const iv = setInterval(() => {
+        const pick = all[Math.floor(Math.random() * all.length)];
+        btn.innerHTML = `<span class="die">🎲</span>${esc(pick.name.length > 26 ? pick.name.slice(0, 26) + "…" : pick.name)}`;
+        if (++ticks >= 7) {
+          clearInterval(iv);
+          setTimeout(() => {
+            btn.classList.remove("rolling");
+            btn.innerHTML = orig;
+            rolling = false;
+            openModal(pick);
+          }, 160);
+        }
+      }, 75);
     });
     $("prev").addEventListener("click", () => rail.scrollBy({ left: -rail.clientWidth * 0.8, behavior: "smooth" }));
     $("next").addEventListener("click", () => rail.scrollBy({ left: rail.clientWidth * 0.8, behavior: "smooth" }));
     $("m-close").addEventListener("click", closeModal);
     modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
     $("m-copy").addEventListener("click", (e) => active && copy(e.currentTarget, active.titleId));
-    $("m-share").addEventListener("click", (e) =>
-      active && copy(e.currentTarget, `${location.origin}${location.pathname}?id=${active.titleId}`));
     $("theme").addEventListener("click", () => {
       const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
       document.documentElement.dataset.theme = next;
@@ -1031,8 +1091,14 @@
 
     (async function init() {
       try {
-        const res = await fetch(GIST_URL, { cache: "no-store" });
+        const [res, hdRes] = await Promise.all([
+          fetch(GIST_URL, { cache: "no-store" }),
+          fetch("./hd-covers.json").catch(() => null)
+        ]);
         if (!res.ok) throw new Error("HTTP " + res.status);
+        if (hdRes && hdRes.ok) {
+          try { hdCovers = await hdRes.json(); } catch {}
+        }
         all = parse(await res.text());
         qInput.placeholder = `${all.length} oyun arasında ara…`;
         renderMosaic();
