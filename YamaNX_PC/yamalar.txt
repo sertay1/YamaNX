@@ -54,7 +54,7 @@ Baten Kaitos Ⅰ-Ⅱ HD Remaster|0100F28018CA4000|https://archive.org/download/Y
 Batman Arkham Asylum|0100E870163CA000|https://archive.org/download/YamaNX_Sertay/Batman%20Arkham%20Asylum%20-%20T%C3%BCrk%C3%A7e%20Yama.zip|Soner Çakır|0.40 MB
 Batman The Telltale Series|0100011005D92000|https://archive.org/download/YamaNX_Sertay/Batman%20The%20Telltale%20Series%20-%20V1.0.4.zip|YAMATR - Portlayan:Falmalik ve Wave|V1.0.4|5.77 MB
 Bayonetta|010076F0049A2000|https://archive.org/download/YamaNX_Sertay/Bayonetta%20-%20V1.1.zip|Swatalk|V1.1|0.93 MB
-Bayonetta 3|01004A4010FEA000|https://archive.org/download/YamaNX_Sertay/Bayonetta%203%20-%20T%C3%BCrk%C3%A7e%20yama.zip|Profesör Pikachu|1.2.0|4.1 MB
+Bayonetta 3|01004A4010FEA000|https://archive.org/download/YamaNX_Sertay/Bayonetta%203%20-%20T%C3%BCrk%C3%A7e%20yama.zip|Profesör Pikachu|1.2.0|2.21 MB
 Beacon Pines|0100D3C017780000|https://archive.org/download/YamaNX_Sertay/Beacon%20Pines%20-%20V2.0.0.zip|Swatalk|V2.0.0|97.10 MB
 Beast Quest|01001EB00E9FE000|https://archive.org/download/YamaNX_Sertay/Beast%20Quest%20-%20V1.02.zip|Swatalk|V1.02|2.33 MB
 Bee Simulator The Hive|010096E021020000|https://archive.org/download/YamaNX_Sertay/Bee%20Simulator%20The%20Hive%20-%20V1.1%20ve%201%20DLC.zip|Swatalk|V1.1 ve 1 DLC|0.53 MB

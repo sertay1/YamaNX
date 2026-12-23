@@ -11,7 +11,9 @@ import re
 import json
 import time
 import shutil
+import hashlib
 import urllib.request
+import urllib.parse
 import threading
 import webbrowser
 import requests
@@ -31,7 +33,7 @@ import emulator_installer as ei
 # ==============================================================================
 # 1. AYARLAR VE DİZİN YAPILANDIRMASI
 # ==============================================================================
-CURRENT_VERSION = "2.2.0"
+CURRENT_VERSION = "2.5.0"
 
 APPDATA_DIR = os.environ.get("APPDATA") or os.path.expanduser("~")
 SETTINGS_DIR = os.path.join(APPDATA_DIR, "YamaNX")
@@ -42,10 +44,44 @@ TEMP_DOWNLOAD_DIR = os.path.join(SETTINGS_DIR, "temp_downloads")
 os.makedirs(TEMP_DOWNLOAD_DIR, exist_ok=True)
 
 GITHUB_YAMALAR_URL = "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt"
+HD_COVERS_MAP_URL = "https://raw.githubusercontent.com/sertay1/YamaNX/main/docs/hd-covers.json"
 
-# Yerel Kapak Fotoğrafları Dizini (Önbellek)
-COVERS_DIR = os.path.join(SETTINGS_DIR, "Covers")
+# Yerel Kapak Fotoğrafları Dizini (HD ve Yedek önbellek ayrı tutulur! #15)
+COVERS_DIR = os.path.join(SETTINGS_DIR, "Covers_HD")
+COVERS_FALLBACK_DIR = os.path.join(SETTINGS_DIR, "Covers_Fallback")
 os.makedirs(COVERS_DIR, exist_ok=True)
+os.makedirs(COVERS_FALLBACK_DIR, exist_ok=True)
+
+_hd_covers_lock = threading.Lock()
+_hd_covers_map = None
+_hd_covers_last_fail = 0.0
+_server_port = 0
+
+def get_hd_covers_map():
+    global _hd_covers_map, _hd_covers_last_fail
+    if _hd_covers_map is not None:
+        return _hd_covers_map
+    if _hd_covers_last_fail and (time.time() - _hd_covers_last_fail) < 60.0:
+        return {}
+    with _hd_covers_lock:
+        if _hd_covers_map is not None:
+            return _hd_covers_map
+        if _hd_covers_last_fail and (time.time() - _hd_covers_last_fail) < 60.0:
+            return {}
+        try:
+            req = urllib.request.Request(HD_COVERS_MAP_URL, headers={'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                if isinstance(data, dict) and data:
+                    _hd_covers_map = {str(k).upper(): str(v) for k, v in data.items() if v}
+                    _hd_covers_last_fail = 0.0
+                    return _hd_covers_map
+        except Exception:
+            pass
+        _hd_covers_last_fail = time.time()
+        return {}
+
+threading.Thread(target=get_hd_covers_map, daemon=True).start()
 
 # Web Assets Path (PyInstaller Frozen vs Dev)
 if getattr(sys, "frozen", False):
@@ -57,39 +93,74 @@ else:
 
 eel.init(WEB_DIR)
 
+# Origin denetimi: yabancı web sitelerinden yerel Eel sunucusuna istekleri engelle (#13)
+@eel.btl.hook('before_request')
+def _verify_local_origin():
+    origin = eel.btl.request.headers.get('Origin')
+    if origin and _server_port:
+        allowed = (f"http://localhost:{_server_port}", f"http://127.0.0.1:{_server_port}")
+        if origin.rstrip('/') not in allowed:
+            eel.btl.abort(403, "Forbidden origin")
+
 # Yerel Kapak Fotoğraflarını Anında Sunan HTTP Route (0ms loopback)
 @eel.btl.route('/covers/<filename>')
 def serve_cover(filename):
-    local_file = os.path.join(COVERS_DIR, filename)
-    if os.path.exists(local_file) and os.path.getsize(local_file) > 1000:
-        return eel.btl.static_file(filename, root=COVERS_DIR, mimetype='image/jpeg')
-    
-    # Yerel diskte henüz yoksa GitHub'dan arka planda bir kez indirip önbelleğe al
-    url = f"https://raw.githubusercontent.com/sertay1/YamaNX-Covers/main/{filename}"
+    safe_name = os.path.basename(filename)
+    hd_file = os.path.join(COVERS_DIR, safe_name)
+    if os.path.exists(hd_file) and os.path.getsize(hd_file) > 1000:
+        return eel.btl.static_file(safe_name, root=COVERS_DIR, mimetype='image/jpeg')
+
+    # Önce HD Nintendo eShop afişini dene ve sadece HD'yi Covers_HD içine kaydet
+    tid = os.path.splitext(safe_name)[0].upper()
+    hd_url = get_hd_covers_map().get(tid)
+    if hd_url:
+        try:
+            req = urllib.request.Request(hd_url, headers={'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = resp.read()
+                if len(data) > 1000:
+                    tmp_file = f"{hd_file}.{threading.get_ident()}.tmp"
+                    with open(tmp_file, "wb") as f:
+                        f.write(data)
+                    os.replace(tmp_file, hd_file)
+                    return eel.btl.static_file(safe_name, root=COVERS_DIR, mimetype='image/jpeg')
+        except Exception:
+            pass
+
+    # Yedek kapağı Covers_Fallback'ten sun/kaydet (HD haritası gelince otomatik HD'ye yükselsin!)
+    fb_file = os.path.join(COVERS_FALLBACK_DIR, safe_name)
+    if os.path.exists(fb_file) and os.path.getsize(fb_file) > 1000:
+        return eel.btl.static_file(safe_name, root=COVERS_FALLBACK_DIR, mimetype='image/jpeg')
+
+    fb_url = f"https://raw.githubusercontent.com/sertay1/YamaNX-Covers/main/{safe_name}"
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-        with urllib.request.urlopen(req, timeout=4) as resp:
+        req = urllib.request.Request(fb_url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=6) as resp:
             data = resp.read()
             if len(data) > 1000:
-                with open(local_file, "wb") as f:
+                tmp_file = f"{fb_file}.{threading.get_ident()}.tmp"
+                with open(tmp_file, "wb") as f:
                     f.write(data)
-                return eel.btl.static_file(filename, root=COVERS_DIR, mimetype='image/jpeg')
+                os.replace(tmp_file, fb_file)
+                return eel.btl.static_file(safe_name, root=COVERS_FALLBACK_DIR, mimetype='image/jpeg')
     except Exception:
         pass
-    
+
     return eel.btl.HTTPError(404, "Cover not found")
 
 # ==============================================================================
 # 2. VERİ YÖNETİMİ
 # ==============================================================================
 class Patch:
-    def __init__(self, name, title_id, download_url, yapimci, patch_version, size="Bilinmiyor", original_index=0):
+    def __init__(self, name, title_id, download_url, yapimci, patch_version, size="Bilinmiyor", original_index=0, description="", sha256=""):
         self.name = str(name).strip()
         self.title_id = str(title_id).strip().upper()
         self.download_url = str(download_url).strip()
         self.yapimci = str(yapimci).strip() if yapimci else "Bilinmiyor"
         self.patch_version = str(patch_version).strip() if patch_version else "v1.0"
         self.size = str(size).strip()
+        self.description = str(description).strip() if description else ""
+        self.sha256 = str(sha256).strip().lower() if sha256 else ""
         self.size_bytes = parse_size_to_bytes(self.size)
         self.original_index = original_index
 
@@ -101,6 +172,8 @@ class Patch:
             "yapimci": self.yapimci,
             "patch_version": self.patch_version,
             "size": self.size,
+            "description": self.description,
+            "sha256": self.sha256,
             "size_bytes": self.size_bytes,
             "original_index": self.original_index,
         }
@@ -108,7 +181,30 @@ class Patch:
 all_patches = []
 favorites_set = set()
 active_emulator = "Ryujinx"
-cancel_current_download = False
+
+# Her kurulum için izole iptal belirteci ve kurulum kimliği (#49, #50)
+_install_lock = threading.Lock()
+_active_install_id = 0
+_active_cancel_event = None
+_active_install_running = False
+
+def _is_install_active():
+    with _install_lock:
+        return _active_install_running
+
+def _cleanup_temp_downloads():
+    try:
+        for fn in os.listdir(TEMP_DOWNLOAD_DIR):
+            fp = os.path.join(TEMP_DOWNLOAD_DIR, fn)
+            try:
+                if os.path.isfile(fp):
+                    os.remove(fp)
+                elif os.path.isdir(fp):
+                    shutil.rmtree(fp, ignore_errors=True)
+            except Exception:
+                pass
+    except Exception:
+        pass
 
 def parse_size_to_bytes(size_str):
     if not size_str or size_str == "Bilinmiyor":
@@ -168,11 +264,22 @@ def load_patches_from_text(text_content):
             yap = parts[3].strip() if len(parts) > 3 else "Bilinmiyor"
             ver = "v1.0"
             size = "Bilinmiyor"
+            desc = ""
 
-            # Akıllı boyut ve sürüm ayrıştırma
+            # Akıllı boyut, sürüm, açıklama ve opsiyonel SHA-256 ayrıştırma (#35)
+            sha256 = ""
             if len(parts) >= 6:
                 ver = parts[4].strip()
                 size = parts[5].strip()
+                if len(parts) >= 7:
+                    tail = [p.strip() for p in parts[6:]]
+                    last_c = tail[-1]
+                    if last_c.lower().startswith("sha256:"):
+                        last_c = last_c[7:].strip()
+                    if re.fullmatch(r"[0-9a-fA-F]{64}", last_c):
+                        sha256 = last_c.lower()
+                        tail = tail[:-1]
+                    desc = "|".join(tail).strip()
             elif len(parts) == 5:
                 p4 = parts[4].strip()
                 if "MB" in p4.upper() or "GB" in p4.upper() or "KB" in p4.upper():
@@ -194,24 +301,26 @@ def load_patches_from_text(text_content):
                             yap = "Bilinmiyor"
                         break
 
-            patches.append(Patch(name, tid, url, yap, ver, size, original_index=index))
+            patches.append(Patch(name, tid, url, yap, ver, size, original_index=index, description=desc, sha256=sha256))
     return patches
 
 def fetch_patches():
     global all_patches
     user_txt = os.path.join(SETTINGS_DIR, "yamalar.txt")
     bundled_txt = os.path.join(BASE_DIR, "yamalar.txt")
-    
+    cached_text = ""
+
     # 1. Yerel dosyadan hemen yükle (varsa güncel AppData önbelleğinden, yoksa paketli dosyadan)
     load_source = user_txt if (os.path.exists(user_txt) and os.path.getsize(user_txt) > 1000) else bundled_txt
     if os.path.exists(load_source):
         try:
             with open(load_source, "r", encoding="utf-8") as f:
-                all_patches = load_patches_from_text(f.read())
+                cached_text = f.read()
+                all_patches = load_patches_from_text(cached_text)
         except Exception as e:
             print(f"Yerel yamalar.txt okuma hatası: {e}")
 
-    # 2. GitHub Gist üzerinden arka planda güncelle (715+ yama) ve AppData'ya kalıcı kaydet
+    # 2. GitHub Gist üzerinden arka planda güncelle: sayıyı değil İÇERİĞİ karşılaştır (#14)
     def _remote_fetch():
         global all_patches
         try:
@@ -219,8 +328,8 @@ def fetch_patches():
             with urllib.request.urlopen(req, timeout=8) as response:
                 content = response.read().decode("utf-8")
                 remote_patches = load_patches_from_text(content)
-                if len(remote_patches) >= len(all_patches):
-                    changed = len(remote_patches) != len(all_patches)
+                if len(remote_patches) > 0:
+                    changed = (content.strip() != cached_text.strip())
                     all_patches = remote_patches
                     with open(user_txt, "w", encoding="utf-8") as f:
                         f.write(content)
@@ -241,10 +350,13 @@ def scan_installed_ids(emulator_id):
         return []
 
     installed = set()
+    known_tids = {p.title_id.upper() for p in all_patches} if all_patches else None
     try:
         for entry in os.scandir(mods_root):
             if entry.is_dir():
                 tid = entry.name.upper()
+                if known_tids is not None and tid not in known_tids:
+                    continue
                 mod_dir = os.path.join(entry.path, ei.DEFAULT_MOD_NAME)
                 if os.path.isdir(mod_dir):
                     has_romfs = os.path.isdir(os.path.join(mod_dir, "romfs"))
@@ -422,18 +534,44 @@ def open_mod_folder(emulator_id, title_id):
         return True
     return False
 
+_ALLOWED_EXTERNAL_HOSTS = {
+    "sertay1.github.io",
+    "github.com",
+    "www.github.com",
+    "discord.gg",
+    "discord.com",
+    "www.youtube.com",
+    "youtube.com",
+    "youtu.be",
+    "www.instagram.com",
+    "instagram.com",
+    "www.tiktok.com",
+    "tiktok.com",
+    "linktr.ee",
+}
+
 @eel.expose
 def open_external_url(url):
+    """Yalnızca izin verilen HTTPS adreslerini tarayıcıda açar (#13)."""
     try:
-        webbrowser.open(url)
+        parsed = urllib.parse.urlparse(str(url).strip())
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme != "https" or host not in _ALLOWED_EXTERNAL_HOSTS:
+            return False
+        webbrowser.open(str(url).strip())
         return True
     except Exception:
         return False
 
 @eel.expose
+def is_install_active():
+    return _is_install_active()
+
+@eel.expose
 def cancel_download():
-    global cancel_current_download
-    cancel_current_download = True
+    with _install_lock:
+        if _active_cancel_event is not None:
+            _active_cancel_event.set()
 
 @eel.expose
 def uninstall_patch(title_id, emulator_id):
@@ -481,54 +619,113 @@ def _check_updates_worker(is_manual):
 
 @eel.expose
 def start_install(title_id, emulator_id):
-    threading.Thread(target=_install_worker, args=(title_id, emulator_id), daemon=True).start()
+    global _active_install_id, _active_cancel_event, _active_install_running
+    with _install_lock:
+        if _active_cancel_event is not None:
+            _active_cancel_event.set()
+        _active_install_id += 1
+        my_id = _active_install_id
+        my_cancel = threading.Event()
+        _active_cancel_event = my_cancel
+        _active_install_running = True
+    threading.Thread(target=_install_worker, args=(title_id, emulator_id, my_id, my_cancel), daemon=True).start()
 
-def _install_worker(title_id, emulator_id):
-    global cancel_current_download, active_emulator
-    cancel_current_download = False
+def _install_worker(title_id, emulator_id, install_id, cancel_event):
+    global active_emulator, _active_install_running
 
-    patch = next((p for p in all_patches if p.title_id.upper() == title_id.upper()), None)
-    if not patch:
-        eel.on_install_error("Yama veritabanında bulunamadı!")
-        return
+    def _is_current():
+        with _install_lock:
+            return install_id == _active_install_id
 
-    cfg = ei.get_emulator_config(emulator_id) or ei.get_emulator_config(active_emulator)
-    if not cfg:
-        eel.on_install_error(f"Geçersiz emülatör seçimi: {emulator_id}")
-        return
-    target_emu_name = cfg["name"]
+    def _emit_progress(pct, msg):
+        if _is_current():
+            try:
+                eel.on_install_progress(pct, msg)
+            except Exception:
+                pass
 
-    # Emülatör klasör kontrolü
-    if not ei.resolve_mods_root(target_emu_name):
-        eel.on_install_progress(2, f"Lütfen {target_emu_name} klasörünü seçin...")
-        chosen = choose_emulator_directory(target_emu_name)
-        if not chosen:
-            eel.on_install_error(f"{target_emu_name} mod klasörü seçilmedi.")
+    def _emit_error(msg):
+        if _is_current():
+            try:
+                eel.on_install_error(msg)
+            except Exception:
+                pass
+
+    def _emit_complete(res):
+        if _is_current():
+            try:
+                eel.on_install_complete(res)
+            except Exception:
+                pass
+
+    temp_zip = os.path.join(TEMP_DOWNLOAD_DIR, f"{title_id}_{install_id}.zip")
+    try:
+        patch = next((p for p in all_patches if p.title_id.upper() == title_id.upper()), None)
+        if not patch:
+            _emit_error("Yama veritabanında bulunamadı!")
             return
 
-    download_url = patch.download_url
-    temp_zip = os.path.join(TEMP_DOWNLOAD_DIR, f"{title_id}.zip")
+        cfg = ei.get_emulator_config(emulator_id) or ei.get_emulator_config(active_emulator)
+        if not cfg:
+            _emit_error(f"Geçersiz emülatör seçimi: {emulator_id}")
+            return
+        target_emu_name = cfg["name"]
 
-    try:
-        eel.on_install_progress(5, "Sunucuya bağlanılıyor...")
+        # Emülatör klasör kontrolü
+        mods_root = ei.resolve_mods_root(target_emu_name)
+        if not mods_root:
+            _emit_progress(2, f"Lütfen {target_emu_name} klasörünü seçin...")
+            chosen = choose_emulator_directory(target_emu_name)
+            if not chosen:
+                _emit_error(f"{target_emu_name} mod klasörü seçilmedi.")
+                return
+            mods_root = ei.resolve_mods_root(target_emu_name)
+
+        # Disk boş alan kontrolü (#54)
+        est_need = max(patch.size_bytes * 2 + 20 * 1024 * 1024, 32 * 1024 * 1024) if patch.size_bytes > 0 else 32 * 1024 * 1024
+        try:
+            free_tmp = shutil.disk_usage(TEMP_DOWNLOAD_DIR).free
+            check_target = mods_root if (mods_root and os.path.exists(mods_root)) else os.path.dirname(mods_root or TEMP_DOWNLOAD_DIR)
+            free_dst = shutil.disk_usage(check_target).free if os.path.exists(check_target) else free_tmp
+            if free_tmp < est_need or free_dst < est_need:
+                min_free_mb = min(free_tmp, free_dst) // (1024 * 1024)
+                need_mb = (est_need + 1048575) // (1024 * 1024)
+                _emit_error(f"Diskte yeterli boş alan yok! ({min_free_mb} MB boş, yaklaşık {need_mb} MB gerekli)")
+                return
+        except Exception:
+            pass
+
+        download_url = patch.download_url
+        _emit_progress(5, "Sunucuya bağlanılıyor...")
         resp = requests.get(download_url, stream=True, timeout=25)
         resp.raise_for_status()
 
         total_size = int(resp.headers.get("content-length", 0))
+        if total_size > 0:
+            try:
+                need_actual = total_size * 2 + 16 * 1024 * 1024
+                if shutil.disk_usage(TEMP_DOWNLOAD_DIR).free < need_actual:
+                    resp.close()
+                    _emit_error("Diskte yeterli boş alan yok! Lütfen yer açıp tekrar deneyin.")
+                    return
+            except Exception:
+                pass
+
         downloaded = 0
         last_pct = -1
+        hasher = hashlib.sha256() if patch.sha256 else None
 
         with open(temp_zip, "wb") as f:
             for chunk in resp.iter_content(chunk_size=65536):
-                if cancel_current_download:
-                    f.close()
-                    if os.path.exists(temp_zip):
-                        os.remove(temp_zip)
-                    eel.on_install_error("İndirme kullanıcı tarafından iptal edildi.")
+                if cancel_event.is_set():
+                    resp.close()
+                    _emit_error("İndirme kullanıcı tarafından iptal edildi.")
                     return
 
                 if chunk:
                     f.write(chunk)
+                    if hasher:
+                        hasher.update(chunk)
                     downloaded += len(chunk)
                     if total_size > 0:
                         pct = int((downloaded / total_size) * 85)
@@ -537,10 +734,14 @@ def _install_worker(title_id, emulator_id):
                             last_pct = pct
                             mb_done = downloaded / (1024 * 1024)
                             mb_tot = total_size / (1024 * 1024)
-                            status_msg = f"İndiriliyor: {mb_done:.1f} MB / {mb_tot:.1f} MB (%{pct})"
-                            eel.on_install_progress(pct, status_msg)
+                            _emit_progress(pct, f"İndiriliyor: {mb_done:.1f} MB / {mb_tot:.1f} MB (%{pct})")
 
-        eel.on_install_progress(86, f"Arşiv ayıklanıyor ve {target_emu_name} mod klasörüne kuruluyor...")
+        # Opsiyonel SHA-256 doğrulama (#35)
+        if hasher and hasher.hexdigest().lower() != patch.sha256:
+            _emit_error("HATA: Dosya bütünlüğü (SHA-256) doğrulanamadı! İndirme bozuk olabilir.")
+            return
+
+        _emit_progress(86, f"Arşiv ayıklanıyor ve {target_emu_name} mod klasörüne kuruluyor...")
 
         last_extract_pct = 86
         def _on_extract_progress(copied, total, rel_dest):
@@ -550,7 +751,7 @@ def _install_worker(title_id, emulator_id):
                 pct = max(86, min(99, pct))
                 if pct != last_extract_pct or copied == total:
                     last_extract_pct = pct
-                    eel.on_install_progress(
+                    _emit_progress(
                         pct,
                         f"Dosyalar çıkartılıyor ({copied}/{total}): {os.path.basename(rel_dest)}"
                     )
@@ -560,31 +761,29 @@ def _install_worker(title_id, emulator_id):
             emulator_key=target_emu_name,
             title_id=title_id,
             progress_callback=_on_extract_progress,
-            cancel_check=lambda: cancel_current_download
+            cancel_check=cancel_event.is_set
         )
-
-        if os.path.exists(temp_zip):
-            try:
-                os.remove(temp_zip)
-            except Exception:
-                pass
 
         if install_res.get("success"):
             install_res["title_id"] = title_id
             install_res["emulators"] = get_emulators_status()
             install_res["active_emulator"] = target_emu_name
-            eel.on_install_complete(install_res)
+            _emit_complete(install_res)
         else:
             err = install_res.get("error", "Bilinmeyen kurulum hatası oluştu.")
-            eel.on_install_error(err)
+            _emit_error(err)
 
     except Exception as e:
+        _emit_error(f"İndirme veya kurulum hatası: {str(e)}")
+    finally:
         if os.path.exists(temp_zip):
             try:
                 os.remove(temp_zip)
             except Exception:
                 pass
-        eel.on_install_error(f"İndirme veya kurulum hatası: {str(e)}")
+        with _install_lock:
+            if install_id == _active_install_id:
+                _active_install_running = False
 
 # ==============================================================================
 # 4. PENCERE VE ÇERÇEVESİZ BAŞLIK YÖNETİMİ
@@ -623,6 +822,7 @@ def window_toggle_maximize():
 @eel.expose
 def window_close():
     global main_window
+    cancel_download()
     if main_window:
         try:
             main_window.destroy()
@@ -650,12 +850,14 @@ def find_free_port():
 # 5. UYGULAMA BAŞLANGICI
 # ==============================================================================
 def main():
-    global main_window, main_hwnd
+    global main_window, main_hwnd, _server_port
+    _cleanup_temp_downloads()  # Önceki yarım kalmış geçici zip'leri temizle (#50)
     fetch_patches()
     load_favorites()
     init_active_emulator()
 
     port = find_free_port()
+    _server_port = port
 
     # 1. Eel sunucusunu ayrı bir iş parçacığında (thread) başlat
     def run_server():
@@ -716,7 +918,22 @@ def main():
             except Exception:
                 pass
 
+        def on_window_closing():
+            if _is_install_active():
+                # Alt+F4 / görev çubuğundan kapatmada Windows onay penceresi (#50)
+                res = ctypes.windll.user32.MessageBoxW(
+                    main_hwnd or 0,
+                    "Şu anda bir yama kurulumu devam ediyor. Kapatırsanız kurulum iptal edilecek.\nYine de kapatılsın mı?",
+                    "YamaNX PC - Kurulum Devam Ediyor",
+                    0x00000004 | 0x00000030  # MB_YESNO | MB_ICONWARNING
+                )
+                if res != 6:  # IDYES == 6
+                    return False
+                cancel_download()
+            return True
+
         main_window.events.shown += on_window_shown
+        main_window.events.closing += on_window_closing
         webview.start()
 
     except Exception as e:

@@ -2,6 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data:; connect-src 'self' https://gist.githubusercontent.com https://raw.githubusercontent.com https://api.github.com https://*.firebaseio.com https://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com wss://*.firebasedatabase.app wss://*.firebaseio.com; frame-src https://*.firebaseapp.com https://accounts.google.com;">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#E60012">
   <title>YamaNX — Nintendo Switch Türkçe Yama Arşivi</title>
@@ -1230,6 +1231,7 @@
         <h2>Hesabım</h2>
         <div class="mod-head-acts">
           <button class="mini" id="acc-logout" type="button">Çıkış Yap</button>
+          <button class="mini" id="acc-delete" type="button" style="color:#ff8a94;border-color:rgba(255,77,90,.35)">Hesabımı Sil</button>
         </div>
       </div>
       <div class="acc-profile">
@@ -1368,10 +1370,6 @@
   </div>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-
     const firebaseConfig = {
       apiKey: "AIzaSyBBsM32dPuy7mbGhg8X1NgVaNV8KAzMC8E",
       authDomain: "yamanx-sertay.firebaseapp.com",
@@ -1381,11 +1379,8 @@
       messagingSenderId: "76129106639",
       appId: "1:76129106639:web:688a9f7ed235c351a5d5ba"
     };
-    const fbApp = initializeApp(firebaseConfig);
-    const fbAuth = getAuth(fbApp);
-    const fbDb = getDatabase(fbApp);
-    const googleProvider = new GoogleAuthProvider();
-    googleProvider.setCustomParameters({ prompt: "select_account" });
+    let fbApp = null, fbAuth = null, fbDb = null, fbMod = null, googleProvider = null;
+    let hotTickerIv = null;
 
     const GIST_URL = "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt";
     const COVER = "https://raw.githubusercontent.com/sertay1/YamaNX-Covers/main/";
@@ -1454,11 +1449,23 @@
       if (!anyOpen) document.body.classList.remove("locked");
     }
 
-    const RESERVED_WORDS = ["sertay", "yamanx", "admin", "moderat", "yonetici", "yönetici"];
+    const RESERVED_WORDS = ["sertay", "yamanx", "admin", "moderat", "yonetici", "gelistirici", "kurucu", "yetkili", "staff"];
+    function normalizeNickKey(name) {
+      return String(name || "")
+        .replace(/İ/g, "i").replace(/I/g, "i").replace(/ı/g, "i")
+        .replace(/Ğ/g, "g").replace(/ğ/g, "g")
+        .replace(/Ü/g, "u").replace(/ü/g, "u")
+        .replace(/Ş/g, "s").replace(/ş/g, "s")
+        .replace(/Ö/g, "o").replace(/ö/g, "o")
+        .replace(/Ç/g, "c").replace(/ç/g, "c")
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, "");
+    }
     function isReservedNick(name) {
       if (isAdmin) return false;
-      const low = String(name || "").toLowerCase();
-      return RESERVED_WORDS.some((w) => low.includes(w));
+      const key = normalizeNickKey(name);
+      return RESERVED_WORDS.some((w) => key.includes(w));
     }
 
     async function fbToken() {
@@ -1505,11 +1512,15 @@
     }
 
     async function doGoogleSignIn() {
+      if (!fbAuth || !fbMod || !googleProvider) {
+        showToast("Giriş servisi henüz yüklenemedi (reklam engelleyici veya bağlantı sorunu).", "err");
+        return;
+      }
       try {
-        await signInWithPopup(fbAuth, googleProvider);
+        await fbMod.signInWithPopup(fbAuth, googleProvider);
       } catch (err) {
         if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
-          await signInWithRedirect(fbAuth, googleProvider);
+          await fbMod.signInWithRedirect(fbAuth, googleProvider);
         } else if (err && err.code !== "auth/popup-closed-by-user") {
           const msg = $("r-msg");
           if (msg) { msg.textContent = "Giriş başarısız: " + err.code; msg.className = "rate-msg err"; }
@@ -1521,20 +1532,94 @@
       if (!currentUser || isBanned) throw new Error("Giriş gerekli.");
       const name = String(rawName || "").trim();
       if (name.length < 2 || name.length > 24) throw new Error("Kullanıcı adı 2–24 karakter olmalı.");
+      const nickKey = normalizeNickKey(name);
+      if (nickKey.length < 2) throw new Error("Kullanıcı adı en az 2 harf veya rakam içermeli.");
       if (isReservedNick(name)) throw new Error("Bu kullanıcı adı yöneticiye ayrılmıştır.");
       const uid = currentUser.uid;
+      // Benzersizlik kontrolü (#38)
+      const ownerUid = await fbReq(`/usernames/${nickKey}.json`).catch(() => null);
+      if (ownerUid && ownerUid !== uid) throw new Error("Bu kullanıcı adı başka bir kullanıcı tarafından alınmış.");
+      if (!ownerUid) {
+        const dupLocal = Object.entries(profilesDb || {}).find(([u, p]) => u !== uid && p && p.name && normalizeNickKey(p.name) === nickKey);
+        if (dupLocal) throw new Error("Bu kullanıcı adı başka bir kullanıcı tarafından alınmış.");
+      }
       if (userProfile && userProfile.createdAt) {
         if (!isAdmin) throw new Error("Kullanıcı adı yalnızca bir kez belirlenebilir.");
+        const oldKey = userProfile.nickKey || normalizeNickKey(userProfile.name);
         await renameUser(uid, userProfile.name, name);
+        const uPatch = { [`usernames/${nickKey}`]: uid, [`profiles/${uid}/nickKey`]: nickKey };
+        if (oldKey && oldKey !== nickKey) uPatch[`usernames/${oldKey}`] = null;
+        await fbReq("/.json", "PATCH", uPatch).catch(() => {});
         return name;
       }
-      const profPayload = { name, createdAt: { ".sv": "timestamp" } };
+      const profPayload = { name, nickKey, createdAt: { ".sv": "timestamp" } };
       if (isAdmin) profPayload.staff = true;
-      await fbReq(`/profiles/${uid}.json`, "PUT", profPayload);
-      userProfile = { name, createdAt: Date.now(), ...(isAdmin ? { staff: true } : {}) };
+      await fbReq("/.json", "PATCH", {
+        [`profiles/${uid}`]: profPayload,
+        [`usernames/${nickKey}`]: uid
+      });
+      userProfile = { name, nickKey, createdAt: Date.now(), ...(isAdmin ? { staff: true } : {}) };
       profilesDb[uid] = userProfile;
       updateAuthUI();
       return name;
+    }
+
+    // KVKK: Kullanıcının kendi hesabını, kullanıcı adını, tüm yorum ve puanlarını kalıcı olarak silmesi (#45)
+    async function deleteMyAccountAndData() {
+      if (!currentUser) return;
+      const ok = await uiConfirm(
+        "Hesabını ve tüm verilerini sil?",
+        "Kullanıcı adın, tüm puanların, yorumların ve bildirimlerin kalıcı olarak silinecek ve oturumun kapatılacak. Bu işlem geri alınamaz.",
+        "Kalıcı Olarak Sil"
+      );
+      if (!ok) return;
+      const uid = currentUser.uid;
+      try {
+        const myCmts = await fbReq(`/userComments/${uid}.json`).catch(() => ({})) || {};
+        const patch = {
+          [`profiles/${uid}`]: null,
+          [`userComments/${uid}`]: null,
+          [`notices/${uid}`]: null,
+          [`cooldowns/${uid}`]: null
+        };
+        const nickKey = (userProfile && (userProfile.nickKey || normalizeNickKey(userProfile.name))) || "";
+        if (nickKey) patch[`usernames/${nickKey}`] = null;
+        const touched = new Set();
+        for (const tid of Object.keys(myCmts)) {
+          patch[`comments/${tid}/${uid}`] = null;
+          patch[`ratings/${tid}/${uid}`] = null;
+          touched.add(tid);
+        }
+        for (const [tid, byU] of Object.entries(ratingsDb || {})) {
+          if (byU && byU[uid] !== undefined) {
+            patch[`ratings/${tid}/${uid}`] = null;
+            touched.add(tid);
+          }
+        }
+        await fbReq("/.json", "PATCH", patch);
+        for (const tid of touched) {
+          if (ratingsDb[tid]) delete ratingsDb[tid][uid];
+          refreshCard(tid);
+        }
+        delete profilesDb[uid];
+        if (fbMod && fbMod.deleteUser) {
+          try {
+            await fbMod.deleteUser(currentUser);
+          } catch (err) {
+            if (err && err.code === "auth/requires-recent-login" && fbMod.reauthenticateWithPopup && googleProvider) {
+              await fbMod.reauthenticateWithPopup(currentUser, googleProvider).then(() => fbMod.deleteUser(currentUser)).catch(() => fbMod.signOut(fbAuth));
+            } else {
+              await fbMod.signOut(fbAuth).catch(() => {});
+            }
+          }
+        } else if (fbMod && fbAuth) {
+          await fbMod.signOut(fbAuth).catch(() => {});
+        }
+        closeAccModal();
+        showToast("Hesabın ve tüm verilerin kalıcı olarak silindi.", "ok");
+      } catch (err) {
+        showToast("Hesap silinemedi: " + (err?.message || "bağlantı hatası"), "err");
+      }
     }
 
     function updateAuthUI() {
@@ -1561,65 +1646,75 @@
       }
     }
 
-    onAuthStateChanged(fbAuth, async (user) => {
-      const wasLoggedOut = !currentUser;
-      if (unsubUserBan) { unsubUserBan(); unsubUserBan = null; }
-      if (unsubUserNotices) { unsubUserNotices(); unsubUserNotices = null; }
-      currentUser = user;
-      isAdmin = false;
-      isBanned = false;
-      banInfo = null;
-      userProfile = null;
-      myUserComments = {};
-      myNoticesDb = {};
-      if (user) {
-        try {
-          const [adm, ban, prof] = await Promise.all([
-            fbReq(`/admins/${user.uid}.json`).catch(() => null),
-            fbReq(`/banned/${user.uid}.json`).catch(() => null),
-            fbReq(`/profiles/${user.uid}.json`).catch(() => null)
-          ]);
-          isAdmin = adm === true;
-          isBanned = Boolean(ban);
-          banInfo = (ban && typeof ban === "object") ? ban : null;
-          userProfile = (prof && typeof prof === "object" && prof.name) ? prof : null;
-          // Admin profilinde staff: true yoksa otomatik yaz (harici kullanıcılar da yeşil rozeti görsün)
-          if (isAdmin && userProfile && !userProfile.staff) {
-            fbReq(`/profiles/${user.uid}.json`, "PATCH", { staff: true }).then(() => {
-              if (userProfile) { userProfile.staff = true; profilesDb[user.uid] = userProfile; updateAuthUI(); }
-            }).catch(() => {});
-          }
-          if (userProfile) profilesDb[user.uid] = userProfile;
-        } catch {}
-        // Canlı ban & bildirim dinleyicileri (F5 gerekmeden anında yansır)
-        unsubUserBan = onValue(ref(fbDb, `banned/${user.uid}`), (snap) => {
-          const b = snap.val();
-          isBanned = Boolean(b);
-          banInfo = (b && typeof b === "object") ? b : null;
-          updateAuthUI();
-        }, () => {});
-        unsubUserNotices = onValue(ref(fbDb, `notices/${user.uid}`), (snap) => {
-          myNoticesDb = snap.val() || {};
-          updateNotifBadge();
-          if (notifModal.classList.contains("open")) renderNotifList();
-        }, () => {});
-      }
-      updateAuthUI();
-      updateNotifBadge();
-      if (user && !isBanned && !userProfile && wasLoggedOut && !active) {
-        openAccModal(true);
-      }
-    });
+    function attachFirebaseAuth() {
+      if (!fbAuth || !fbDb || !fbMod) return;
+      fbMod.onAuthStateChanged(fbAuth, async (user) => {
+        const wasLoggedOut = !currentUser;
+        if (unsubUserBan) { unsubUserBan(); unsubUserBan = null; }
+        if (unsubUserNotices) { unsubUserNotices(); unsubUserNotices = null; }
+        currentUser = user;
+        isAdmin = false;
+        isBanned = false;
+        banInfo = null;
+        userProfile = null;
+        myUserComments = {};
+        myNoticesDb = {};
+        if (user) {
+          try {
+            const [adm, ban, prof] = await Promise.all([
+              fbReq(`/admins/${user.uid}.json`).catch(() => null),
+              fbReq(`/banned/${user.uid}.json`).catch(() => null),
+              fbReq(`/profiles/${user.uid}.json`).catch(() => null)
+            ]);
+            isAdmin = adm === true;
+            isBanned = Boolean(ban);
+            banInfo = (ban && typeof ban === "object") ? ban : null;
+            userProfile = (prof && typeof prof === "object" && prof.name) ? prof : null;
+            if (isAdmin && userProfile && !userProfile.staff) {
+              fbReq(`/profiles/${user.uid}.json`, "PATCH", { staff: true }).then(() => {
+                if (userProfile) { userProfile.staff = true; profilesDb[user.uid] = userProfile; updateAuthUI(); }
+              }).catch(() => {});
+            }
+            if (userProfile) profilesDb[user.uid] = userProfile;
+          } catch {}
+          unsubUserBan = fbMod.onValue(fbMod.ref(fbDb, `banned/${user.uid}`), (snap) => {
+            const b = snap.val();
+            isBanned = Boolean(b);
+            banInfo = (b && typeof b === "object") ? b : null;
+            updateAuthUI();
+          }, () => {});
+          unsubUserNotices = fbMod.onValue(fbMod.ref(fbDb, `notices/${user.uid}`), (snap) => {
+            myNoticesDb = snap.val() || {};
+            updateNotifBadge();
+            if (notifModal.classList.contains("open")) renderNotifList();
+          }, () => {});
+        }
+        updateAuthUI();
+        updateNotifBadge();
+        if (user && !isBanned && !userProfile && wasLoggedOut && !active) {
+          openAccModal(true);
+        }
+      });
+    }
 
     function startRealtimePublic() {
-      onValue(ref(fbDb, "ratings"), (snap) => {
-        ratingsDb = snap.val() || {};
+      if (!fbDb || !fbMod) return;
+      fbMod.onValue(fbMod.ref(fbDb, "ratings"), (snap) => {
+        const prev = ratingsDb || {};
+        const next = snap.val() || {};
+        ratingsDb = next;
         if (all.length) {
-          grid.querySelectorAll(".card[data-tid]").forEach((el) => {
-            const p = byTid(el.dataset.tid);
-            if (p) el.outerHTML = cardHtml(p);
-          });
-          renderRail();
+          // Yalnızca puanı değişen kartları güncelle (#41)
+          const allTids = new Set([...Object.keys(prev), ...Object.keys(next)]);
+          const latestSet = new Set(all.slice(-15).map((p) => p.titleId));
+          let railDirty = false;
+          for (const tid of allTids) {
+            if (JSON.stringify(prev[tid] || null) !== JSON.stringify(next[tid] || null)) {
+              refreshCard(tid);
+              if (latestSet.has(tid)) railDirty = true;
+            }
+          }
+          if (railDirty) renderRail();
         }
         if (active) {
           renderRatingUI(active.titleId);
@@ -1628,7 +1723,7 @@
         if (accModal.classList.contains("open")) renderAccPanel();
       }, () => {});
 
-      onValue(ref(fbDb, "profiles"), (snap) => {
+      fbMod.onValue(fbMod.ref(fbDb, "profiles"), (snap) => {
         profilesDb = snap.val() || {};
         if (currentUser && profilesDb[currentUser.uid] && profilesDb[currentUser.uid].name) {
           userProfile = profilesDb[currentUser.uid];
@@ -1638,13 +1733,40 @@
         }
       }, () => {});
 
-      onValue(ref(fbDb, "announcements"), (snap) => {
+      fbMod.onValue(fbMod.ref(fbDb, "announcements"), (snap) => {
         announcementsDb = snap.val() || {};
         updateNotifBadge();
         if (notifModal.classList.contains("open")) renderNotifList();
         checkPopupAnnouncement();
         if (modModal.classList.contains("open") && activeModTab === "announce") renderModTab();
       }, () => {});
+    }
+
+    async function initFirebase() {
+      try {
+        const [appM, authM, dbM] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js")
+        ]);
+        fbApp = appM.initializeApp(firebaseConfig);
+        fbAuth = authM.getAuth(fbApp);
+        fbDb = dbM.getDatabase(fbApp);
+        fbMod = {
+          signInWithPopup: authM.signInWithPopup,
+          signInWithRedirect: authM.signInWithRedirect,
+          reauthenticateWithPopup: authM.reauthenticateWithPopup,
+          deleteUser: authM.deleteUser,
+          signOut: authM.signOut,
+          onAuthStateChanged: authM.onAuthStateChanged,
+          ref: dbM.ref,
+          onValue: dbM.onValue
+        };
+        googleProvider = new authM.GoogleAuthProvider();
+        googleProvider.setCustomParameters({ prompt: "select_account" });
+        attachFirebaseAuth();
+        startRealtimePublic();
+      } catch {}
     }
 
     function getSeenTs(key) {
@@ -1820,7 +1942,11 @@
       return out;
     }
 
-    const coverSrc = (tid) => hdCovers[tid] || `${COVER}${tid}.jpg`;
+    const coverSrc = (tid) => {
+      const hd = hdCovers[tid];
+      if (typeof hd === "string" && /^https:\/\//i.test(hd)) return hd;
+      return `${COVER}${tid}.jpg`;
+    };
     window.fbImg = (img, tid) => {
       if (!img.dataset.fb) {
         img.dataset.fb = "1";
@@ -1829,7 +1955,7 @@
       }
       img.remove();
     };
-    const coverImg = (p) => `<img src="${coverSrc(p.titleId)}" alt="" loading="lazy" onerror="fbImg(this,'${p.titleId}')">`;
+    const coverImg = (p) => `<img src="${esc(coverSrc(p.titleId))}" alt="" loading="lazy" onerror="fbImg(this,'${esc(p.titleId)}')">`;
 
     function renderMosaic() {
       const pool = all.slice(-54).reverse();
@@ -1845,7 +1971,7 @@
       rail.innerHTML = latest.map((p) => {
         const st = ratingStats(p.titleId);
         return `
-        <div class="poster" data-tid="${p.titleId}">
+        <div class="poster" data-tid="${esc(p.titleId)}" tabindex="0" role="button" aria-label="${esc(p.name)}">
           ${coverImg(p)}
           <span class="tag-new">YENİ</span>
           <div class="poster-info">
@@ -1855,6 +1981,7 @@
         </div>`;
       }).join("");
       const hot = latest.slice(0, 6);
+      if (hotTickerIv) { clearInterval(hotTickerIv); hotTickerIv = null; }
       if (hot.length) {
         let hi = 0;
         const liveEl = $("live"), liveName = $("live-name");
@@ -1862,7 +1989,7 @@
         setHot(hot[0]);
         liveEl.style.visibility = "visible";
         if (hot.length > 1) {
-          setInterval(() => {
+          hotTickerIv = setInterval(() => {
             hi = (hi + 1) % hot.length;
             liveName.classList.add("fade");
             setTimeout(() => { setHot(hot[hi]); liveName.classList.remove("fade"); }, 220);
@@ -1874,7 +2001,7 @@
     function cardHtml(p) {
       const st = ratingStats(p.titleId);
       return `
-        <article class="card" data-tid="${p.titleId}">
+        <article class="card" data-tid="${esc(p.titleId)}" tabindex="0" role="button" aria-label="${esc(p.name)}">
           <div class="card-cover">
             <div class="ph">${esc(p.name)}</div>
             ${coverImg(p)}
@@ -1977,16 +2104,20 @@
       $("c-count").textContent = "";
       renderCommentFormState(p.titleId);
       // Canlı yorum dinleyicisi (yeni yorum/puan/silme F5 olmadan anında güncellenir)
-      unsubComments = onValue(ref(fbDb, `comments/${p.titleId}`), (snap) => {
-        if (!active || active.titleId !== p.titleId) return;
-        currentComments = snap.val() || {};
-        renderRatingUI(p.titleId);
-        renderCommentFormState(p.titleId);
-        renderCommentList(p.titleId);
-      }, () => {
-        if (!active || active.titleId !== p.titleId) return;
-        $("c-list").innerHTML = `<div class="cmt-empty">Yorumlar şu an yüklenemedi.</div>`;
-      });
+      if (fbDb && fbMod) {
+        unsubComments = fbMod.onValue(fbMod.ref(fbDb, `comments/${p.titleId}`), (snap) => {
+          if (!active || active.titleId !== p.titleId) return;
+          currentComments = snap.val() || {};
+          renderRatingUI(p.titleId);
+          renderCommentFormState(p.titleId);
+          renderCommentList(p.titleId);
+        }, () => {
+          if (!active || active.titleId !== p.titleId) return;
+          $("c-list").innerHTML = `<div class="cmt-empty">Yorumlar şu an yüklenemedi.</div>`;
+        });
+      } else {
+        $("c-list").innerHTML = `<div class="cmt-empty">Yorum servisine şu an ulaşılamıyor.</div>`;
+      }
       modal.classList.add("open");
       document.body.classList.add("locked");
     }
@@ -2118,8 +2249,8 @@
       if (fallback) return fallback;
       return "Eski Anonim";
     }
-    function isStaffUid(uid, c) {
-      return Boolean((c && c.dev) || (profilesDb[uid] && profilesDb[uid].staff) || (currentUser && isAdmin && currentUser.uid === uid));
+    function isStaffUid(uid) {
+      return Boolean((profilesDb[uid] && profilesDb[uid].staff) || (currentUser && isAdmin && currentUser.uid === uid));
     }
 
     function renderCommentList(tid) {
@@ -2240,10 +2371,16 @@
     async function banUser(uid, name, reason = "") {
       const safeName = String(name || "Bilinmiyor").trim().slice(0, 24) || "Bilinmiyor";
       const safeReason = String(reason || "").trim().slice(0, 120) || "Belirtilmedi";
-      const [allCmts, allRates] = await Promise.all([
-        fbReq("/comments.json").catch(() => ({})),
-        fbReq("/ratings.json").catch(() => ({}))
-      ]);
+      // Yorumlar veya puanlar okunamazsa ban işlemini durdur (#43)
+      let allCmts, allRates;
+      try {
+        [allCmts, allRates] = await Promise.all([
+          fbReq("/comments.json"),
+          fbReq("/ratings.json")
+        ]);
+      } catch {
+        throw new Error("Yorumlar veya puanlar okunamadığı için ban işlemi durduruldu. Lütfen tekrar dene.");
+      }
       const patch = {
         [`banned/${uid}`]: { name: safeName, reason: safeReason, ts: { ".sv": "timestamp" }, by: currentUser.uid },
         [`userComments/${uid}`]: null
@@ -2748,11 +2885,11 @@
       },
       android: {
         steps: [
-          ["YamaNX.apk'yı kur", "Releases sayfasından YamaNX.apk dosyasını telefonuna indirip yükle."],
-          ["Klasör iznini ver", "İlk açılışta Android emülatörünün (Eden) veri klasörünü seçerek yazma iznini onayla."],
-          ["Tek dokunuşla kur", "Oyunu seçip kurulumu başlat; yama otomatik olarak indirilir ve çıkarılır."]
+          ["YamaNX.apk'yı kur", "Releases sayfasından YamaNX.apk dosyasını telefonuna indirip yükle ve depolama erişim iznini ver."],
+          ["Yamayı YamaNX klasörüne indir", "Uygulamadan istediğin oyunu seçip indir; yama telefonunun dahili depolamasındaki YamaNX klasörüne otomatik çıkarılır."],
+          ["Eden'da yamayı ekle", "Eden emülatöründe oyuna uzun bas > Add-ons / Mods menüsünden YamaNX klasöründeki Türkçe yama klasörünü seçerek etkinleştir."]
         ],
-        tip: "<strong>Not:</strong> Eden Android emülatörü ile uyumludur; kurulu yamaları aynı ekran üzerinden tek dokunuşla kaldırabilirsin.",
+        tip: "<strong>Not:</strong> Android dosya kısıtlamaları nedeniyle yamalar telefonun ana <code>YamaNX/</code> klasörüne indirilir ve Eden içinden tek seferlik seçilerek aktif edilir.",
         btns: [{ label: "YamaNX Android (.apk) İndir", href: "https://github.com/sertay1/YamaNX/releases/latest", primary: true }]
       },
       ios: {
@@ -2822,8 +2959,16 @@
       const p = el && byTid(el.dataset.tid);
       if (p) openModal(p);
     };
+    const onPickKey = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        const el = e.target.closest("[data-tid]");
+        if (el) { e.preventDefault(); onPick(e); }
+      }
+    };
     grid.addEventListener("click", onPick);
+    grid.addEventListener("keydown", onPickKey);
     rail.addEventListener("click", onPick);
+    rail.addEventListener("keydown", onPickKey);
     $("live").addEventListener("click", onPick);
     let rolling = false;
     $("random").addEventListener("click", () => {
@@ -2903,10 +3048,11 @@
       else doGoogleSignIn();
     });
     $("c-google-btn").addEventListener("click", doGoogleSignIn);
-    $("ban-logout").addEventListener("click", () => signOut(fbAuth));
+    $("ban-logout").addEventListener("click", () => fbMod && fbAuth && fbMod.signOut(fbAuth));
     $("acc-close").addEventListener("click", closeAccModal);
     accModal.addEventListener("click", (e) => { if (e.target === accModal) closeAccModal(); });
-    $("acc-logout").addEventListener("click", async () => { closeAccModal(); await signOut(fbAuth); });
+    $("acc-logout").addEventListener("click", async () => { closeAccModal(); if (fbMod && fbAuth) await fbMod.signOut(fbAuth); });
+    $("acc-delete").addEventListener("click", deleteMyAccountAndData);
     $("acc-nick-save").addEventListener("click", async () => {
       const btn = $("acc-nick-save"), hint = $("acc-nick-hint");
       btn.disabled = true;
@@ -3271,30 +3417,24 @@
 
     (async function init() {
       try {
-        const [res, hdRes, rateRes, profRes] = await Promise.all([
+        // Önce yama listesini ve kapakları Firebase'den bağımsız yükle ve anında göster (#42)
+        const [res, hdRes] = await Promise.all([
           fetch(GIST_URL, { cache: "no-store" }),
-          fetch("./hd-covers.json").catch(() => null),
-          fetch(`${FB_DB}/ratings.json`, { cache: "no-store" }).catch(() => null),
-          fetch(`${FB_DB}/profiles.json`, { cache: "no-store" }).catch(() => null)
+          fetch("./hd-covers.json").catch(() => null)
         ]);
         if (!res.ok) throw new Error("HTTP " + res.status);
         if (hdRes && hdRes.ok) {
           try { hdCovers = await hdRes.json(); } catch {}
-        }
-        if (rateRes && rateRes.ok) {
-          try { ratingsDb = (await rateRes.json()) || {}; } catch {}
-        }
-        if (profRes && profRes.ok) {
-          try { profilesDb = (await profRes.json()) || {}; } catch {}
         }
         all = parse(await res.text());
         qInput.placeholder = `${all.length} oyun arasında ara…`;
         renderMosaic();
         renderRail();
         apply();
-        startRealtimePublic();
         const hit = byTid((params.get("id") || "").trim().toUpperCase());
         if (hit) openModal(hit);
+        // Firebase puan/yorum/auth servisini arka planda başlat (engellense bile arşiv tam çalışır)
+        initFirebase();
       } catch (err) {
         grid.innerHTML = `<div class="state"><b>Arşiv yüklenemedi</b>${esc(err.message)}<br><br><button class="btn-red" onclick="location.reload()">Tekrar Dene</button></div>`;
       }

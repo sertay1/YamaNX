@@ -40,7 +40,7 @@ include $(DEVKITPRO)/libnx/switch_rules
 TARGET		:=	YamaNX
 APP_TITLE	:=	YamaNX
 APP_AUTHOR	:=	SertAy
-APP_VERSION	:=	2.1.0
+APP_VERSION	:=	2.5.0
 BUILD		:=	build
 SOURCES		:=	source
 DATA		:=	data
@@ -55,7 +55,7 @@ ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS	:=	-g -Wall -O2 -ffunction-sections \
 			$(ARCH) $(DEFINES)
 
-CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -DAPP_VERSION=\"$(APP_VERSION)\"
+CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -DAPP_VERSION=\"$(APP_VERSION)\" -DUPD_CA_BUNDLE=\"romfs:/cacert.pem\"
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions
 

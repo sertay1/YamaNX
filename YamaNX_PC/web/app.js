@@ -12,6 +12,119 @@ let sortMode = 'az';
 let activePatch = null;
 let isDownloading = false;
 let updateDownloadUrl = '';
+const FB_DB = 'https://yamanx-sertay-default-rtdb.europe-west1.firebasedatabase.app';
+let ratingsDb = {};
+let profilesDb = {};
+const commentsCache = {};
+
+function getRatingStats(tid) {
+  const m = ratingsDb[tid];
+  if (!m || typeof m !== 'object') return { avg: 0, count: 0 };
+  let sum = 0, cnt = 0;
+  for (const v of Object.values(m)) {
+    const n = Number(v);
+    if (n >= 1 && n <= 5) { sum += n; cnt++; }
+  }
+  return { avg: cnt ? sum / cnt : 0, count: cnt };
+}
+
+function formatTimeAgo(ts) {
+  if (!ts) return '';
+  const diff = Math.max(0, Math.floor((Date.now() - Number(ts)) / 1000));
+  if (diff < 60) return 'az önce';
+  if (diff < 3600) return `${Math.floor(diff / 60)} dk önce`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} sa önce`;
+  if (diff < 2592000) return `${Math.floor(diff / 86400)} gün önce`;
+  return new Date(Number(ts)).toLocaleDateString('tr-TR');
+}
+
+function renderStarsHtml(n) {
+  const r = Math.max(0, Math.min(5, Math.round(n)));
+  return `${'★'.repeat(r)}<span class="reviews-stars-off">${'★'.repeat(5 - r)}</span>`;
+}
+
+async function fetchCommunityData() {
+  try {
+    const [rRes, pRes] = await Promise.all([
+      fetch(`${FB_DB}/ratings.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+      fetch(`${FB_DB}/profiles.json`, { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+    ]);
+    ratingsDb = (rRes && typeof rRes === 'object') ? rRes : {};
+    profilesDb = (pRes && typeof pRes === 'object') ? pRes : {};
+    if (allPatches.length) {
+      renderFeaturedCarousel();
+      if (['yamalar', 'favoriler', 'yuklu'].includes(activeTab)) filterAndRender();
+      if (activePatch && modalGame.classList.contains('open')) loadModalReviews(activePatch.title_id);
+    }
+  } catch (e) {
+    console.warn('Community data fetch skipped:', e);
+  }
+}
+
+async function loadModalReviews(tid) {
+  const avgEl = document.getElementById('modal-rate-avg');
+  const starsEl = document.getElementById('modal-rate-stars');
+  const cntEl = document.getElementById('modal-rate-cnt');
+  const listEl = document.getElementById('modal-reviews-list');
+  if (!listEl) return;
+
+  const st = getRatingStats(tid);
+  avgEl.textContent = st.count ? st.avg.toFixed(1) : '—';
+  starsEl.innerHTML = st.count ? renderStarsHtml(st.avg) : renderStarsHtml(0);
+  cntEl.textContent = st.count ? `${st.count} değerlendirme` : 'Henüz puanlanmadı';
+  listEl.innerHTML = '<div class="rev-empty">Yorumlar yükleniyor...</div>';
+
+  let cmts = commentsCache[tid];
+  try {
+    const res = await fetch(`${FB_DB}/comments/${tid}.json`, { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      cmts = (data && typeof data === 'object') ? data : {};
+      commentsCache[tid] = cmts;
+    }
+  } catch {}
+  if (!activePatch || activePatch.title_id !== tid) return;
+  cmts = cmts || {};
+
+  const uidSet = new Set();
+  for (const [u, c] of Object.entries(cmts)) { if (c && c.text) uidSet.add(u); }
+  for (const [u, v] of Object.entries(ratingsDb[tid] || {})) { if (Number(v) >= 1 && Number(v) <= 5) uidSet.add(u); }
+
+  const items = Array.from(uidSet).map(uid => {
+    const c = (cmts[uid] && cmts[uid].text) ? cmts[uid] : null;
+    const stars = (ratingsDb[tid] && Number(ratingsDb[tid][uid])) || 0;
+    const prof = profilesDb[uid];
+    const staff = Boolean(prof && prof.staff);
+    const name = (c && c.name) || (prof && prof.name) || 'Oyuncu';
+    return { uid, c, stars, staff, name };
+  });
+
+  items.sort((a, b) =>
+    ((b.staff ? 1 : 0) - (a.staff ? 1 : 0)) ||
+    ((b.c ? 1 : 0) - (a.c ? 1 : 0)) ||
+    ((b.c?.ts || 0) - (a.c?.ts || 0)) ||
+    (b.stars - a.stars)
+  );
+
+  if (!items.length) {
+    listEl.innerHTML = '<div class="rev-empty">Henüz yorum veya puan yok.</div>';
+    return;
+  }
+
+  listEl.innerHTML = items.map(({ c, stars, staff, name }) => `
+    <div class="rev-item ${staff ? 'is-staff' : ''}">
+      <div class="rev-top">
+        <div class="rev-who">
+          <span class="${staff ? 'rev-staff-name' : ''}">${escapeHtml(name)}</span>
+          ${staff ? '<span class="rev-badge">✓ Geliştirici</span>' : ''}
+          ${stars >= 1 && stars <= 5 ? `<span class="reviews-stars">${renderStarsHtml(stars)}</span>` : ''}
+        </div>
+        <span class="rev-time">${c ? escapeHtml(formatTimeAgo(c.ts)) : 'Sadece puan verdi'}</span>
+      </div>
+      ${c ? `<div class="rev-txt">${escapeHtml(c.text)}</div>` : ''}
+    </div>
+  `).join('');
+}
 
 const STAR_ICON_HTML = `<svg class="star-icon" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
 
@@ -52,6 +165,7 @@ const modalUpdate = document.getElementById('modal-update');
 document.addEventListener('DOMContentLoaded', () => {
   setupEventListeners();
   fetchInitialData();
+  fetchCommunityData();
 });
 
 function setupEventListeners() {
@@ -349,6 +463,7 @@ function renderFeaturedCarousel() {
   let html = '';
   top15.forEach(patch => {
     const isFav = favoritesSet.has(patch.title_id);
+    const rSt = getRatingStats(patch.title_id);
     const coverUrl = `/covers/${patch.title_id}.jpg`;
     const fallbackCover = `https://raw.githubusercontent.com/sertay1/YamaNX-Covers/main/${patch.title_id}.jpg`;
     html += `
@@ -356,7 +471,7 @@ function renderFeaturedCarousel() {
         <img class="featured-card-cover" src="${coverUrl}" decoding="async" onerror="if (this.src.indexOf('github') === -1) { this.src='${fallbackCover}'; } else { this.style.display='none'; }">
         <div class="featured-card-overlay">
           <div class="featured-card-top">
-            <span class="featured-card-badge">✨ YENİ</span>
+            <span class="featured-card-badge">✨ YENİ${rSt.count ? ` · ★ ${rSt.avg.toFixed(1)}` : ''}</span>
             <div class="card-fav-btn ${isFav ? 'active' : ''}" data-title-id="${patch.title_id}" title="Favori">${STAR_ICON_HTML}</div>
           </div>
           <div class="featured-card-bottom">
@@ -439,6 +554,7 @@ function filterAndRender() {
     const patch = list[i];
     const isFav = favoritesSet.has(patch.title_id);
     const isInst = installedSet.has(patch.title_id);
+    const rSt = getRatingStats(patch.title_id);
     const isGb = patch.size && patch.size.toUpperCase().includes('GB');
     const coverUrl = `/covers/${patch.title_id}.jpg`;
     const fallbackCover = `https://raw.githubusercontent.com/sertay1/YamaNX-Covers/main/${patch.title_id}.jpg`;
@@ -450,6 +566,7 @@ function filterAndRender() {
           <img class="cover-img" src="${coverUrl}" decoding="async" onerror="if (this.src.indexOf('github') === -1) { this.src='${fallbackCover}'; } else { this.style.display='none'; }">
           <div class="card-fav-btn ${isFav ? 'active' : ''}" data-title-id="${patch.title_id}" title="Favori">${STAR_ICON_HTML}</div>
           ${isInst ? '<div class="card-installed-badge">✓ YÜKLÜ</div>' : ''}
+          ${rSt.count ? `<div class="card-rating-badge">★ ${rSt.avg.toFixed(1)}</div>` : ''}
         </div>
         <div class="card-info">
           <div class="game-title" title="${escapeHtml(patch.name)}">${escapeHtml(patch.name)}</div>
@@ -473,6 +590,11 @@ function sortPatches(items, mode) {
       return items.sort((a, b) => b.name.localeCompare(a.name, 'tr'));
     case 'newest':
       return items.sort((a, b) => (b.original_index || 0) - (a.original_index || 0));
+    case 'rating':
+      return items.sort((a, b) => {
+        const ra = getRatingStats(a.title_id), rb = getRatingStats(b.title_id);
+        return (rb.avg - ra.avg) || (rb.count - ra.count) || a.name.localeCompare(b.name, 'tr');
+      });
     case 'size_desc':
       return items.sort((a, b) => {
         const diff = (b.size_bytes || 0) - (a.size_bytes || 0);
@@ -548,6 +670,17 @@ function openGameModal(patch) {
   document.getElementById('modal-size').textContent = patch.size || 'Bilinmiyor';
   document.getElementById('modal-target-emu').textContent = activeEmulator;
 
+  const descBox = document.getElementById('modal-desc-box');
+  const descText = document.getElementById('modal-desc-text');
+  if (descBox && descText) {
+    if (patch.description && patch.description.trim()) {
+      descText.textContent = patch.description.trim();
+      descBox.style.display = 'block';
+    } else {
+      descBox.style.display = 'none';
+    }
+  }
+
   const installStatusElem = document.getElementById('modal-install-status');
   if (isInst) {
     installStatusElem.innerHTML = `<span style="color: var(--green);">● Bu Emülatörde Kurulu</span>`;
@@ -569,6 +702,7 @@ function openGameModal(patch) {
   }
 
   updateModalFavState();
+  loadModalReviews(patch.title_id);
   modalGame.classList.add('open');
 }
 
@@ -812,7 +946,7 @@ function renderSettings() {
   updateCard.innerHTML = `
     <div class="update-card-left">
       <h3>YamaNX PC Güncellemeleri</h3>
-      <p>Mevcut Sürüm: <strong>v2.2.0 PC</strong></p>
+      <p>Mevcut Sürüm: <strong>v2.5.0 PC</strong></p>
       <div id="update-check-status" class="update-status-msg" style="color: var(--text-muted);">
         Açılışta otomatik denetlenir.
       </div>
@@ -913,8 +1047,16 @@ function setupWindowControls() {
   }
 
   if (closeBtn) {
-    closeBtn.addEventListener('click', (e) => {
+    closeBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
+      if (window.eel && eel.is_install_active) {
+        try {
+          const busy = await eel.is_install_active()();
+          if (busy && !window.confirm('Şu anda bir yama kurulumu devam ediyor. Kapatırsanız kurulum iptal edilecek. Yine de kapatılsın mı?')) {
+            return;
+          }
+        } catch (_) {}
+      }
       if (window.eel && eel.window_close) eel.window_close()();
     });
   }

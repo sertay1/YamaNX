@@ -178,24 +178,16 @@ static inline int installHomeMenuShortcut(std::string& outMsg) {
         return 0;
     }
 
-    // If an existing title is already present, cleanly remove it first
-    nsInitialize();
-    nsDeleteApplicationCompletely(program_id);
-    nsExit();
-
-    if (R_SUCCEEDED(ncmInitialize())) {
-        NcmContentMetaDatabase oldDb = {};
-        if (R_SUCCEEDED(ncmOpenContentMetaDatabase(&oldDb, NcmStorageId_SdCard))) {
-            NcmContentMetaKey oldKey = {};
-            oldKey.id = program_id;
-            oldKey.version = 0;
-            oldKey.type = NcmContentMetaType_Application;
-            oldKey.install_type = NcmContentInstallType_Full;
-            ncmContentMetaDatabaseRemove(&oldDb, &oldKey);
-            ncmContentMetaDatabaseCommit(&oldDb);
-            ncmContentMetaDatabaseClose(&oldDb);
-        }
-        ncmExit();
+    // Verify NSP file size & NCA bounds BEFORE deleting any existing shortcut (#53)
+    fseek(nspFile, 0, SEEK_END);
+    long nspTotalSize = ftell(nspFile);
+    if (nspTotalSize <= 0 ||
+        (size_t)nspTotalSize < meta_offset + meta_size ||
+        (size_t)nspTotalSize < control_offset + control_size ||
+        (size_t)nspTotalSize < program_offset + program_size) {
+        fclose(nspFile);
+        outMsg = "Hata: NSP dosyası bozuk veya eksik!";
+        return 0;
     }
 
     Result rc = ncmInitialize();
@@ -231,6 +223,21 @@ static inline int installHomeMenuShortcut(std::string& outMsg) {
         outMsg = buf;
         cleanup();
         return 0;
+    }
+
+    // Only remove previous shortcut after NSP & NCM storage/db are verified healthy
+    if (R_SUCCEEDED(nsInitialize())) {
+        nsDeleteApplicationCompletely(program_id);
+        nsExit();
+    }
+    {
+        NcmContentMetaKey oldKey = {};
+        oldKey.id = program_id;
+        oldKey.version = 0;
+        oldKey.type = NcmContentMetaType_Application;
+        oldKey.install_type = NcmContentInstallType_Full;
+        ncmContentMetaDatabaseRemove(&db, &oldKey);
+        ncmContentMetaDatabaseCommit(&db);
     }
 
     NcmContentMetaKey key = {};
@@ -366,10 +373,15 @@ static inline bool isShortcutInstalled() {
 // Completely remove the shortcut tile, content, and record
 static inline bool removeHomeMenuShortcut(std::string& outMsg) {
     const u64 program_id = 0x0100424018A42000ULL;
+    Result nsDelRc = 0;
     Result rc = nsInitialize();
     if (R_SUCCEEDED(rc)) {
-        nsDeleteApplicationCompletely(program_id);
+        nsDelRc = nsDeleteApplicationCompletely(program_id);
         nsExit();
+    } else {
+        char buf[64]; snprintf(buf, sizeof(buf), "Hata: nsInitialize başarısız (0x%X)", rc);
+        outMsg = buf;
+        return false;
     }
 
     if (R_SUCCEEDED(ncmInitialize())) {
@@ -385,6 +397,13 @@ static inline bool removeHomeMenuShortcut(std::string& outMsg) {
             ncmContentMetaDatabaseClose(&db);
         }
         ncmExit();
+    }
+
+    if (isShortcutInstalled()) {
+        char buf[96];
+        snprintf(buf, sizeof(buf), "Hata: Kısayol kaldırılamadı (0x%X). Ana menüden manuel silebilirsiniz.", nsDelRc);
+        outMsg = buf;
+        return false;
     }
     outMsg = "Kısayol Switch Ana Menüsünden kaldırıldı.";
     return true;

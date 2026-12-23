@@ -133,6 +133,7 @@
           <option value="az">Sırala: A - Z</option>
           <option value="za">Sırala: Z - A</option>
           <option value="newest">Sırala: En Yeni</option>
+          <option value="rating">Sırala: Puan (Yüksekten Düşüğe)</option>
           <option value="size_desc">Sırala: Boyut (Büyükten Küçüğe)</option>
           <option value="size_asc">Sırala: Boyut (Küçükten Büyüğe)</option>
         </select>
@@ -288,6 +289,11 @@
           </div>
         </div>
 
+        <div id="modal-desc-box" style="display:none; background: rgba(255, 215, 0, 0.08); border: 1px solid rgba(255, 215, 0, 0.35); border-radius: 12px; padding: 12px 14px;">
+          <div style="font-size: 11px; font-weight: 700; color: #FFD700; margin-bottom: 4px;">📝 Not / Açıklama</div>
+          <div id="modal-desc-text" style="font-size: 12.5px; color: #F0F0FF; line-height: 1.5; white-space: pre-wrap;"></div>
+        </div>
+
         <div class="modal-actions">
           <button class="btn btn-primary" id="modal-action-btn" style="flex: 2; height: 46px; font-size: 14px;" onclick="handleModalAction()">
             İNDİR VE KUR
@@ -295,6 +301,24 @@
           <button class="btn btn-green" id="modal-open-folder-btn" style="display:none; flex: 1; height: 46px;" onclick="openCurrentModFolder()">
             Klasörü Aç
           </button>
+        </div>
+
+        <!-- Topluluk Puanları ve Yorumları (Yalnızca Görüntüleme) -->
+        <div class="reviews-section" id="modal-reviews">
+          <div class="reviews-header">
+            <div class="reviews-score-wrap">
+              <span class="reviews-avg" id="modal-rate-avg">—</span>
+              <span class="reviews-stars" id="modal-rate-stars"></span>
+              <span class="reviews-cnt" id="modal-rate-cnt">Henüz puanlanmadı</span>
+            </div>
+            <button class="reviews-web-btn" type="button" onclick="openUrl('https://sertay1.github.io/YamaNX/')">
+              Web'de Puanla &amp; Yorum Yaz ↗
+            </button>
+          </div>
+          <div class="reviews-note">
+            💬 Puan ve yorum bırakmak için <a href="#" onclick="event.preventDefault(); openUrl('https://sertay1.github.io/YamaNX/');">sertay1.github.io/YamaNX</a> adresini ziyaret edin.
+          </div>
+          <div class="reviews-list" id="modal-reviews-list"></div>
         </div>
       </div>
     </div>

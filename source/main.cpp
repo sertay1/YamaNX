@@ -10,6 +10,8 @@
 #include <archive.h>
 #include <archive_entry.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <mbedtls/sha256.h>
 #include <dirent.h>
 #include <unistd.h>
 #include <thread>
@@ -31,6 +33,11 @@ extern "C" { mode_t umask(mode_t mask) { return 022; } }
 #include "types.h"
 #include "updater.hpp"
 #include "home_menu_installer.hpp"
+#include "community.hpp"
+#include "ui_gfx.hpp"
+#include <cmath>
+#include <ctime>
+#include <cstdlib>
 
 // --- Updater UI globals ---
 static std::string toastMessage = "";
@@ -61,13 +68,15 @@ struct SortOption {
 };
 
 static const SortOption g_sortOptions[] = {
-    { SORT_NAME_ASC,  "İsim (A - Z)",                    "A-Z" },
-    { SORT_NAME_DESC, "İsim (Z - A)",                    "Z-A" },
-    { SORT_NEWEST,    "Yeniden Eskiye (Son Eklenenler)", "Yeniden Eskiye" },
-    { SORT_OLDEST,    "Eskiden Yeniye (İlk Eklenenler)", "Eskiden Yeniye" },
-    { SORT_SIZE_DESC, "Boyut (Büyükten Küçüğe)",         "Boyut: Büyük" },
-    { SORT_SIZE_ASC,  "Boyut (Küçükten Büyüğe)",         "Boyut: Küçük" },
+    { SORT_NAME_ASC,    "İsim (A - Z)",                    "A-Z" },
+    { SORT_NAME_DESC,   "İsim (Z - A)",                    "Z-A" },
+    { SORT_NEWEST,      "Yeniden Eskiye (Son Eklenenler)", "Yeniden Eskiye" },
+    { SORT_OLDEST,      "Eskiden Yeniye (İlk Eklenenler)", "Eskiden Yeniye" },
+    { SORT_SIZE_DESC,   "Boyut (Büyükten Küçüğe)",         "Boyut: Büyük" },
+    { SORT_SIZE_ASC,    "Boyut (Küçükten Büyüğe)",         "Boyut: Küçük" },
+    { SORT_RATING_DESC, "Puan (Yüksekten Düşüğe)",         "Puan" },
 };
+static constexpr int SORT_OPTIONS_COUNT = 7;
 
 static uint64_t parseSizeToBytes(const std::string& sizeStr) {
     if (sizeStr.empty()) return 0;
@@ -131,16 +140,6 @@ static bool isFavorite(const std::string& tid) {
     return g_favorites.count(utid) > 0;
 }
 
-static void loadSortMode() {
-    FILE* f = fopen("sdmc:/config/YamaNX/sort.txt", "r");
-    if (!f) return;
-    int m = 0;
-    if (fscanf(f, "%d", &m) == 1 && m >= 0 && m <= 5) {
-        currentSortMode = (SortMode)m;
-    }
-    fclose(f);
-}
-
 static void saveSortMode() {
     mkdir("sdmc:/config", 0777);
     mkdir("sdmc:/config/YamaNX", 0777);
@@ -183,6 +182,13 @@ static void sortPatchesList(std::vector<Patch>& list, SortMode mode) {
                 if (a.size_bytes == 0 && b.size_bytes > 0) return false;
                 if (b.size_bytes == 0 && a.size_bytes > 0) return true;
                 if (a.size_bytes != b.size_bytes) return a.size_bytes < b.size_bytes;
+                return a.normalized_name < b.normalized_name;
+            });
+            break;
+        case SORT_RATING_DESC:
+            std::stable_sort(list.begin(), list.end(), [](const Patch& a, const Patch& b) {
+                if (a.rating_avg != b.rating_avg) return a.rating_avg > b.rating_avg;
+                if (a.rating_count != b.rating_count) return a.rating_count > b.rating_count;
                 return a.normalized_name < b.normalized_name;
             });
             break;
@@ -324,13 +330,51 @@ SDL_Window* window = NULL;
 SDL_Renderer* renderer = NULL;
 TTF_Font* fontBig = NULL;
 TTF_Font* fontMid = NULL;
+TTF_Font* fontBoldSmall = NULL;
 TTF_Font* fontSmall = NULL;
+TTF_Font* fontBoldTiny = NULL;
+TTF_Font* fontTiny = NULL;
 SDL_Texture* texLogo = NULL;
 SDL_Texture* texSplash = NULL;
 SDL_Texture* texQR_SertAyTumLinkler = NULL;
 SDL_Texture* texQR_SwatalkDiscord = NULL;
 SDL_Texture* texQR_SonerCakirDiscord = NULL;
 std::atomic<bool> qrUpdated(false);
+
+// --- Obsidian Red v3.0 UI & Switch HUD Globals (HTML 1.111x Exact Scale) ---
+static float g_navPillX = -1.0f;
+static float g_navPillW = 76.0f;
+static std::string g_bgCurTid = "";
+static std::string g_bgPrevTid = "";
+static int g_bgCurMood = 0;
+static int g_bgPrevMood = -1;
+static bool g_bgCurIsMood = false;
+static bool g_bgPrevIsMood = false;
+static float g_bgFade = 1.0f;
+static float g_dlVisualProg = 0.0f;
+static float g_modalAnim = 0.0f;
+static float g_focusedCardScale = 1.042f;
+static int g_prevFocusedIdx = -1;
+static float g_prevCardScale = 1.0f;
+static int g_lastSelectedIdx = -1;
+static int g_reviewsMaxScroll = 0;
+static u32 g_batteryPct = 100;
+static bool g_batteryCharging = false;
+static Uint32 g_lastBatteryPoll = 0;
+static bool g_psmInitialized = false;
+static char g_clockBuf[16] = "00:00";
+
+static constexpr int TOP_BAR_H = 92;
+static constexpr int BOT_BAR_H = 40;
+static constexpr int GRID_COLS = 5;
+static constexpr int GRID_CARD_W = 236;
+static constexpr int GRID_COVER_H = 133;
+static constexpr int GRID_CARD_H = 181;
+static constexpr int GRID_GAP_X = 14;
+static constexpr int GRID_GAP_Y = 14;
+static constexpr int GRID_ROW_STEP = GRID_CARD_H + GRID_GAP_Y; // 195
+static constexpr int GRID_START_X = 22;
+static constexpr int GRID_BASE_Y = 102;
 
 ModalType activeModal = MODAL_NONE;
 // activePatch: raw pointer yerine güvenli kopya kullanılıyor
@@ -392,6 +436,7 @@ std::unordered_set<std::string> g_enqueuedCovers; // O(1) anında kontrol kümes
 std::vector<std::string> g_allCoverQueue; // Arka plan genel önbellekleme sırası
 std::mutex imageQueueMutex;
 std::map<std::string, SDL_Texture*> coverTextures;
+std::map<std::string, SDL_Texture*> blurCoverTextures;
 std::vector<ReadyCover> readyCovers;
 std::map<std::string, int> coverFailedCount;
 std::mutex imageReadyMutex;
@@ -734,6 +779,59 @@ bool isVersionCompatible(std::string gameVer, std::string patchVer) {
 }
 
 // --- Network & Download ---
+static void applySecureTls(CURL* curl) {
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "romfs:/cacert.pem");
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+}
+
+static bool isSafeRelPath(const std::string& rel) {
+    if (rel.empty() || rel[0] == '/' || rel[0] == '\\') return false;
+    if (rel.find(':') != std::string::npos || rel.find('\0') != std::string::npos) return false;
+    size_t i = 0;
+    while (i < rel.size()) {
+        size_t slash = rel.find('/', i);
+        std::string seg = (slash == std::string::npos) ? rel.substr(i) : rel.substr(i, slash - i);
+        if (seg == ".." || seg == ".") return false;
+        if (slash == std::string::npos) break;
+        i = slash + 1;
+    }
+    return true;
+}
+
+static uint64_t getSdFreeBytes() {
+    struct statvfs st;
+    if (statvfs("sdmc:/", &st) != 0) return 0;
+    return (uint64_t)st.f_bavail * (uint64_t)st.f_frsize;
+}
+
+static bool isHex64(const std::string& s) {
+    if (s.size() != 64) return false;
+    for (char c : s) if (!std::isxdigit((unsigned char)c)) return false;
+    return true;
+}
+
+// Deletes ONLY files installed by this run and prunes ONLY empty parent directories (#2)
+static void cleanupInstalledFilesOnly(const std::vector<std::string>& files) {
+    std::set<std::string> dirs;
+    for (const auto& f : files) {
+        remove(f.c_str());
+        size_t slash = f.find_last_of('/');
+        while (slash != std::string::npos && slash > 6) {
+            std::string d = f.substr(0, slash);
+            if (d == "sdmc:/atmosphere/contents" || d == "sdmc:/atmosphere/exefs_patches" || d == "sdmc:/atmosphere") break;
+            dirs.insert(d);
+            slash = d.find_last_of('/');
+        }
+    }
+    // Remove deepest directories first; rmdir() only succeeds if empty (preserves all other mods!)
+    std::vector<std::string> sortedDirs(dirs.begin(), dirs.end());
+    std::sort(sortedDirs.begin(), sortedDirs.end(), [](const std::string& a, const std::string& b) {
+        return a.size() > b.size();
+    });
+    for (const auto& d : sortedDirs) rmdir(d.c_str());
+}
+
 size_t WriteStringCallback(void *contents, size_t size, size_t nmemb, void *userp) {
     ((std::string*)userp)->append((char*)contents, size * nmemb);
     return size * nmemb;
@@ -783,7 +881,7 @@ void updateQRCodes() {
         curl_easy_setopt(curl, CURLOPT_URL, item.url.c_str());
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteMemoryCallback);
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &buffer);
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+        applySecureTls(curl);
         curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
         curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
         curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 4L);
@@ -837,7 +935,7 @@ void fetchPatches(const std::string& gist_url) {
         curl_easy_setopt(curl, CURLOPT_URL, gist_url.c_str());
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteStringCallback);
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &readBuffer);
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+        applySecureTls(curl);
         curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
 
         CURLcode res = CURLE_FAILED_INIT;
@@ -925,6 +1023,27 @@ void fetchPatches(const std::string& gist_url) {
                 p.yapimci = parts[3];
                 p.patch_version = parts[4];
                 p.size = parts[5];
+                if (parts.size() >= 7) {
+                    auto trimStr = [](const std::string& s) {
+                        size_t a = s.find_first_not_of(" \t\r\n");
+                        size_t b = s.find_last_not_of(" \t\r\n");
+                        return (a == std::string::npos) ? std::string("") : s.substr(a, b - a + 1);
+                    };
+                    std::string lastTrim = trimStr(parts.back());
+                    std::string hashCand = lastTrim;
+                    if (hashCand.rfind("sha256:", 0) == 0 || hashCand.rfind("SHA256:", 0) == 0) hashCand = hashCand.substr(7);
+                    size_t descEnd = parts.size();
+                    if (isHex64(hashCand)) {
+                        std::transform(hashCand.begin(), hashCand.end(), hashCand.begin(), ::tolower);
+                        p.sha256 = hashCand;
+                        descEnd = parts.size() - 1;
+                    }
+                    if (descEnd > 6) {
+                        std::string desc = parts[6];
+                        for (size_t di = 7; di < descEnd; di++) desc += "|" + parts[di];
+                        p.description = trimStr(desc);
+                    }
+                }
             } else if (parts.size() == 5) {
                 p.yapimci = parts[3];
                 if (isSizeString(parts[4])) {
@@ -975,6 +1094,110 @@ void fetchPatches(const std::string& gist_url) {
     }
 }
 
+// --- Community Ratings & Reviews State (Read-Only from Firebase RTDB) ---
+static std::mutex g_communityMutex;
+static std::map<std::string, std::map<std::string, int>> g_ratingsMap;
+static std::map<std::string, std::pair<std::string, bool>> g_profilesMap;
+static std::mutex g_reviewsMutex;
+static std::condition_variable g_reviewsCv;
+static std::string g_reviewsReqTid = "";
+static std::string g_reviewsLoadedTid = "";
+static bool g_reviewsLoading = false;
+static bool g_reviewsError = false;
+static std::atomic<bool> g_ratingsReady(false);
+static std::vector<PatchReview> g_currentReviews;
+static int g_reviewsScrollY = 0;
+static Thread reviewsThread;
+static char reviewsThreadStack[0x40000] __attribute__((aligned(0x1000)));
+
+static int getCoverFailCount(const std::string& tid) {
+    std::lock_guard<std::mutex> lk(imageReadyMutex);
+    auto it = coverFailedCount.find(tid);
+    return (it != coverFailedCount.end()) ? it->second : 0;
+}
+
+static void requestReviewsForPatch(const std::string& tid, bool forceRetry = false) {
+    {
+        std::lock_guard<std::mutex> lk(g_reviewsMutex);
+        g_reviewsScrollY = 0;
+        if (!forceRetry && g_reviewsLoadedTid == tid && !g_reviewsLoading && !g_reviewsError) return;
+        g_reviewsReqTid = tid;
+        g_reviewsLoading = true;
+        g_reviewsError = false;
+        g_currentReviews.clear();
+    }
+    g_reviewsCv.notify_one();
+}
+
+static void fetchCommunityStartup() {
+    if (isOfflineMode) return;
+    bool okR = false, okP = false;
+    std::string rJson = Community::httpGet(std::string(Community::FB_DB_URL) + "/ratings.json", 5L, &okR);
+    std::string pJson = Community::httpGet(std::string(Community::FB_DB_URL) + "/profiles.json", 5L, &okP);
+    auto rMap = (!okR || rJson.empty()) ? std::map<std::string, std::map<std::string, int>>() : Community::parseRatings(rJson);
+    auto pMap = (!okP || pJson.empty()) ? std::map<std::string, std::pair<std::string, bool>>() : Community::parseProfiles(pJson);
+    {
+        std::lock_guard<std::mutex> lk(g_communityMutex);
+        if (!rMap.empty()) g_ratingsMap = std::move(rMap);
+        if (!pMap.empty()) g_profilesMap = std::move(pMap);
+    }
+    if (!rMap.empty() || !pMap.empty()) {
+        g_ratingsReady.store(true);
+    }
+}
+
+static void reviewsWorkerFunc(void* arg) {
+    // Load Firebase ratings/profiles asynchronously AFTER patch list opens so boot is never delayed (#9)
+    while (isLoadingPatches && appRunning) {
+        svcSleepThread(50000000ull);
+    }
+    if (appRunning && !isOfflineMode) {
+        fetchCommunityStartup();
+    }
+
+    while (appRunning) {
+        std::string tid;
+        {
+            std::unique_lock<std::mutex> lk(g_reviewsMutex);
+            g_reviewsCv.wait(lk, [] { return !appRunning || !g_reviewsReqTid.empty(); });
+            if (!appRunning) break;
+            tid = g_reviewsReqTid;
+            g_reviewsReqTid.clear();
+        }
+        bool fetchOk = false;
+        std::string cJson = isOfflineMode ? "" : Community::httpGet(std::string(Community::FB_DB_URL) + "/comments/" + tid + ".json", 6L, &fetchOk);
+        std::map<std::string, std::map<std::string, int>> rSnap;
+        std::map<std::string, std::pair<std::string, bool>> pSnap;
+        {
+            std::lock_guard<std::mutex> clk(g_communityMutex);
+            rSnap = g_ratingsMap;
+            pSnap = g_profilesMap;
+        }
+        auto built = fetchOk ? Community::buildReviews(cJson, tid, rSnap, pSnap) : std::vector<PatchReview>();
+        {
+            std::lock_guard<std::mutex> lk(g_reviewsMutex);
+            if (g_reviewsReqTid.empty()) {
+                g_currentReviews = std::move(built);
+                g_reviewsError = !fetchOk;
+                g_reviewsLoadedTid = fetchOk ? tid : "";
+                g_reviewsLoading = false;
+            }
+        }
+    }
+}
+
+static void drawStarIcon(SDL_Renderer* ren, int cx, int cy, int outerR, Uint8 r, Uint8 g, Uint8 b, Uint8 a) {
+    Sint16 vx[10], vy[10];
+    double innerR = outerR * 0.44;
+    for (int k = 0; k < 10; k++) {
+        double ang = (-90.0 + k * 36.0) * 3.14159265358979323846 / 180.0;
+        double rad = (k % 2 == 0) ? (double)outerR : innerR;
+        vx[k] = (Sint16)(cx + (int)std::round(std::cos(ang) * rad));
+        vy[k] = (Sint16)(cy + (int)std::round(std::sin(ang) * rad));
+    }
+    filledPolygonRGBA(ren, vx, vy, 10, r, g, b, a);
+}
+
 void patchFetcherFunc(void* arg) {
     fetchPatches("https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt");
     { std::lock_guard<std::mutex> lk(splashMutex); splashStatusText = "Cihazdaki oyunlar taranıyor..."; }
@@ -982,7 +1205,7 @@ void patchFetcherFunc(void* arg) {
     filterPatches(); // Rozetler: install durumu güncellendikten sonra listeyi yenile
     { std::lock_guard<std::mutex> lk(splashMutex); splashStatusText = "Hoş geldiniz!"; }
     splashProgress = 1.0f;
-    svcSleepThread(500000000ull);
+    svcSleepThread(350000000ull);
     isLoadingPatches = false;
 }
 
@@ -996,13 +1219,15 @@ void imageDownloaderFunc(void* arg) {
 
     std::vector<std::string> sources = {"GITHUB", "US", "EN", "EU", "JA"};
     while (appRunning) {
-        // Ana iş parçacığında GPU'ya yüklenmeyi bekleyen çok fazla kapak varsa kısa bir mola ver
+        // Ana iş parçacığında GPU'ya yüklenmeyi bekleyen çok fazla kapak varsa kilidi bırakıp bekle (#7)
+        bool queueFull = false;
         {
             std::lock_guard<std::mutex> rlock(imageReadyMutex);
-            if (readyCovers.size() >= 8) {
-                svcSleepThread(20000000ull); // 20ms bekle
-                continue;
-            }
+            queueFull = (readyCovers.size() >= 8);
+        }
+        if (queueFull) {
+            svcSleepThread(20000000ull); // 20ms bekle
+            continue;
         }
 
         std::string targetTitleId = "";
@@ -1049,7 +1274,7 @@ void imageDownloaderFunc(void* arg) {
                 std::vector<uint8_t> buffer;
                 curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteMemoryCallback);
                 curl_easy_setopt(curl, CURLOPT_WRITEDATA, &buffer);
-                curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+                applySecureTls(curl);
                 curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
                 curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
                 curl_easy_setopt(curl, CURLOPT_TIMEOUT, 6L);
@@ -1111,42 +1336,89 @@ struct DownloadContext {
     FILE* current_fp = nullptr;
     int chunk_index = 0;
     size_t current_chunk_size = 0;
+    bool writeError = false;
+    bool hashActive = false;
+    mbedtls_sha256_context shaCtx;
     const size_t CHUNK_LIMIT = 2000000000ULL; // ~2 GB limit per chunk
-    
+
+    DownloadContext() {
+        mbedtls_sha256_init(&shaCtx);
+    }
+    ~DownloadContext() {
+        close();
+        mbedtls_sha256_free(&shaCtx);
+    }
+
+    void resetHash(bool enable) {
+        hashActive = enable;
+        if (hashActive) mbedtls_sha256_starts_ret(&shaCtx, 0);
+    }
+
+    std::string finishHashHex() {
+        if (!hashActive) return "";
+        unsigned char digest[32];
+        mbedtls_sha256_finish_ret(&shaCtx, digest);
+        hashActive = false;
+        static const char* hex = "0123456789abcdef";
+        std::string out(64, '0');
+        for (int i = 0; i < 32; i++) {
+            out[i * 2]     = hex[(digest[i] >> 4) & 0xF];
+            out[i * 2 + 1] = hex[digest[i] & 0xF];
+        }
+        return out;
+    }
+
     bool write(const uint8_t* data, size_t size) {
+        if (writeError) return false;
         if (!current_fp) {
             char path[256];
             sprintf(path, "sdmc:/YamaNX_temp.z%02d", chunk_index);
             current_fp = fopen(path, "wb");
-            if (!current_fp) return false;
+            if (!current_fp) { writeError = true; return false; }
             std::setvbuf(current_fp, g_dl_iobuf, _IOFBF, sizeof(g_dl_iobuf));
         }
-        
+
+        if (hashActive && size > 0) {
+            mbedtls_sha256_update_ret(&shaCtx, data, size);
+        }
+
         if (current_chunk_size + size > CHUNK_LIMIT) {
             size_t first_part = CHUNK_LIMIT - current_chunk_size;
-            if (first_part > 0) {
-                fwrite(data, 1, first_part, current_fp);
+            if (first_part > 0 && fwrite(data, 1, first_part, current_fp) != first_part) {
+                writeError = true; return false;
             }
-            fclose(current_fp);
+            if (fclose(current_fp) != 0) { current_fp = nullptr; writeError = true; return false; }
+            current_fp = nullptr;
             chunk_index++;
             char path[256];
             sprintf(path, "sdmc:/YamaNX_temp.z%02d", chunk_index);
             current_fp = fopen(path, "wb");
-            if (!current_fp) return false;
+            if (!current_fp) { writeError = true; return false; }
             std::setvbuf(current_fp, g_dl_iobuf, _IOFBF, sizeof(g_dl_iobuf));
-            
+
             size_t second_part = size - first_part;
-            fwrite(data + first_part, 1, second_part, current_fp);
+            if (second_part > 0 && fwrite(data + first_part, 1, second_part, current_fp) != second_part) {
+                writeError = true; return false;
+            }
             current_chunk_size = second_part;
         } else {
-            fwrite(data, 1, size, current_fp);
+            if (size > 0 && fwrite(data, 1, size, current_fp) != size) {
+                writeError = true; return false;
+            }
             current_chunk_size += size;
         }
         return true;
     }
-    
-    void close() {
-        if (current_fp) { fclose(current_fp); current_fp = nullptr; }
+
+    bool close() {
+        if (current_fp) {
+            bool ok = (fflush(current_fp) == 0 && !ferror(current_fp));
+            if (fclose(current_fp) != 0) ok = false;
+            current_fp = nullptr;
+            if (!ok) writeError = true;
+            return ok;
+        }
+        return !writeError;
     }
 };
 
@@ -1267,6 +1539,70 @@ int chunk_close_cb(struct archive *a, void *client_data) {
 }
 
 bool extractZip(Patch& p, ExtractContext& ctx, const std::string& dest_dir, std::vector<std::string>& installedFiles, std::string& errorReason) {
+    // Helper: extract 16-hex Title ID directory segment before romfs/exefs
+    auto findTitleIdSeg = [](const std::string& path, std::string& outTidUpper, size_t& outSlash) -> bool {
+        outTidUpper.clear();
+        outSlash = std::string::npos;
+        size_t segStart = 0;
+        while (segStart < path.size()) {
+            size_t slashPos = path.find('/', segStart);
+            if (slashPos == std::string::npos) break;
+            std::string seg = path.substr(segStart, slashPos - segStart);
+            std::string segLower = seg;
+            std::transform(segLower.begin(), segLower.end(), segLower.begin(), ::tolower);
+            if (segLower == "romfs" || segLower == "exefs") break;
+            if (seg.size() == 16) {
+                bool allHex = true;
+                for (char ch : seg) {
+                    if (!std::isxdigit(static_cast<unsigned char>(ch))) { allHex = false; break; }
+                }
+                if (allHex) {
+                    outTidUpper = seg;
+                    std::transform(outTidUpper.begin(), outTidUpper.end(), outTidUpper.begin(), ::toupper);
+                    outSlash = slashPos;
+                    return true;
+                }
+            }
+            segStart = slashPos + 1;
+        }
+        return false;
+    };
+
+    // Pass 1: Detect unique Title IDs in the archive; if there is exactly ONE and it differs from
+    // the selected game's Title ID (e.g. EU vs US region), redirect it to p.title_id (#5).
+    std::string redirectFromTid;
+    {
+        struct archive *scan = archive_read_new();
+        archive_read_support_format_all(scan);
+        archive_read_support_filter_all(scan);
+        archive_read_set_read_callback(scan, chunk_read_cb);
+        archive_read_set_seek_callback(scan, chunk_seek_cb);
+        archive_read_set_close_callback(scan, chunk_close_cb);
+        archive_read_set_callback_data(scan, &ctx);
+        if (archive_read_open1(scan) == ARCHIVE_OK) {
+            std::set<std::string> foundTids;
+            struct archive_entry *se = nullptr;
+            while (archive_read_next_header(scan, &se) == ARCHIVE_OK) {
+                std::string cf = archive_entry_pathname(se);
+                std::replace(cf.begin(), cf.end(), '\\', '/');
+                std::string tidU; size_t sl = std::string::npos;
+                if (findTitleIdSeg(cf, tidU, sl)) foundTids.insert(tidU);
+                archive_read_data_skip(scan);
+            }
+            if (foundTids.size() == 1 && *foundTids.begin() != p.title_id) {
+                redirectFromTid = *foundTids.begin();
+            }
+            archive_read_close(scan);
+        }
+        archive_read_free(scan);
+        // Rewind ExtractContext for actual extraction pass
+        ctx.current_offset = 0;
+        if (!ctx.open_chunk(0)) {
+            errorReason = "Arşiv okuma başa sarılamadı";
+            return false;
+        }
+    }
+
     struct archive *a;
     struct archive_entry *entry;
     a = archive_read_new();
@@ -1287,13 +1623,6 @@ bool extractZip(Patch& p, ExtractContext& ctx, const std::string& dest_dir, std:
 
     int ret = ARCHIVE_OK;
     bool had_error = false;
-
-    // p.title_id zaten büyük harf (ör. "010012101468C000")
-    // ZIP içinde küçük harfle de eşleşebilmek için küçük harf kopyasını hazırla
-    std::string titleIdLower = p.title_id;
-    std::transform(titleIdLower.begin(), titleIdLower.end(), titleIdLower.begin(), ::tolower);
-
-
 
     while ((ret = archive_read_next_header(a, &entry)) == ARCHIVE_OK) {
         if (cancelDownload) break;
@@ -1316,7 +1645,6 @@ bool extractZip(Patch& p, ExtractContext& ctx, const std::string& dest_dir, std:
         }
 
         // 1. Önce ZIP içinde 'exefs_patches/' klasörü var mı kontrol et
-        // (Title ID klasörünün yanında veya içinde olabilir -> sdmc:/atmosphere/exefs_patches/ altına kurulur)
         size_t exefsPatchesPos = std::string::npos;
         size_t epSearchPos = 0;
         const std::string epNeedle = "exefs_patches/";
@@ -1333,46 +1661,38 @@ bool extractZip(Patch& p, ExtractContext& ctx, const std::string& dest_dir, std:
 
         if (exefsPatchesPos != std::string::npos) {
             relPath = currentFile.substr(exefsPatchesPos + epNeedle.size());
-            if (relPath.empty()) {
+            if (!isSafeRelPath(relPath)) {
+                had_error = true;
+                errorReason = "Güvenlik hatası: Arşivde geçersiz dosya yolu!";
                 archive_read_data_skip(a);
-                continue;
+                break;
             }
-            // Atmosphere exefs_patches altında bir alt klasör (<patch_set>/<build_id>.ips) bekler
             if (relPath.find('/') == std::string::npos) {
                 relPath = "YamaNX_" + p.title_id + "/" + relPath;
             }
             newPath = "sdmc:/atmosphere/exefs_patches/" + relPath;
         } else {
-            // 2. ZIP içinde title ID klasörünü bul (tam eşleşme)
-            size_t tidPos = std::string::npos;
-            size_t searchPos = 0;
-            std::string searchStr = titleIdLower + "/";
-            while ((searchPos = currentFileLower.find(searchStr, searchPos)) != std::string::npos) {
-                // Ya en başta olmalı ya da öncesinde '/' olmalı
-                if (searchPos == 0 || currentFileLower[searchPos - 1] == '/') {
-                    tidPos = searchPos;
-                    break;
-                }
-                searchPos += 1;
-            }
-
-            if (tidPos == std::string::npos) {
+            std::string matchedTidUpper;
+            size_t tidEndSlash = std::string::npos;
+            if (!findTitleIdSeg(currentFile, matchedTidUpper, tidEndSlash)) {
                 archive_read_data_skip(a);
                 continue;
             }
 
-            // Title ID klasörü sonrasındaki göreceli yolu al
-            // Örn: "Metroid Prime.../010012101468C000/romfs/UI/UIMP1.pak"
-            //   → relPath = "romfs/UI/UIMP1.pak"
-            relPath = currentFile.substr(tidPos + titleIdLower.size() + 1);
+            // Single different-region Title ID redirect (#5)
+            if (!redirectFromTid.empty() && matchedTidUpper == redirectFromTid) {
+                matchedTidUpper = p.title_id;
+            }
 
-            if (relPath.empty()) {
+            relPath = currentFile.substr(tidEndSlash + 1);
+            if (!isSafeRelPath(relPath)) {
+                had_error = true;
+                errorReason = "Güvenlik hatası: Arşivde geçersiz dosya yolu!";
                 archive_read_data_skip(a);
-                continue;
+                break;
             }
 
             // titleID kök dizinindeki görsel ve çöp dosyaları atla
-            // (cover.jpg, .torrent, .bat, .url gibi yama oluşturucuların eklediği dosyalar)
             if (relPath.find('/') == std::string::npos) {
                 std::string ext = "";
                 size_t dotPos = relPath.rfind('.');
@@ -1391,8 +1711,16 @@ bool extractZip(Patch& p, ExtractContext& ctx, const std::string& dest_dir, std:
                 if (skip) { archive_read_data_skip(a); continue; }
             }
 
-            // Hedef: sdmc:/atmosphere/contents/<titleID>/romfs/UI/UIMP1.pak
-            newPath = dest_dir + "/" + p.title_id + "/" + relPath;
+            newPath = dest_dir + "/" + matchedTidUpper + "/" + relPath;
+        }
+
+        // Final boundary verification (#3)
+        if (newPath.rfind("sdmc:/atmosphere/contents/", 0) != 0 &&
+            newPath.rfind("sdmc:/atmosphere/exefs_patches/", 0) != 0) {
+            had_error = true;
+            errorReason = "Güvenlik hatası: Hedef klasör dışına yazma engellendi!";
+            archive_read_data_skip(a);
+            break;
         }
 
         // Üst klasörleri oluştur
@@ -1472,17 +1800,32 @@ void downloadThreadFunc(void* arg) {
     setDownloadStatus("Başlatılıyor...");
     appletSetMediaPlaybackState(true);
     appletSetCpuBoostMode(ApmCpuBoostMode_FastLoad);
-    
+
     // Clean up old chunks if they exist
     for (int i=0; i<10; i++) {
         char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i);
         remove(path);
     }
-    
+
+    // Free space check BEFORE downloading (#54: zip + extracted coexist -> need ~2x + 16MB margin)
+    {
+        uint64_t freeB = getSdFreeBytes();
+        uint64_t needB = (p.size_bytes > 0) ? (p.size_bytes * 2ULL + 16ULL * 1024ULL * 1024ULL) : (32ULL * 1024ULL * 1024ULL);
+        if (freeB > 0 && freeB < needB) {
+            unsigned long needMB = (unsigned long)((needB + 1048575ULL) / 1048576ULL);
+            unsigned long freeMB = (unsigned long)(freeB / 1048576ULL);
+            setDownloadStatus("HATA: Yetersiz SD alanı (" + std::to_string(freeMB) + " MB boş, ~" + std::to_string(needMB) + " MB gerekli)");
+            appletSetMediaPlaybackState(false);
+            appletSetCpuBoostMode(ApmCpuBoostMode_Normal);
+            isDownloading = false;
+            return;
+        }
+    }
+
     DownloadContext dlCtx;
     CURLcode res = CURLE_FAILED_INIT;
     long http_code = 0;
-    
+
     CURL *curl = curl_easy_init();
     if (curl) {
         for (int retry = 0; retry < 4 && !cancelDownload; retry++) {
@@ -1490,67 +1833,88 @@ void downloadThreadFunc(void* arg) {
                 setDownloadStatus("Bağlantı koptu, yeniden deneniyor (" + std::to_string(retry) + "/3)...");
                 svcSleepThread(3000000000ull); // 3s wait
                 dlCtx.close();
-                // Önceki denemede kısmen indirilen veya bozulan dosyaları SİL!
                 for (int i=0; i<=dlCtx.chunk_index; i++) {
                     char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i); remove(path);
                 }
                 dlCtx.chunk_index = 0;
                 dlCtx.current_chunk_size = 0;
+                dlCtx.writeError = false;
                 downloadProgress = 0;
             }
-            
+            dlCtx.resetHash(!p.sha256.empty());
+
             curl_easy_setopt(curl, CURLOPT_URL, p.url.c_str());
             curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_chunk_write_cb);
             curl_easy_setopt(curl, CURLOPT_WRITEDATA, &dlCtx);
             curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
             curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferinfo);
             curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-            curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+            applySecureTls(curl);
             curl_easy_setopt(curl, CURLOPT_BUFFERSIZE, 262144L); // 256 KB receive buffer
-            
+
             // Hang prevention
-            curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 50L); // 50 bytes/sec
-            curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 20L); // 20 seconds
-            
+            curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 50L);
+            curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 20L);
+
             res = curl_easy_perform(curl);
             curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
-            
+
+            if (dlCtx.writeError) break; // Do not retry when SD card is full!
             if (res == CURLE_OK && http_code < 400 && !cancelDownload) {
-                break; // basarili
+                break;
             }
         }
         curl_easy_cleanup(curl);
     }
-    
-    dlCtx.close();
-        
+
+    bool closeOk = dlCtx.close();
+    bool diskFull = dlCtx.writeError || !closeOk;
+
         if (cancelDownload) {
             for (int i=0; i<=dlCtx.chunk_index; i++) {
                 char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i); remove(path);
             }
             setDownloadStatus("İptal Edildi!");
+        } else if (diskFull) {
+            for (int i=0; i<=dlCtx.chunk_index; i++) {
+                char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i); remove(path);
+            }
+            setDownloadStatus("HATA: SD kart dolu veya dosyaya yazılamadı!");
         } else if (res == CURLE_OK && http_code < 400) {
+            // Optional SHA-256 verification when hash is provided in patch list (#35)
+            if (!p.sha256.empty()) {
+                std::string gotHash = dlCtx.finishHashHex();
+                if (gotHash != p.sha256) {
+                    for (int i=0; i<=dlCtx.chunk_index; i++) {
+                        char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i); remove(path);
+                    }
+                    setDownloadStatus("HATA: Dosya bütünlüğü (SHA-256) doğrulanamadı!");
+                    appletSetMediaPlaybackState(false);
+                    appletSetCpuBoostMode(ApmCpuBoostMode_Normal);
+                    isDownloading = false;
+                    return;
+                }
+            }
+
             mkdir("sdmc:/atmosphere", 0777);
             mkdir("sdmc:/atmosphere/contents", 0777);
             setDownloadStatus("Zipten çıkartılıyor...");
-            
+
             ExtractContext exCtx;
             if (exCtx.init(dlCtx.chunk_index)) {
                 std::vector<std::string> installedFiles;
                 std::string extractError = "Bilinmeyen hata";
                 bool extracted = extractZip(p, exCtx, "sdmc:/atmosphere/contents", installedFiles, extractError);
-                
+
                 // Cleanup chunks
                 for (int i=0; i<=dlCtx.chunk_index; i++) {
                     char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i); remove(path);
                 }
-                
+
                 if (cancelDownload) {
-                    for (const auto& f : installedFiles) remove(f.c_str());
-                    removeDir("sdmc:/atmosphere/contents/" + p.title_id);
+                    cleanupInstalledFilesOnly(installedFiles);
                     setDownloadStatus("İptal Edildi!");
                 } else if (extracted) {
-                    // YamaNX_manifest.txt: kurulu tüm dosya yollarını yaz
                     std::string titleContentDir = "sdmc:/atmosphere/contents/" + p.title_id;
                     mkdir(titleContentDir.c_str(), 0777);
                     std::string manifestPath = titleContentDir + "/YamaNX_manifest.txt";
@@ -1563,8 +1927,7 @@ void downloadThreadFunc(void* arg) {
                     setDownloadStatus("Tamamlandı!");
                     downloadProgress = 100;
                 } else {
-                    for (const auto& f : installedFiles) remove(f.c_str());
-                    removeDir("sdmc:/atmosphere/contents/" + p.title_id);
+                    cleanupInstalledFilesOnly(installedFiles);
                     setDownloadStatus("HATA: " + extractError);
                 }
             } else {
@@ -1576,7 +1939,7 @@ void downloadThreadFunc(void* arg) {
             }
             setDownloadStatus("HATA: Bağlantı veya İndirme sorunu!");
         }
-    
+
     appletSetMediaPlaybackState(false);
     appletSetCpuBoostMode(ApmCpuBoostMode_Normal);
     isDownloading = false;
@@ -1677,6 +2040,329 @@ std::string callKeyboard() {
     return std::string(out_string);
 }
 
+static std::string truncateUtf8ToWidth(const std::string& text, TTF_Font* f, int maxW) {
+    if (text.empty() || !f || maxW <= 0) return text;
+    int w = 0, h = 0;
+    TTF_SizeUTF8(f, text.c_str(), &w, &h);
+    if (w <= maxW) return text;
+    int ellW = 0, ellH = 0;
+    TTF_SizeUTF8(f, "...", &ellW, &ellH);
+    int limitW = maxW - ellW;
+    if (limitW <= 0) return "...";
+    size_t cut = 0, lastGood = 0;
+    while (cut < text.size()) {
+        size_t nxt = utf8Next(text, cut);
+        std::string sub = text.substr(0, nxt);
+        TTF_SizeUTF8(f, sub.c_str(), &w, &h);
+        if (w > limitW) break;
+        lastGood = nxt;
+        cut = nxt;
+    }
+    while (lastGood > 0 && text[lastGood - 1] == ' ') lastGood--;
+    return text.substr(0, lastGood) + "...";
+}
+
+static void drawTextMidCentered(const char* text, int cx, int cy, SDL_Color col, TTF_Font* f) {
+    if (!text || text[0] == '\0' || !f) return;
+    int tw = 0, th = 0;
+    TTF_SizeUTF8(f, text, &tw, &th);
+    drawTextCentered(text, cx, cy - th / 2, col, f);
+}
+
+static void drawTextMidLeft(const char* text, int x, int cy, SDL_Color col, TTF_Font* f) {
+    if (!text || text[0] == '\0' || !f) return;
+    int tw = 0, th = 0;
+    TTF_SizeUTF8(f, text, &tw, &th);
+    drawText(text, x, cy - th / 2, col, f);
+}
+
+// Converts common review emojis to clean readable symbols and removes unsupported 4-byte emoji glyphs
+// so Switch TTF never renders ugly missing-character square boxes!
+static std::string sanitizeReviewText(const std::string& input) {
+    std::string out;
+    out.reserve(input.size());
+    size_t i = 0;
+    while (i < input.size()) {
+        unsigned char c = (unsigned char)input[i];
+        uint32_t cp = 0;
+        size_t len = 1;
+        if (c < 0x80) {
+            cp = c; len = 1;
+        } else if ((c & 0xE0) == 0xC0 && i + 1 < input.size()) {
+            cp = ((uint32_t)(c & 0x1F) << 6) | ((unsigned char)input[i + 1] & 0x3F);
+            len = 2;
+        } else if ((c & 0xF0) == 0xE0 && i + 2 < input.size()) {
+            cp = ((uint32_t)(c & 0x0F) << 12) | (((unsigned char)input[i + 1] & 0x3F) << 6) | ((unsigned char)input[i + 2] & 0x3F);
+            len = 3;
+        } else if ((c & 0xF8) == 0xF0 && i + 3 < input.size()) {
+            cp = ((uint32_t)(c & 0x07) << 18) | (((unsigned char)input[i + 1] & 0x3F) << 12) |
+                 (((unsigned char)input[i + 2] & 0x3F) << 6) | ((unsigned char)input[i + 3] & 0x3F);
+            len = 4;
+        } else {
+            i++; continue;
+        }
+
+        // Skip zero-width joiners, variation selectors & skin tone modifiers
+        if (cp == 0xFE0F || cp == 0xFE0E || cp == 0x200D || (cp >= 0x1F3FB && cp <= 0x1F3FF)) {
+            i += len; continue;
+        }
+
+        // Map popular review emojis cleanly
+        if (cp == 0x1F602 || cp == 0x1F923 || cp == 0x1F606 || cp == 0x1F604) { out += ":D"; i += len; continue; }
+        if (cp == 0x1F60A || cp == 0x1F642 || cp == 0x1F601 || cp == 0x1F603 || cp == 0x1F600) { out += ":)"; i += len; continue; }
+        if (cp == 0x1F609) { out += ";)"; i += len; continue; }
+        if (cp == 0x1F622 || cp == 0x1F62D || cp == 0x1F61E || cp == 0x1F641) { out += ":("; i += len; continue; }
+        if (cp == 0x2764 || cp == 0x1F496 || cp == 0x1F495 || cp == 0x1F5A4 || cp == 0x1F9E1 || cp == 0x1F499 || cp == 0x1F49A || cp == 0x1F60D || cp == 0x1F970) { out += "<3"; i += len; continue; }
+        if (cp == 0x1F44D) { out += "(+1)"; i += len; continue; }
+        if (cp == 0x1F44E) { out += "(-1)"; i += len; continue; }
+        if (cp == 0x1F525 || cp == 0x2B50 || cp == 0x1F31F || cp == 0x2728) { out += "*"; i += len; continue; }
+        if (cp == 0x1F44F) { out += "(Alkış)"; i += len; continue; }
+        if (cp == 0x1F64F) { out += "(Teşekkür)"; i += len; continue; }
+        if (cp == 0x2705 || cp == 0x2714) { out += "(OK)"; i += len; continue; }
+        if (cp == 0x274C) { out += "(X)"; i += len; continue; }
+
+        // Strip any remaining unsupported pictographs / symbols outside standard Latin/Turkish TTF coverage
+        if (cp >= 0x1F000 || (cp >= 0x2600 && cp <= 0x27BF) || (cp >= 0x2300 && cp <= 0x23FF)) {
+            i += len; continue;
+        }
+
+        out.append(input, i, len);
+        i += len;
+    }
+    // Trim extra spaces left by stripped emojis
+    while (!out.empty() && out.back() == ' ') out.pop_back();
+    while (!out.empty() && out.front() == ' ') out.erase(out.begin());
+    return out;
+}
+
+static void getNavTabRect(int idx, int& outX, int& outW) {
+    // Generous, non-crowded nav tabs (x=260..806 inside 220..848 pill track, giving BIG 182x68 logo full room!)
+    static const int tabX[6] = { 260, 342, 406, 502, 618, 720 };
+    static const int tabW[6] = {  78,  60,  92, 112,  98,  86 };
+    if (idx < 0) idx = 0;
+    if (idx > 5) idx = 5;
+    outX = tabX[idx];
+    outW = tabW[idx];
+}
+
+static void pickRandomMoodBackdrop() {
+    if (!g_bgCurIsMood) {
+        g_bgPrevTid = g_bgCurTid;
+        g_bgPrevIsMood = false;
+    } else {
+        g_bgPrevMood = g_bgCurMood;
+        g_bgPrevIsMood = true;
+    }
+    int nextMood = (g_bgCurMood + 1 + (rand() % 5)) % 6;
+    g_bgCurMood = nextMood;
+    g_bgCurIsMood = true;
+    g_bgFade = 0.0f;
+}
+
+static void pollBatteryAndClock() {
+    Uint32 nowMs = SDL_GetTicks();
+    if (g_lastBatteryPoll != 0 && (nowMs - g_lastBatteryPoll) < 2000) return;
+    g_lastBatteryPoll = nowMs;
+
+    if (g_psmInitialized) {
+        u32 pct = 100;
+        if (R_SUCCEEDED(psmGetBatteryChargePercentage(&pct))) {
+            if (pct > 100) pct = 100;
+            g_batteryPct = pct;
+        }
+        PsmChargerType ct = PsmChargerType_Unconnected;
+        if (R_SUCCEEDED(psmGetChargerType(&ct))) {
+            g_batteryCharging = (ct != PsmChargerType_Unconnected);
+        }
+    }
+    time_t nowSec = time(NULL);
+    struct tm* lt = localtime(&nowSec);
+    if (lt) {
+        snprintf(g_clockBuf, sizeof(g_clockBuf), "%02d:%02d", lt->tm_hour, lt->tm_min);
+    }
+}
+
+static void drawMagnifierIcon(int cx, int cy, Uint8 r, Uint8 g, Uint8 b) {
+    aacircleRGBA(renderer, cx - 2, cy - 2, 5, r, g, b, 255);
+    circleRGBA(renderer, cx - 2, cy - 2, 4, r, g, b, 255);
+    thickLineRGBA(renderer, cx + 2, cy + 2, cx + 6, cy + 6, 2, r, g, b, 255);
+}
+
+static void drawCheckmark(int cx, int cy, Uint8 r, Uint8 g, Uint8 b) {
+    thickLineRGBA(renderer, cx - 5, cy, cx - 1, cy + 4, 2, r, g, b, 255);
+    thickLineRGBA(renderer, cx - 1, cy + 4, cx + 5, cy - 3, 2, r, g, b, 255);
+}
+
+// HTML-exact AA Joy-Con keycap badge (with optional soft dark drop shadow for buttons like "İndir (A)")
+static int drawJoyConKey(int x, int centerY, const char* key, bool rectStyle = false, int sz = 22, bool withShadow = false) {
+    TTF_Font* kf = fontBoldTiny ? fontBoldTiny : fontSmall;
+    int kw = 0, kh = 0;
+    if (kf) TTF_SizeUTF8(kf, key, &kw, &kh);
+    int w = rectStyle ? std::max(sz, kw + 12) : std::max(sz, kw + 10);
+    int h = sz;
+    int rad = rectStyle ? 6 : (h / 2);
+    int y = centerY - h / 2;
+    if (withShadow) {
+        UiGfx::drawAAGlow(renderer, x, y + 2, w, h, 7, 0, 0, 0, 145);
+    }
+    UiGfx::drawAARoundedBox(renderer, x, y, w, h, rad, 255, 255, 255, withShadow ? 50 : 36);
+    UiGfx::drawAARoundedBorder(renderer, x, y, w, h, rad, false, 255, 255, 255, withShadow ? 110 : 64);
+    drawTextCentered(key, x + w / 2, centerY - kh / 2, {255, 255, 255, 255}, kf);
+    return w;
+}
+
+// Draws right-aligned "[Key] Action" tag (used in bottom status bar)
+static int drawJoyConTagRight(int rightX, int centerY, const char* key, const char* action, bool rectStyle = false) {
+    TTF_Font* af = fontSmall ? fontSmall : fontTiny;
+    TTF_Font* kf = fontBoldTiny ? fontBoldTiny : fontSmall;
+    int aw = 0, ah = 0, kw = 0, kh = 0;
+    if (af) TTF_SizeUTF8(af, action, &aw, &ah);
+    if (kf) TTF_SizeUTF8(kf, key, &kw, &kh);
+    int keyW = rectStyle ? std::max(22, kw + 12) : std::max(22, kw + 10);
+
+    int actX = rightX - aw;
+    drawText(action, actX, centerY - ah / 2, {168, 174, 198, 255}, af);
+    int keyX = actX - 7 - keyW;
+    drawJoyConKey(keyX, centerY, key, rectStyle, 22, false);
+    return keyX - 16;
+}
+
+static void drawBatteryHud(int rightX, int centerY) {
+    bool charging = g_batteryCharging;
+    u32 pct = g_batteryPct;
+    bool critical = (!charging && pct <= 20);
+    bool low = (!charging && pct > 20 && pct <= 40);
+
+    TTF_Font* hudFont = fontBoldSmall ? fontBoldSmall : fontSmall;
+
+    // 100% HTML-exact minimal battery color (green >= 41% or charging, amber 21-40%, red <= 20%)
+    Uint8 colR = 34, colG = 197, colB = 94;
+    if (critical) {
+        colR = 239; colG = 68; colB = 68;
+    } else if (low) {
+        colR = 245; colG = 158; colB = 11;
+    }
+    SDL_Color battCol = { colR, colG, colB, 255 };
+
+    // 1) Percentage text right-aligned (exact HTML green "87%")
+    char pctBuf[12];
+    snprintf(pctBuf, sizeof(pctBuf), "%u%%", (unsigned)pct);
+    int pw = 0, ph = 0;
+    if (hudFont) TTF_SizeUTF8(hudFont, pctBuf, &pw, &ph);
+    int pctX = rightX - pw;
+    drawTextMidLeft(pctBuf, pctX, centerY, battCol, hudFont);
+
+    // 2) Pixel-exact 1:1 24x13 HTML battery icon (ZERO 9-slice distortion!)
+    const int bw = 24, bh = 13;
+    int bx = pctX - bw - 7;
+    int by = centerY - bh / 2;
+
+    if (UiGfx::texBattFrame) {
+        SDL_SetTextureColorMod(UiGfx::texBattFrame, colR, colG, colB);
+        SDL_SetTextureAlphaMod(UiGfx::texBattFrame, 255);
+        SDL_Rect fR = { bx, by, bw, bh };
+        SDL_RenderCopy(renderer, UiGfx::texBattFrame, NULL, &fR);
+    }
+
+    // Inner clean solid fill bar (padded 3px inside the 24x13 frame -> max 18x7)
+    int maxFillW = bw - 6;
+    int curFillW = (int)((pct * (u32)maxFillW + 50) / 100);
+    if (pct > 0 && curFillW < 2) curFillW = 2;
+    if (curFillW > maxFillW) curFillW = maxFillW;
+    if (curFillW > 0) {
+        SDL_SetRenderDrawColor(renderer, colR, colG, colB, 255);
+        SDL_Rect fillR = { bx + 3, by + 3, curFillW, bh - 6 };
+        SDL_RenderFillRect(renderer, &fillR);
+    }
+
+    // Subtle tiny gold lightning bolt directly to the left of battery when charging
+    int leftEdge = bx;
+    if (charging) {
+        int lx = bx - 7;
+        int ly = centerY;
+        Sint16 boltX[6] = {
+            (Sint16)(lx + 2), (Sint16)(lx - 3), (Sint16)(lx),
+            (Sint16)(lx - 2), (Sint16)(lx + 3), (Sint16)(lx)
+        };
+        Sint16 boltY[6] = {
+            (Sint16)(ly - 6), (Sint16)(ly + 1), (Sint16)(ly + 1),
+            (Sint16)(ly + 6), (Sint16)(ly - 1), (Sint16)(ly - 1)
+        };
+        filledPolygonRGBA(renderer, boltX, boltY, 6, 250, 220, 90, 255);
+        leftEdge = bx - 13;
+    }
+
+    // 3) Subtle vertical divider between clock and battery + clean system clock left of divider
+    int divX = leftEdge - 9;
+    vlineRGBA(renderer, divX, centerY - 8, centerY + 8, 255, 255, 255, 62);
+
+    int cw = 0, ch = 0;
+    if (hudFont) TTF_SizeUTF8(hudFont, g_clockBuf, &cw, &ch);
+    int clkX = divX - cw - 9;
+    drawTextMidLeft(g_clockBuf, clkX, centerY, {186, 194, 218, 255}, hudFont);
+}
+
+static void drawAmbientBackdrop() {
+    bool hasFocusedGame = (currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR &&
+                           !filtered_patches.empty() && selectedIndex >= 0 && selectedIndex < (int)filtered_patches.size());
+
+    if (hasFocusedGame) {
+        const std::string& wantTid = filtered_patches[selectedIndex].title_id;
+        if (g_bgCurIsMood || wantTid != g_bgCurTid) {
+            if (g_bgCurIsMood) {
+                g_bgPrevMood = g_bgCurMood;
+                g_bgPrevIsMood = true;
+            } else if (!g_bgCurTid.empty() && blurCoverTextures.find(g_bgCurTid) != blurCoverTextures.end()) {
+                g_bgPrevTid = g_bgCurTid;
+                g_bgPrevIsMood = false;
+            }
+            g_bgCurTid = wantTid;
+            g_bgCurIsMood = false;
+            g_bgFade = 0.0f;
+        }
+    } else if (!g_bgCurIsMood) {
+        pickRandomMoodBackdrop();
+    }
+
+    if (g_bgFade < 1.0f) {
+        g_bgFade += 0.055f;
+        if (g_bgFade > 1.0f) g_bgFade = 1.0f;
+    }
+
+    SDL_Rect bgRect = { -48, -32, SCREEN_W + 96, SCREEN_H + 64 };
+    auto getTex = [](bool isMood, int moodIdx, const std::string& tid) -> SDL_Texture* {
+        if (isMood) {
+            if (moodIdx >= 0 && moodIdx < 6) return UiGfx::texMoodBg[moodIdx];
+            return UiGfx::texMoodBg[0];
+        }
+        auto it = blurCoverTextures.find(tid);
+        if (it != blurCoverTextures.end() && it->second) return it->second;
+        return UiGfx::texMoodBg[0];
+    };
+
+    if (g_bgFade < 1.0f) {
+        SDL_Texture* prevTex = getTex(g_bgPrevIsMood, g_bgPrevMood, g_bgPrevTid);
+        if (prevTex) {
+            Uint8 aPrev = (Uint8)((1.0f - g_bgFade) * 224.0f);
+            SDL_SetTextureAlphaMod(prevTex, aPrev);
+            SDL_RenderCopy(renderer, prevTex, NULL, &bgRect);
+            SDL_SetTextureAlphaMod(prevTex, 255);
+        }
+    }
+    SDL_Texture* curTex = getTex(g_bgCurIsMood, g_bgCurMood, g_bgCurTid);
+    if (curTex) {
+        Uint8 aCur = (Uint8)(g_bgFade * 224.0f);
+        SDL_SetTextureAlphaMod(curTex, aCur);
+        SDL_RenderCopy(renderer, curTex, NULL, &bgRect);
+        SDL_SetTextureAlphaMod(curTex, 255);
+    }
+
+    if (UiGfx::texVignette) {
+        SDL_Rect fullR = { 0, 0, SCREEN_W, SCREEN_H };
+        SDL_RenderCopy(renderer, UiGfx::texVignette, NULL, &fullR);
+    }
+}
+
 int main(int argc, char **argv) {
     socketInitializeDefault(); curl_global_init(CURL_GLOBAL_ALL); romfsInit();
     if (argc > 0 && argv[0] && argv[0][0] != '\0') {
@@ -1687,20 +2373,25 @@ int main(int argc, char **argv) {
     }
     syncShortcutPaths();
     loadFavorites();
-    loadSortMode();
+    // Her açılışta varsayılan olarak İsim (A - Z) sıralamasıyla başla
+    currentSortMode = SORT_NAME_ASC;
+    srand((unsigned int)time(NULL));
     Updater::instance().init(argc > 0 ? argv[0] : nullptr);
     Updater::instance().checkUpdate(true);
     nsInitialize();
+    g_psmInitialized = R_SUCCEEDED(psmInitialize());
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     PadState pad; padInitializeDefault(&pad);
     hidInitializeTouchScreen();
     
     AppletType appletType = appletGetAppletType();
-    isAppletMode = (appletType == AppletType_LibraryApplet || appletType == AppletType_OverlayApplet);
+    isAppletMode = (appletType != AppletType_Application && appletType != AppletType_SystemApplication);
 
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK); TTF_Init(); IMG_Init(IMG_INIT_JPG | IMG_INIT_PNG);
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
     window = SDL_CreateWindow("YamaNX", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, SCREEN_W, SCREEN_H, SDL_WINDOW_SHOWN);
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
     // Fontu belleğe al: TTF_OpenFont dosyayı açık tutar ve romfs'i kilitler.
     {
@@ -1717,9 +2408,12 @@ int main(int argc, char **argv) {
         }
         if (!g_fontData.empty()) {
             int fsz = (int)g_fontData.size();
-            fontBig   = TTF_OpenFontRW(SDL_RWFromConstMem(g_fontData.data(), fsz), 1, 32);
-            fontMid   = TTF_OpenFontRW(SDL_RWFromConstMem(g_fontData.data(), fsz), 1, 22);
-            fontSmall = TTF_OpenFontRW(SDL_RWFromConstMem(g_fontData.data(), fsz), 1, 16);
+            fontBig       = TTF_OpenFontRW(SDL_RWFromConstMem(g_fontData.data(), fsz), 1, 28);
+            fontMid       = TTF_OpenFontRW(SDL_RWFromConstMem(g_fontData.data(), fsz), 1, 20);
+            fontBoldSmall = TTF_OpenFontRW(SDL_RWFromConstMem(g_fontData.data(), fsz), 1, 16);
+            fontSmall     = TTF_OpenFontRW(SDL_RWFromConstMem(g_fontData.data(), fsz), 1, 15);
+            fontBoldTiny  = TTF_OpenFontRW(SDL_RWFromConstMem(g_fontData.data(), fsz), 1, 13);
+            fontTiny      = TTF_OpenFontRW(SDL_RWFromConstMem(g_fontData.data(), fsz), 1, 13);
         }
     }
     
@@ -1727,11 +2421,21 @@ int main(int argc, char **argv) {
     if (!fontBig) {
         plInitialize(PlServiceType_User); PlFontData pl_font;
         if (R_SUCCEEDED(plGetSharedFontByType(&pl_font, PlSharedFontType_Standard))) {
-            fontBig = TTF_OpenFontRW(SDL_RWFromMem(pl_font.address, pl_font.size), 1, 32);
-            fontMid = TTF_OpenFontRW(SDL_RWFromMem(pl_font.address, pl_font.size), 1, 22);
-            fontSmall = TTF_OpenFontRW(SDL_RWFromMem(pl_font.address, pl_font.size), 1, 16);
+            fontBig       = TTF_OpenFontRW(SDL_RWFromMem(pl_font.address, pl_font.size), 1, 28);
+            fontMid       = TTF_OpenFontRW(SDL_RWFromMem(pl_font.address, pl_font.size), 1, 20);
+            fontBoldSmall = TTF_OpenFontRW(SDL_RWFromMem(pl_font.address, pl_font.size), 1, 16);
+            fontSmall     = TTF_OpenFontRW(SDL_RWFromMem(pl_font.address, pl_font.size), 1, 15);
+            fontBoldTiny  = TTF_OpenFontRW(SDL_RWFromMem(pl_font.address, pl_font.size), 1, 13);
+            fontTiny      = TTF_OpenFontRW(SDL_RWFromMem(pl_font.address, pl_font.size), 1, 13);
         }
     }
+    if (fontBig) TTF_SetFontStyle(fontBig, TTF_STYLE_BOLD);
+    if (fontMid) TTF_SetFontStyle(fontMid, TTF_STYLE_BOLD);
+    if (fontBoldSmall) TTF_SetFontStyle(fontBoldSmall, TTF_STYLE_BOLD);
+    if (fontBoldTiny) TTF_SetFontStyle(fontBoldTiny, TTF_STYLE_BOLD);
+
+    UiGfx::init(renderer);
+    pollBatteryAndClock();
 
     texLogo = IMG_LoadTexture(renderer, "romfs:/logo.png");
     texSplash = IMG_LoadTexture(renderer, "romfs:/splash.png");
@@ -1744,13 +2448,16 @@ int main(int argc, char **argv) {
 
     threadCreate(&imageThread, imageDownloaderFunc, NULL, imageThreadStack, sizeof(imageThreadStack), 0x2B, -2);
     threadStart(&imageThread);
+
+    threadCreate(&reviewsThread, reviewsWorkerFunc, NULL, reviewsThreadStack, sizeof(reviewsThreadStack), 0x2B, -2);
+    threadStart(&reviewsThread);
     // sizeThread kaldırıldı - boyut Gist verisinden okunuyor
 
     int inputDelay = 0;
-    SDL_Color colorWhite = {255, 255, 255, 255}, colorGray = {150, 150, 150, 255};
-    SDL_Color colorRed = {255, 50, 50, 255};
+    SDL_Color colorWhite = {255, 255, 255, 255};
 
     while (appRunning && appletMainLoop()) {
+        pollBatteryAndClock();
         padUpdate(&pad);
         u64 kDown = padGetButtonsDown(&pad);
         u64 kHeld = padGetButtons(&pad);
@@ -1781,6 +2488,38 @@ int main(int argc, char **argv) {
             threadActive = false;
         }
 
+        // Apply asynchronously fetched Firebase ratings without blocking startup (#9)
+        if (!isLoadingPatches && g_ratingsReady.exchange(false)) {
+            std::lock_guard<std::mutex> clk(g_communityMutex);
+            for (auto& p : all_patches) {
+                auto it = g_ratingsMap.find(p.title_id);
+                if (it != g_ratingsMap.end() && !it->second.empty()) {
+                    int sum = 0;
+                    for (const auto& kv : it->second) sum += kv.second;
+                    p.rating_count = (int)it->second.size();
+                    p.rating_avg = (double)sum / (double)p.rating_count;
+                }
+            }
+            for (auto& fp : filtered_patches) {
+                auto it = g_ratingsMap.find(fp.title_id);
+                if (it != g_ratingsMap.end() && !it->second.empty()) {
+                    int sum = 0;
+                    for (const auto& kv : it->second) sum += kv.second;
+                    fp.rating_count = (int)it->second.size();
+                    fp.rating_avg = (double)sum / (double)fp.rating_count;
+                }
+            }
+            if (hasActivePatch) {
+                auto it = g_ratingsMap.find(activePatchCopy.title_id);
+                if (it != g_ratingsMap.end() && !it->second.empty()) {
+                    int sum = 0;
+                    for (const auto& kv : it->second) sum += kv.second;
+                    activePatchCopy.rating_count = (int)it->second.size();
+                    activePatchCopy.rating_avg = (double)sum / (double)activePatchCopy.rating_count;
+                }
+            }
+        }
+
         if (qrUpdated.load()) {
             qrUpdated.store(false);
             if (texQR_SertAyTumLinkler) SDL_DestroyTexture(texQR_SertAyTumLinkler);
@@ -1795,6 +2534,11 @@ int main(int argc, char **argv) {
             Updater::instance().finishInstall();
         }
 
+        if (!appletModalShownOnce && isAppletMode && !isLoadingPatches && activeModal == MODAL_NONE) {
+            g_modalAnim = 0.0f;
+            activeModal = MODAL_APPLET_WARNING;
+            appletModalShownOnce = true;
+        }
         UpdateState curUpdaterState = Updater::instance().state();
         if (manualUpdateCheckRequested) {
             if (curUpdaterState == UpdateState::UpToDate) {
@@ -1804,138 +2548,144 @@ int main(int argc, char **argv) {
                 showToast("Hata: " + Updater::instance().statusMessage());
                 manualUpdateCheckRequested = false;
             } else if (curUpdaterState == UpdateState::Available) {
+                g_modalAnim = 0.0f;
                 activeModal = MODAL_UPDATE_AVAILABLE;
                 manualUpdateCheckRequested = false;
             }
         } else {
             if (curUpdaterState == UpdateState::Available && !updateModalShownOnce && activeModal == MODAL_NONE && !isLoadingPatches) {
+                g_modalAnim = 0.0f;
                 activeModal = MODAL_UPDATE_AVAILABLE;
                 updateModalShownOnce = true;
             }
-        }
-        if (!appletModalShownOnce && isAppletMode && !isLoadingPatches && activeModal == MODAL_NONE) {
-            activeModal = MODAL_APPLET_WARNING;
-            appletModalShownOnce = true;
         }
         prevUpdaterState = curUpdaterState;
 
         bool canSelect = !(isOfflineMode && (currentState == STATE_TUM_YAMALAR || currentState == STATE_YENI_EKLENENLER)) && !isLoadingPatches;
 
         if (activeModal == MODAL_NONE) {
-            // Touch Input
+            // Touch Input (HTML-exact Top Bar + 5-Column Grid)
             if (currentTouchCount > 0) {
                 if (touchJustPressed) {
                     targetScrollOffset = currentScrollOffset;
                     scrollStartY = currentScrollOffset;
-                } else if (touchStartX > 300) {
-                    targetScrollOffset = scrollStartY + ((int)touchStartY - currentTouchY);
-                    if (targetScrollOffset < 0) targetScrollOffset = 0;
-                    if (currentState == STATE_HAKKINDA) {
-                        float maxScroll = 620;
-                        if (targetScrollOffset > maxScroll) targetScrollOffset = maxScroll;
-                    } else if (currentState == STATE_AYARLAR) {
-                        targetScrollOffset = 0;
-                    } else {
-                        int maxRows = (filtered_patches.size() + 3) / 4;
-                        float maxScroll = (maxRows * 190) - (SCREEN_H - 45) + 150;
+                } else if (touchStartY > TOP_BAR_H && touchStartY < SCREEN_H - BOT_BAR_H) {
+                    if (currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR) {
+                        targetScrollOffset = scrollStartY + ((int)touchStartY - currentTouchY);
+                        if (targetScrollOffset < 0) targetScrollOffset = 0;
+                        int maxRows = ((int)filtered_patches.size() + GRID_COLS - 1) / GRID_COLS;
+                        float totalH = GRID_BASE_Y + maxRows * GRID_ROW_STEP + 24.0f;
+                        float maxScroll = totalH - (float)(SCREEN_H - BOT_BAR_H);
                         if (maxScroll < 0) maxScroll = 0;
                         if (targetScrollOffset > maxScroll) targetScrollOffset = maxScroll;
                     }
                 }
             } else if (touchJustReleased) {
-                // Touch released
                 if (!touchMoved) {
-                    if (Updater::instance().isUpdateAvailable() && touchStartX >= SCREEN_W - 270 && touchStartX <= SCREEN_W - 10 && touchStartY >= 8 && touchStartY <= 45) {
-                        activeModal = MODAL_UPDATE_AVAILABLE;
-                    } else if (touchStartX < 300) {
-                        // Sol Menü Dokunma Kontrolü - AYARLAR DAHİL TÜM SEKMELERDE ÇALIŞIR
-                        int lw=1, lh=1; if (texLogo) SDL_QueryTexture(texLogo, NULL, NULL, &lw, &lh);
-                        float scale = 360.0f / (lw>0?lw:1);
-                        int logoBottomY = texLogo ? 30 + (int)(lh*scale) : 120;
-                        
-                        int searchY1 = logoBottomY + 20;
-                        int searchY2 = logoBottomY + 70;
-                        if (touchStartY > searchY1 && touchStartY < searchY2) {
-                            searchQuery = callKeyboard(); selectedIndex = 0; targetScrollOffset = 0; filterPatches();
-                        } else {
-                            int menuStartY = logoBottomY + 75;
-                            int menuSpacing = 48;
-                            for(int m=0; m<6; m++) {
-                                int my = menuStartY + m*menuSpacing;
-                                if (touchStartY >= my && touchStartY <= my+44) {
-                                    if (selectedMenu != m) {
-                                        contentOffsetY = (m > selectedMenu) ? 150.0f : -150.0f;
-                                    }
-                                    selectedMenu = m; currentState = (AppState)m;
-                                    if (currentState == STATE_AYARLAR) { settingsFocusIndex = 0; currentScrollOffset = 0; }
-                                    selectedIndex = 0; targetScrollOffset = 0; filterPatches();
+                    if (touchStartY <= TOP_BAR_H) {
+                        bool handledTop = false;
+                        for (int m = 0; m < 6; m++) {
+                            int tx = 0, tw = 0;
+                            getNavTabRect(m, tx, tw);
+                            if (touchStartX >= tx && touchStartX <= tx + tw && touchStartY >= 14 && touchStartY <= 72) {
+                                if (selectedMenu != m) {
+                                    contentOffsetY = 16.0f;
                                 }
+                                selectedMenu = m;
+                                currentState = (AppState)m;
+                                if (currentState == STATE_AYARLAR) { settingsFocusIndex = 0; currentScrollOffset = 0; }
+                                selectedIndex = 0;
+                                targetScrollOffset = 0;
+                                currentScrollOffset = 0;
+                                selectedBoxX = 0.0f;
+                                filterPatches();
+                                if (currentState == STATE_HAKKINDA || currentState == STATE_AYARLAR || filtered_patches.empty()) {
+                                    pickRandomMoodBackdrop();
+                                }
+                                handledTop = true;
+                                break;
                             }
                         }
+                        if (!handledTop && touchStartX >= 856 && touchStartX <= 966 && touchStartY >= 20 && touchStartY <= 72) {
+                            if (currentState == STATE_HAKKINDA || currentState == STATE_AYARLAR) {
+                                selectedMenu = 0; currentState = STATE_TUM_YAMALAR;
+                            }
+                            searchQuery = callKeyboard();
+                            selectedIndex = 0; targetScrollOffset = 0; selectedBoxX = 0.0f;
+                            filterPatches();
+                        } else if (!handledTop && touchStartX >= 970 && touchStartX <= 1084 && touchStartY >= 20 && touchStartY <= 72) {
+                            if (currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR) {
+                                sortModalSelection = (int)currentSortMode;
+                                g_modalAnim = 0.0f;
+                                activeModal = MODAL_SORT;
+                            }
+                        }
+                    } else if (touchStartY >= SCREEN_H - BOT_BAR_H) {
+                        if (Updater::instance().isUpdateAvailable() && touchStartX >= 100 && touchStartX <= 420) {
+                            g_modalAnim = 0.0f;
+                            activeModal = MODAL_UPDATE_AVAILABLE;
+                        } else if (isAppletMode && touchStartX >= 100 && touchStartX <= 420) {
+                            g_modalAnim = 0.0f;
+                            activeModal = MODAL_APPLET_WARNING;
+                        } else if (currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR) {
+                            sortModalSelection = (int)currentSortMode;
+                            g_modalAnim = 0.0f;
+                            activeModal = MODAL_SORT;
+                        }
                     } else if (currentState == STATE_AYARLAR) {
-                        int bx = 340;
-                        int by = 50 + (int)contentOffsetY;
-                        int card1H = 95;
-                        int card2Y = by + 60 + card1H + 25;
-                        int card2H = Updater::instance().isUpdateAvailable() ? 190 : 155;
-                        int btnY = card2Y + (Updater::instance().isUpdateAvailable() ? 115 : 88);
-                        int btnCheckW = 320;
-                        int btnCheckH = 45;
-
-                        int card3Y = card2Y + card2H + 25;
-                        int btnShortcutY = card3Y + 85;
-                        int btnShortcutW = 240;
-                        int btnShortcutH = 45;
-
-                        if (touchStartX >= bx + 20 && touchStartX <= bx + 20 + btnCheckW && touchStartY >= btnY && touchStartY <= btnY + btnCheckH) {
+                        int sx = 206, sw = 868;
+                        int card1Y = 232 + (int)contentOffsetY;
+                        int card1H = 98;
+                        int card2Y = card1Y + card1H + 16;
+                        int card2H = 98;
+                        if (touchStartX >= sx && touchStartX <= sx + sw && touchStartY >= card1Y && touchStartY <= card1Y + card1H) {
                             settingsFocusIndex = 0;
                             if (Updater::instance().isUpdateAvailable()) {
+                                g_modalAnim = 0.0f;
                                 activeModal = MODAL_UPDATE_AVAILABLE;
                             } else {
                                 manualUpdateCheckRequested = true;
                                 Updater::instance().checkUpdate(true);
                                 showToast("Güncellemeler denetleniyor...");
                             }
-                        } else if (Updater::instance().isUpdateAvailable() && touchStartX >= bx && touchStartX <= bx + 860 && touchStartY >= card2Y && touchStartY <= card2Y + 115) {
-                            settingsFocusIndex = 0;
-                            activeModal = MODAL_UPDATE_AVAILABLE;
-                        } else if (touchStartX >= bx + 20 && touchStartX <= bx + 20 + btnShortcutW && touchStartY >= btnShortcutY && touchStartY <= btnShortcutY + btnShortcutH) {
+                        } else if (touchStartX >= sx && touchStartX <= sx + sw && touchStartY >= card2Y && touchStartY <= card2Y + card2H) {
                             settingsFocusIndex = 1;
                             if (isShortcutInstalled()) {
                                 showToast("Kısayol zaten ana menüde kurulu");
                             } else {
                                 createShortcutNsp();
+                                g_modalAnim = 0.0f;
                                 activeModal = MODAL_SHORTCUT_INFO;
                             }
                         }
                     } else if (currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR && canSelect) {
-                        if (touchStartY >= SCREEN_H - 45) {
-                            sortModalSelection = (int)currentSortMode;
-                            activeModal = MODAL_SORT;
-                        } else {
-                            int startX = 320, startY = 78 - currentScrollOffset, itemW = 210, itemH = 120;
-                            for(int i=0; i<(int)filtered_patches.size(); i++) {
-                                int col = i % 4, r = i / 4;
-                                int ix = startX + col * (itemW + 25), iy = startY + r * (itemH + 70);
-                                if (touchStartX >= ix && touchStartX <= ix+itemW && touchStartY >= iy && touchStartY <= iy+itemH) {
-                                    selectedIndex = i;
-                                    activePatchCopy = filtered_patches[i]; hasActivePatch = true;
-                                    activePatchCopy.is_installed = checkInstalled(activePatchCopy.title_id);
-                                    deviceGameVersion = getDeviceGameVersion(activePatchCopy.title_id);
-                                    activeModal = MODAL_GAME_INFO; break;
-                                }
+                        int startY = GRID_BASE_Y - (int)currentScrollOffset + (int)contentOffsetY;
+                        for (int i = 0; i < (int)filtered_patches.size(); i++) {
+                            int col = i % GRID_COLS, r = i / GRID_COLS;
+                            int ix = GRID_START_X + col * (GRID_CARD_W + GRID_GAP_X);
+                            int iy = startY + r * GRID_ROW_STEP;
+                            if (touchStartX >= ix && touchStartX <= ix + GRID_CARD_W && touchStartY >= iy && touchStartY <= iy + GRID_CARD_H) {
+                                selectedIndex = i;
+                                activePatchCopy = filtered_patches[i];
+                                hasActivePatch = true;
+                                activePatchCopy.is_installed = checkInstalled(activePatchCopy.title_id);
+                                deviceGameVersion = getDeviceGameVersion(activePatchCopy.title_id);
+                                g_reviewsScrollY = 0;
+                                g_reviewsMaxScroll = 0;
+                                g_modalAnim = 0.0f;
+                                requestReviewsForPatch(activePatchCopy.title_id);
+                                activeModal = MODAL_GAME_INFO;
+                                break;
                             }
                         }
                     }
-                } else if (currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR && filtered_patches.size() > 0) {
-                    // Update selectedIndex to match the scrolled view
-                    int row = (targetScrollOffset + 95) / 190;
+                } else if (currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR && !filtered_patches.empty()) {
+                    int row = (int)((targetScrollOffset + 90.0f) / (float)GRID_ROW_STEP);
                     if (row < 0) row = 0;
-                    int maxRow = ((int)filtered_patches.size() - 1) / 4;
+                    int maxRow = ((int)filtered_patches.size() - 1) / GRID_COLS;
                     if (row > maxRow) row = maxRow;
-                    
-                    int col = selectedIndex % 4;
-                    int newIndex = row * 4 + col;
+                    int col = selectedIndex % GRID_COLS;
+                    int newIndex = row * GRID_COLS + col;
                     if (newIndex >= (int)filtered_patches.size()) newIndex = (int)filtered_patches.size() - 1;
                     if (newIndex >= 0) selectedIndex = newIndex;
                 }
@@ -1943,40 +2693,50 @@ int main(int argc, char **argv) {
 
             if (kDown & HidNpadButton_Y) {
                 if (Updater::instance().isUpdateAvailable()) {
+                    g_modalAnim = 0.0f;
                     activeModal = MODAL_UPDATE_AVAILABLE;
                 } else if (currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR) {
-                    searchQuery = callKeyboard(); selectedIndex = 0; targetScrollOffset = 0; filterPatches();
+                    searchQuery = callKeyboard(); selectedIndex = 0; targetScrollOffset = 0; selectedBoxX = 0.0f; filterPatches();
                 }
             }
 
             if ((kDown & HidNpadButton_Minus) && currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR) {
                 sortModalSelection = (int)currentSortMode;
+                g_modalAnim = 0.0f;
                 activeModal = MODAL_SORT;
             }
 
             if ((kDown & HidNpadButton_X) && currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR) {
-                if (filtered_patches.size() > 0 && canSelect && selectedIndex < (int)filtered_patches.size()) {
+                if (!filtered_patches.empty() && canSelect && selectedIndex < (int)filtered_patches.size()) {
                     toggleFavorite(filtered_patches[selectedIndex].title_id);
                 }
             }
 
             if (kDown & HidNpadButton_B) {
-                if (!searchQuery.empty()) { searchQuery = ""; filterPatches(); }
+                if (!searchQuery.empty()) { searchQuery = ""; selectedIndex = 0; targetScrollOffset = 0; selectedBoxX = 0.0f; filterPatches(); }
             }
             
             if (kDown & (HidNpadButton_L | HidNpadButton_ZL)) {
                 if (selectedMenu > 0) { selectedMenu--; } else { selectedMenu = 5; }
-                selectedIndex=0; targetScrollOffset=0; currentState=(AppState)selectedMenu;
-                if (currentState == STATE_AYARLAR) { settingsFocusIndex = 0; currentScrollOffset = 0; }
-                contentOffsetY = -150.0f;
+                selectedIndex = 0; targetScrollOffset = 0; currentScrollOffset = 0; selectedBoxX = 0.0f;
+                currentState = (AppState)selectedMenu;
+                if (currentState == STATE_AYARLAR) { settingsFocusIndex = 0; }
+                contentOffsetY = 16.0f;
                 filterPatches();
+                if (currentState == STATE_HAKKINDA || currentState == STATE_AYARLAR || filtered_patches.empty()) {
+                    pickRandomMoodBackdrop();
+                }
             }
             if (kDown & (HidNpadButton_R | HidNpadButton_ZR)) {
                 if (selectedMenu < 5) { selectedMenu++; } else { selectedMenu = 0; }
-                selectedIndex=0; targetScrollOffset=0; currentState=(AppState)selectedMenu;
-                if (currentState == STATE_AYARLAR) { settingsFocusIndex = 0; currentScrollOffset = 0; }
-                contentOffsetY = 150.0f;
+                selectedIndex = 0; targetScrollOffset = 0; currentScrollOffset = 0; selectedBoxX = 0.0f;
+                currentState = (AppState)selectedMenu;
+                if (currentState == STATE_AYARLAR) { settingsFocusIndex = 0; }
+                contentOffsetY = 16.0f;
                 filterPatches();
+                if (currentState == STATE_HAKKINDA || currentState == STATE_AYARLAR || filtered_patches.empty()) {
+                    pickRandomMoodBackdrop();
+                }
             }
 
             if (currentState == STATE_AYARLAR) {
@@ -1993,6 +2753,7 @@ int main(int argc, char **argv) {
                 if (kDown & HidNpadButton_A) {
                     if (settingsFocusIndex == 0) {
                         if (Updater::instance().isUpdateAvailable()) {
+                            g_modalAnim = 0.0f;
                             activeModal = MODAL_UPDATE_AVAILABLE;
                         } else {
                             manualUpdateCheckRequested = true;
@@ -2004,48 +2765,26 @@ int main(int argc, char **argv) {
                             showToast("Kısayol zaten ana menüde kurulu");
                         } else {
                             createShortcutNsp();
+                            g_modalAnim = 0.0f;
                             activeModal = MODAL_SHORTCUT_INFO;
                         }
                     }
                 }
             } else if (currentState == STATE_HAKKINDA) {
-                u64 dKeysDown = kDown & (HidNpadButton_Down | HidNpadButton_Up | HidNpadButton_StickRDown | HidNpadButton_StickRUp | HidNpadButton_StickLDown | HidNpadButton_StickLUp);
-                u64 dKeysHeld = kHeld & (HidNpadButton_Down | HidNpadButton_Up | HidNpadButton_StickRDown | HidNpadButton_StickRUp | HidNpadButton_StickLDown | HidNpadButton_StickLUp);
-                
-                if (dKeysDown) {
-                    inputDelay = 5;
-                } else if (dKeysHeld) {
-                    if (inputDelay > 0) inputDelay--;
-                    if (inputDelay == 0) {
-                        inputDelay = 2;
-                        dKeysDown = dKeysHeld;
-                    }
-                } else {
-                    inputDelay = 0;
-                }
-
-                if (dKeysDown & (HidNpadButton_Down | HidNpadButton_StickLDown | HidNpadButton_StickRDown)) {
-                    targetScrollOffset += 70;
-                }
-                if (dKeysDown & (HidNpadButton_Up | HidNpadButton_StickLUp | HidNpadButton_StickRUp)) {
-                    targetScrollOffset -= 70;
-                }
-                
-                if (targetScrollOffset < 0) targetScrollOffset = 0;
-                float maxScroll = 620;
-                if (targetScrollOffset > maxScroll) targetScrollOffset = maxScroll;
+                targetScrollOffset = 0;
+                currentScrollOffset = 0;
             } else if (currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR && canSelect) {
                 bool dpadUsed = false;
-                if (filtered_patches.size() > 0) {
+                if (!filtered_patches.empty()) {
                     u64 dKeysDown = kDown & (HidNpadButton_Right | HidNpadButton_Left | HidNpadButton_Down | HidNpadButton_Up | HidNpadButton_StickLRight | HidNpadButton_StickLLeft | HidNpadButton_StickLDown | HidNpadButton_StickLUp | HidNpadButton_StickRRight | HidNpadButton_StickRLeft | HidNpadButton_StickRDown | HidNpadButton_StickRUp);
                     u64 dKeysHeld = kHeld & (HidNpadButton_Right | HidNpadButton_Left | HidNpadButton_Down | HidNpadButton_Up | HidNpadButton_StickLRight | HidNpadButton_StickLLeft | HidNpadButton_StickLDown | HidNpadButton_StickLUp | HidNpadButton_StickRRight | HidNpadButton_StickRLeft | HidNpadButton_StickRDown | HidNpadButton_StickRUp);
                     
                     if (dKeysDown) {
-                        inputDelay = 15;
+                        inputDelay = 14;
                     } else if (dKeysHeld) {
                         if (inputDelay > 0) inputDelay--;
                         if (inputDelay == 0) {
-                            inputDelay = 5;
+                            inputDelay = 4;
                             dKeysDown = dKeysHeld;
                         }
                     } else {
@@ -2053,32 +2792,45 @@ int main(int argc, char **argv) {
                     }
 
                     if (dKeysDown) {
+                        int total = (int)filtered_patches.size();
                         if (dKeysDown & (HidNpadButton_Right | HidNpadButton_StickLRight | HidNpadButton_StickRRight)) {
-                            if (selectedIndex < (int)filtered_patches.size() - 1) { selectedIndex++; dpadUsed = true; }
+                            if (selectedIndex < total - 1) { selectedIndex++; dpadUsed = true; }
                         }
                         if (dKeysDown & (HidNpadButton_Left | HidNpadButton_StickLLeft | HidNpadButton_StickRLeft)) {
                             if (selectedIndex > 0) { selectedIndex--; dpadUsed = true; }
                         }
                         if (dKeysDown & (HidNpadButton_Down | HidNpadButton_StickLDown | HidNpadButton_StickRDown)) {
-                            if (selectedIndex + 4 < (int)filtered_patches.size()) { selectedIndex += 4; dpadUsed = true; }
+                            if (selectedIndex + GRID_COLS < total) {
+                                selectedIndex += GRID_COLS; dpadUsed = true;
+                            } else if ((selectedIndex / GRID_COLS) < ((total - 1) / GRID_COLS)) {
+                                selectedIndex = total - 1; dpadUsed = true;
+                            }
                         }
                         if (dKeysDown & (HidNpadButton_Up | HidNpadButton_StickLUp | HidNpadButton_StickRUp)) {
-                            if (selectedIndex - 4 >= 0) { selectedIndex -= 4; dpadUsed = true; }
+                            if (selectedIndex - GRID_COLS >= 0) { selectedIndex -= GRID_COLS; dpadUsed = true; }
                         }
                     }
                 }
 
-                if (kDown & HidNpadButton_A && filtered_patches.size() > 0 && canSelect) {
+                if ((kDown & HidNpadButton_A) && !filtered_patches.empty() && canSelect) {
                     activePatchCopy = filtered_patches[selectedIndex]; hasActivePatch = true;
                     activePatchCopy.is_installed = checkInstalled(activePatchCopy.title_id);
                     deviceGameVersion = getDeviceGameVersion(activePatchCopy.title_id);
+                    g_reviewsScrollY = 0;
+                    g_reviewsMaxScroll = 0;
+                    g_modalAnim = 0.0f;
+                    requestReviewsForPatch(activePatchCopy.title_id);
                     activeModal = MODAL_GAME_INFO;
                 }
 
                 if (dpadUsed) {
-                    int row = selectedIndex / 4;
-                    if (row * 190 < targetScrollOffset) targetScrollOffset = row * 190;
-                    if (row * 190 > targetScrollOffset + 380) targetScrollOffset = row * 190 - 380;
+                    int row = selectedIndex / GRID_COLS;
+                    float rowTop = (float)(row * GRID_ROW_STEP);
+                    float rowBot = rowTop + (float)GRID_CARD_H;
+                    float visH = (float)(SCREEN_H - BOT_BAR_H - GRID_BASE_Y - 12);
+                    if (rowTop < targetScrollOffset) targetScrollOffset = rowTop;
+                    if (rowBot > targetScrollOffset + visH) targetScrollOffset = rowBot - visH;
+                    if (targetScrollOffset < 0.0f) targetScrollOffset = 0.0f;
                 }
             }
         } else if (activeModal == MODAL_GAME_INFO) {
@@ -2086,39 +2838,104 @@ int main(int argc, char **argv) {
             if ((kDown & HidNpadButton_X) && hasActivePatch) {
                 toggleFavorite(activePatchCopy.title_id);
             }
-            if (kDown & HidNpadButton_A && hasActivePatch) {
+            if ((kDown & HidNpadButton_Y) && hasActivePatch) {
+                requestReviewsForPatch(activePatchCopy.title_id, true);
+            }
+            // Only allow scrolling when comments actually exceed the visible review list height!
+            if (g_reviewsMaxScroll > 0) {
+                if (kHeld & (HidNpadButton_Down | HidNpadButton_StickLDown | HidNpadButton_StickRDown)) {
+                    g_reviewsScrollY += 7;
+                    if (g_reviewsScrollY > g_reviewsMaxScroll) g_reviewsScrollY = g_reviewsMaxScroll;
+                }
+                if (kHeld & (HidNpadButton_Up | HidNpadButton_StickLUp | HidNpadButton_StickRUp)) {
+                    g_reviewsScrollY -= 7;
+                    if (g_reviewsScrollY < 0) g_reviewsScrollY = 0;
+                }
+            } else {
+                g_reviewsScrollY = 0;
+            }
+            if ((kDown & HidNpadButton_A) && hasActivePatch) {
                 if (activePatchCopy.is_installed) {
                     removePatchByManifest(activePatchCopy.title_id);
                     activePatchCopy.is_installed = false;
                     for (auto& p : all_patches) { if (p.title_id == activePatchCopy.title_id) { p.is_installed = false; break; } }
                     activeModal = MODAL_NONE; filterPatches();
                 } else {
+                    g_dlVisualProg = 0.0f;
+                    g_modalAnim = 0.0f;
                     activeModal = MODAL_DOWNLOADING;
                     isDownloading = true; cancelDownload = false; threadActive = true;
                     threadCreate(&downloadThread, downloadThreadFunc, &activePatchCopy, downloadThreadStack, sizeof(downloadThreadStack), 0x2B, -2);
                     threadStart(&downloadThread);
                 }
             }
+            // Touch drag inside reviews list (strictly locked when g_reviewsMaxScroll == 0)
+            static int prevModalTouchY = 0;
+            if (currentTouchCount > 0) {
+                if (touchJustPressed) {
+                    prevModalTouchY = currentTouchY;
+                } else if (touchMoved && g_reviewsMaxScroll > 0) {
+                    int bw = 780, bh = 564;
+                    int bx = (SCREEN_W - bw) / 2, by = (SCREEN_H - bh) / 2;
+                    if (touchStartX >= bx && touchStartX <= bx + bw && touchStartY >= by + 240 && touchStartY <= by + bh) {
+                        g_reviewsScrollY += (prevModalTouchY - currentTouchY);
+                        if (g_reviewsScrollY < 0) g_reviewsScrollY = 0;
+                        if (g_reviewsScrollY > g_reviewsMaxScroll) g_reviewsScrollY = g_reviewsMaxScroll;
+                    }
+                    prevModalTouchY = currentTouchY;
+                }
+            } else {
+                prevModalTouchY = 0;
+            }
             if (touchJustReleased && !touchMoved) {
-                int bx = 320, by = 160, bw = 640;
-                if (touchStartX >= bx+30 && touchStartX <= bx+240 && touchStartY >= by+170 && touchStartY <= by+212 && hasActivePatch) {
-                    toggleFavorite(activePatchCopy.title_id);
-                } else if (touchStartX >= bx+260 && touchStartX <= bx+610 && touchStartY >= by+270 && touchStartY <= by+320 && hasActivePatch) {
+                bool hasDesc = hasActivePatch && !activePatchCopy.description.empty();
+                int bw = 780, bh = 564;
+                int bx = (SCREEN_W - bw) / 2, by = (SCREEN_H - bh) / 2;
+                int actY = hasDesc ? (by + 206) : (by + 168);
+                int actH = 46;
+                int btn1X = bx + 28, btn1W = 336;
+                int btn2X = btn1X + btn1W + 12, btn2W = 234;
+                int btn3X = btn2X + btn2W + 12, btn3W = 130;
+
+                if (touchStartX >= btn1X && touchStartX <= btn1X + btn1W && touchStartY >= actY && touchStartY <= actY + actH && hasActivePatch) {
                     if (activePatchCopy.is_installed) {
                         removePatchByManifest(activePatchCopy.title_id);
                         activePatchCopy.is_installed = false;
                         for (auto& p : all_patches) { if (p.title_id == activePatchCopy.title_id) { p.is_installed = false; break; } }
                         activeModal = MODAL_NONE; filterPatches();
                     } else {
+                        g_dlVisualProg = 0.0f;
+                        g_modalAnim = 0.0f;
                         activeModal = MODAL_DOWNLOADING;
                         isDownloading = true; cancelDownload = false; threadActive = true;
                         threadCreate(&downloadThread, downloadThreadFunc, &activePatchCopy, downloadThreadStack, sizeof(downloadThreadStack), 0x2B, -2);
                         threadStart(&downloadThread);
                     }
-                } else if (touchStartX >= bx+260 && touchStartX <= bx+610 && touchStartY >= by+330 && touchStartY <= by+365) {
+                } else if (touchStartX >= btn2X && touchStartX <= btn2X + btn2W && touchStartY >= actY && touchStartY <= actY + actH && hasActivePatch) {
+                    toggleFavorite(activePatchCopy.title_id);
+                } else if (touchStartX >= btn3X && touchStartX <= btn3X + btn3W && touchStartY >= actY && touchStartY <= actY + actH) {
                     activeModal = MODAL_NONE;
-                } else if (touchStartX < bx || touchStartX > bx+bw || touchStartY < by || touchStartY > by+400) {
+                } else if (touchStartX < bx || touchStartX > bx + bw || touchStartY < by || touchStartY > by + bh) {
                     activeModal = MODAL_NONE;
+                }
+            }
+        } else if (activeModal == MODAL_REVIEWS) {
+            if (kDown & HidNpadButton_B) {
+                activeModal = MODAL_GAME_INFO;
+            }
+            if (kHeld & (HidNpadButton_Down | HidNpadButton_StickLDown | HidNpadButton_StickRDown)) {
+                g_reviewsScrollY += 10;
+            }
+            if (kHeld & (HidNpadButton_Up | HidNpadButton_StickLUp | HidNpadButton_StickRUp)) {
+                g_reviewsScrollY -= 10;
+                if (g_reviewsScrollY < 0) g_reviewsScrollY = 0;
+            }
+            if (touchJustReleased && !touchMoved) {
+                int bx = 160, by = 70, bw = 960, bh = 580;
+                if (touchStartX < bx || touchStartX > bx + bw || touchStartY < by || touchStartY > by + bh) {
+                    activeModal = MODAL_GAME_INFO;
+                } else if (touchStartX >= bx + bw - 140 && touchStartX <= bx + bw - 20 && touchStartY >= by + 16 && touchStartY <= by + 56) {
+                    activeModal = MODAL_GAME_INFO;
                 }
             }
         } else if (activeModal == MODAL_DOWNLOADING) {
@@ -2199,10 +3016,10 @@ int main(int argc, char **argv) {
             }
             if (kDown & (HidNpadButton_Up | HidNpadButton_StickLUp | HidNpadButton_StickRUp)) {
                 if (sortModalSelection > 0) sortModalSelection--;
-                else sortModalSelection = 5;
+                else sortModalSelection = SORT_OPTIONS_COUNT - 1;
             }
             if (kDown & (HidNpadButton_Down | HidNpadButton_StickLDown | HidNpadButton_StickRDown)) {
-                if (sortModalSelection < 5) sortModalSelection++;
+                if (sortModalSelection < SORT_OPTIONS_COUNT - 1) sortModalSelection++;
                 else sortModalSelection = 0;
             }
             if (kDown & HidNpadButton_A) {
@@ -2217,13 +3034,14 @@ int main(int argc, char **argv) {
                 activeModal = MODAL_NONE;
             }
             if (touchJustReleased && !touchMoved) {
-                int bx = 340, by = 160, bw = 600, bh = 380;
+                int bw = 560, bh = 428;
+                int bx = (SCREEN_W - bw) / 2, by = (SCREEN_H - bh) / 2;
                 bool clickedOption = false;
-                for (int i = 0; i < 6; i++) {
+                for (int i = 0; i < SORT_OPTIONS_COUNT; i++) {
                     int optY = by + 68 + i * 48;
-                    int optH = 42;
-                    int optX = bx + 25;
-                    int optW = bw - 50;
+                    int optH = 40;
+                    int optX = bx + 24;
+                    int optW = bw - 48;
                     if (touchStartX >= optX && touchStartX <= optX + optW && touchStartY >= optY && touchStartY <= optY + optH) {
                         sortModalSelection = i;
                         currentSortMode = g_sortOptions[i].mode;
@@ -2306,21 +3124,39 @@ int main(int argc, char **argv) {
 
         prevTouchCount = currentTouchCount;
 
-        // Lerp scrolling
+        // Lerp scrolling, tab entrance & focus-card scale animations (HTML cubic-bezier feel)
         currentScrollOffset += (targetScrollOffset - currentScrollOffset) * 0.25f;
-        contentOffsetY += (0.0f - contentOffsetY) * 0.20f;
+        contentOffsetY += (0.0f - contentOffsetY) * 0.26f;
+        if (fabsf(contentOffsetY) < 0.3f) contentOffsetY = 0.0f;
 
-        // Smooth Selection Box
-        int sCol = selectedIndex % 4;
-        int sRow = selectedIndex / 4;
-        float sTargetX = 330 + sCol * (210 + 25);
-        float sTargetY = 78 + contentOffsetY + sRow * (120 + 70);
+        if (activeModal != MODAL_NONE) {
+            g_modalAnim += (1.0f - g_modalAnim) * 0.28f;
+            if (g_modalAnim > 0.995f) g_modalAnim = 1.0f;
+        } else {
+            g_modalAnim = 0.0f;
+        }
+
+        // Focused card pop-scale animation (matches HTML .nx-card.focused { transform: scale(1.038); })
+        if (selectedIndex != g_lastSelectedIdx) {
+            g_prevFocusedIdx = g_lastSelectedIdx;
+            g_prevCardScale = g_focusedCardScale;
+            g_focusedCardScale = 1.0f;
+            g_lastSelectedIdx = selectedIndex;
+        }
+        g_focusedCardScale += (1.044f - g_focusedCardScale) * 0.28f;
+        g_prevCardScale += (1.000f - g_prevCardScale) * 0.28f;
+
+        // Smooth Selection Box (5-Column Grid)
+        int sCol = selectedIndex % GRID_COLS;
+        int sRow = selectedIndex / GRID_COLS;
+        float sTargetX = (float)(GRID_START_X + sCol * (GRID_CARD_W + GRID_GAP_X));
+        float sTargetY = (float)(GRID_BASE_Y + sRow * GRID_ROW_STEP) + contentOffsetY;
         
-        if (selectedBoxX == 0.0f) { selectedBoxX = sTargetX; selectedBoxY = sTargetY; }
-        selectedBoxX += (sTargetX - selectedBoxX) * 0.45f;
-        selectedBoxY += (sTargetY - selectedBoxY) * 0.45f;
+        if (selectedBoxX <= 0.1f) { selectedBoxX = sTargetX; selectedBoxY = sTargetY; }
+        selectedBoxX += (sTargetX - selectedBoxX) * 0.30f;
+        selectedBoxY += (sTargetY - selectedBoxY) * 0.30f;
 
-        // Hazırlanan yüzeyleri (SDL_Surface) ana iş parçacığında anında GPU dokusuna dönüştür (~20 mikrosaniye)
+        // Hazırlanan yüzeyleri (SDL_Surface) hem AA yuvarlak kapak hem gerçek Gaussian blur arka plan olarak GPU'ya yükle
         {
             std::vector<ReadyCover> toUpload;
             {
@@ -2334,10 +3170,19 @@ int main(int argc, char **argv) {
             }
             for (auto& item : toUpload) {
                 if (item.surf) {
-                    SDL_Texture* tex = SDL_CreateTextureFromSurface(renderer, item.surf);
+                    // 1) True 3-pass Gaussian blur + 1.65x saturation cover backdrop (48x27)
+                    SDL_Texture* blurTex = UiGfx::createBlurredCoverTexture(renderer, item.surf);
+                    if (blurTex) {
+                        if (blurCoverTextures.find(item.tid) != blurCoverTextures.end() && blurCoverTextures[item.tid]) {
+                            SDL_DestroyTexture(blurCoverTextures[item.tid]);
+                        }
+                        blurCoverTextures[item.tid] = blurTex;
+                    }
+                    // 2) Crisp AA rounded-top-corner cover texture (never pokes out of rounded cards!)
+                    SDL_Texture* tex = UiGfx::createRoundedCoverTexture(renderer, item.surf, 10.5f, false);
                     SDL_FreeSurface(item.surf);
                     if (tex) {
-                        if (coverTextures.find(item.tid) != coverTextures.end()) {
+                        if (coverTextures.find(item.tid) != coverTextures.end() && coverTextures[item.tid]) {
                             SDL_DestroyTexture(coverTextures[item.tid]);
                         }
                         coverTextures[item.tid] = tex;
@@ -2346,758 +3191,678 @@ int main(int argc, char **argv) {
             }
         }
 
-        // --- DRAWING ---
-        SDL_SetRenderDrawColor(renderer, 28, 27, 38, 255);
+        // --- DRAWING (HTML-Exact Obsidian Red v3.0 + Real Blur + Anti-Aliased SDF) ---
+        SDL_SetRenderDrawColor(renderer, 8, 9, 15, 255);
         SDL_RenderClear(renderer);
         
         if (isLoadingPatches) {
-            SDL_SetRenderDrawColor(renderer, 19, 18, 28, 255); // #13121C
-            SDL_RenderClear(renderer);
-
-            if (texSplash) {
-                SDL_Rect splashRect = { 0, 0, SCREEN_W, SCREEN_H };
-                SDL_RenderCopy(renderer, texSplash, NULL, &splashRect);
+            // --- BRAND NEW OBSIDIAN RED SPLASH / LOADING SCREEN ---
+            SDL_Rect fullR = { 0, 0, SCREEN_W, SCREEN_H };
+            if (UiGfx::texMoodBg[0]) {
+                SDL_SetTextureAlphaMod(UiGfx::texMoodBg[0], 150);
+                SDL_RenderCopy(renderer, UiGfx::texMoodBg[0], NULL, &fullR);
+                SDL_SetTextureAlphaMod(UiGfx::texMoodBg[0], 255);
             }
-            
-            std::string currentStatus;
-            float prog = splashProgress;
-            { std::lock_guard<std::mutex> lk(splashMutex); currentStatus = splashStatusText; }
-            
-            // Durum metni (Arşiv yükleniyor...)
-            drawTextCentered(currentStatus.c_str(), SCREEN_W / 2, (SCREEN_H / 2) + 100, colorWhite, fontSmall);
-            
-            // by SertAy yazısı biraz daha yukarı taşındı
-            drawTextCentered("by SertAy", SCREEN_W / 2, SCREEN_H - 50, {150, 150, 150, 255}, fontSmall);
-            
-            // Yükleme çubuğu için akıcı geçiş (Fluid interpolation)
+            if (UiGfx::texVignette) SDL_RenderCopy(renderer, UiGfx::texVignette, NULL, &fullR);
+
+            int centerX = SCREEN_W / 2;
+            // Large centered clean YamaNX logo (static, crisp — no flashing!)
+            if (texLogo) {
+                int lw = 1, lh = 1;
+                SDL_QueryTexture(texLogo, NULL, NULL, &lw, &lh);
+                int logoH = 92;
+                int logoW = (lh > 0) ? (int)((float)lw * (float)logoH / (float)lh) : 248;
+                SDL_Rect logoR = { centerX - logoW / 2, 224, logoW, logoH };
+                SDL_RenderCopy(renderer, texLogo, NULL, &logoR);
+            } else {
+                drawTextCentered("YamaNX", centerX, 240, colorWhite, fontBig);
+            }
+
+            drawTextCentered("Nintendo Switch Türkçe Yama Arşivi", centerX, 336, {168, 174, 200, 255}, fontSmall);
+
+            // Sleek AA pill progress bar with crimson glow + moving sheen
             static float visualProgress = 0.0f;
-            visualProgress += (prog - visualProgress) * 0.05f;
+            float prog = splashProgress.load();
+            visualProgress += (prog - visualProgress) * 0.07f;
             if (visualProgress > 1.0f) visualProgress = 1.0f;
-            
-            // Yükleme çubuğu arkaplanı
-            boxRGBA(renderer, 0, SCREEN_H - 3, SCREEN_W, SCREEN_H, 20, 20, 20, 255);
-            // Yükleme çubuğu dolan kısmı
-            boxRGBA(renderer, 0, SCREEN_H - 3, (int)(SCREEN_W * visualProgress), SCREEN_H, 255, 255, 255, 255);
+
+            int barW = 440, barH = 10;
+            int barX = centerX - barW / 2, barY = 392;
+            UiGfx::drawAARoundedBox(renderer, barX, barY, barW, barH, 5, 255, 255, 255, 26);
+
+            int fillW = std::max(14, (int)((float)barW * visualProgress));
+            UiGfx::drawAAGlow(renderer, barX, barY, fillW, barH, 10, 230, 0, 18, 130);
+            UiGfx::drawAARoundedBox(renderer, barX, barY, fillW, barH, 5, 230, 0, 18, 255);
+            // Animated light sheen sweeping across progress fill
+            {
+                SDL_Rect sheenClip = { barX, barY, fillW, barH };
+                SDL_RenderSetClipRect(renderer, &sheenClip);
+                int shX = barX - 60 + (int)(fmodf((float)SDL_GetTicks() * 0.34f, (float)(barW + 120)));
+                UiGfx::drawAARoundedBox(renderer, shX, barY, 56, barH, 5, 255, 160, 170, 120);
+                SDL_RenderSetClipRect(renderer, NULL);
+            }
+
+            std::string currentStatus;
+            { std::lock_guard<std::mutex> lk(splashMutex); currentStatus = splashStatusText; }
+            drawTextCentered(currentStatus.c_str(), centerX, 418, {220, 224, 242, 255}, fontBoldSmall);
+
+            drawTextCentered("by SertAy   ·   sertay1.github.io/YamaNX", centerX, SCREEN_H - 46, {128, 134, 160, 255}, fontTiny);
 
             SDL_RenderPresent(renderer);
             continue;
         }
 
-        // Sidebar
-        boxRGBA(renderer, 0, 0, 300, SCREEN_H, 33, 32, 46, 255);
+        // If a modal is open, render the background scene to offscreen target so we can apply
+        // true GPU frosted-glass backdrop blur (matching HTML backdrop-filter: blur(18px))!
+        bool capturingModalBlur = (activeModal != MODAL_NONE) ? UiGfx::beginModalSceneCapture(renderer) : false;
 
-        // Logo
-        int logoBottomY = 120;
-        if (texLogo) {
-            int lw, lh; SDL_QueryTexture(texLogo, NULL, NULL, &lw, &lh);
-            float scale = 360.0f / lw; // %50 Daha buyuk alan
-            int scaledH = (int)(lh * scale);
-            SDL_Rect logoRect = {(300 - 360)/2, 30, 360, scaledH}; 
-            SDL_RenderCopy(renderer, texLogo, NULL, &logoRect);
-            logoBottomY = 30 + scaledH;
-        } else { drawText("YamaNX", 80, 50, colorWhite, fontBig); }
+        // 1) True Gaussian-Blurred PS5 Cover / Random Ambient Mood Backdrop
+        drawAmbientBackdrop();
 
-        // Arama Kutusu (Rounded)
-        roundedBoxRGBA(renderer, 10, logoBottomY + 20, 290, logoBottomY + 70, 15, 42, 41, 64, 255);
-        if (searchQuery.empty()) drawText("Aramak için Y'ye basın", 20, logoBottomY + 35, colorGray, fontSmall);
-        else drawText(searchQuery.c_str(), 20, logoBottomY + 35, colorWhite, fontSmall);
+        // 2) Main Content Area (clipped cleanly between TOP_BAR_H and SCREEN_H - BOT_BAR_H)
+        SDL_Rect contentClip = { 0, TOP_BAR_H, SCREEN_W, SCREEN_H - TOP_BAR_H - BOT_BAR_H };
+        SDL_RenderSetClipRect(renderer, &contentClip);
 
-        // Menüler - Smooth Transition
-        int menuStartY = logoBottomY + 75;
-        int menuSpacing = 48;
-        float targetMenuY = menuStartY + selectedMenu * menuSpacing;
-        if (currentMenuY < 0) currentMenuY = targetMenuY;
-        currentMenuY += (targetMenuY - currentMenuY) * 0.15f;
-        
-        roundedBoxRGBA(renderer, 10, (int)currentMenuY, 290, (int)currentMenuY + 42, 8, 50, 49, 80, 255);
-        roundedRectangleRGBA(renderer, 10, (int)currentMenuY, 290, (int)currentMenuY + 42, 8, 80, 150, 255, 255);
-
-        // Menü İkonları ve Metinleri
-        for (int m = 0; m < 6; m++) {
-            int itemY = menuStartY + m * menuSpacing;
-            int ix = 32;
-            int iy = itemY + 21;
-            SDL_Color col = (selectedMenu == m) ? colorWhite : colorGray;
-
-            if (m == 0) {
-                // Tüm Yamalar: 2x2 Izgara / Katalog İkonu
-                roundedBoxRGBA(renderer, ix - 7, iy - 7, ix - 2, iy - 2, 2, col.r, col.g, col.b, 255);
-                roundedBoxRGBA(renderer, ix + 2, iy - 7, ix + 7, iy - 2, 2, col.r, col.g, col.b, 255);
-                roundedBoxRGBA(renderer, ix - 7, iy + 2, ix - 2, iy + 7, 2, col.r, col.g, col.b, 255);
-                roundedBoxRGBA(renderer, ix + 2, iy + 2, ix + 7, iy + 7, 2, col.r, col.g, col.b, 255);
-            } else if (m == 1) {
-                // Yeni Eklenenler: Temiz + (Artı) İkonu
-                thickLineRGBA(renderer, ix, iy - 6, ix, iy + 6, 2, col.r, col.g, col.b, 255);
-                thickLineRGBA(renderer, ix - 6, iy, ix + 6, iy, 2, col.r, col.g, col.b, 255);
-            } else if (m == 2) {
-                // Yüklü Oyunlar: İndirme Oku ve Tepsi İkonu
-                thickLineRGBA(renderer, ix, iy - 7, ix, iy + 1, 2, col.r, col.g, col.b, 255);
-                thickLineRGBA(renderer, ix - 4, iy - 2, ix, iy + 2, 2, col.r, col.g, col.b, 255);
-                thickLineRGBA(renderer, ix + 4, iy - 2, ix, iy + 2, 2, col.r, col.g, col.b, 255);
-                thickLineRGBA(renderer, ix - 7, iy + 6, ix + 7, iy + 6, 2, col.r, col.g, col.b, 255);
-                lineRGBA(renderer, ix - 7, iy + 3, ix - 7, iy + 6, col.r, col.g, col.b, 255);
-                lineRGBA(renderer, ix + 7, iy + 3, ix + 7, iy + 6, col.r, col.g, col.b, 255);
-            } else if (m == 3) {
-                // Favoriler: Geometrik Kalp İkonu
-                SDL_Color favCol = (selectedMenu == 3) ? SDL_Color{241, 196, 15, 255} : col;
-                filledCircleRGBA(renderer, ix - 3, iy - 2, 4, favCol.r, favCol.g, favCol.b, 255);
-                filledCircleRGBA(renderer, ix + 3, iy - 2, 4, favCol.r, favCol.g, favCol.b, 255);
-                Sint16 hx[3] = { (Sint16)(ix - 7), (Sint16)(ix + 7), (Sint16)ix };
-                Sint16 hy[3] = { (Sint16)(iy - 1), (Sint16)(iy - 1), (Sint16)(iy + 8) };
-                filledPolygonRGBA(renderer, hx, hy, 3, favCol.r, favCol.g, favCol.b, 255);
-            } else if (m == 4) {
-                // Hakkında: Bilgi "i" Dairesi İkonu
-                circleRGBA(renderer, ix, iy, 7, col.r, col.g, col.b, 255);
-                filledCircleRGBA(renderer, ix, iy - 3, 1, col.r, col.g, col.b, 255);
-                thickLineRGBA(renderer, ix, iy - 1, ix, iy + 4, 2, col.r, col.g, col.b, 255);
-            } else if (m == 5) {
-                // Ayarlar: Ayar Kaydırıcıları (Sliders) İkonu
-                thickLineRGBA(renderer, ix - 7, iy - 5, ix + 7, iy - 5, 2, col.r, col.g, col.b, 255);
-                filledCircleRGBA(renderer, ix - 2, iy - 5, 2, col.r, col.g, col.b, 255);
-                thickLineRGBA(renderer, ix - 7, iy, ix + 7, iy, 2, col.r, col.g, col.b, 255);
-                filledCircleRGBA(renderer, ix + 3, iy, 2, col.r, col.g, col.b, 255);
-                thickLineRGBA(renderer, ix - 7, iy + 5, ix + 7, iy + 5, 2, col.r, col.g, col.b, 255);
-                filledCircleRGBA(renderer, ix - 3, iy + 5, 2, col.r, col.g, col.b, 255);
-            }
-        }
-
-        drawText("Tüm Yamalar", 54, menuStartY + 0 * menuSpacing + 9, selectedMenu==0 ? colorWhite : colorGray, fontMid);
-        drawText("Yeni Eklenenler", 54, menuStartY + 1 * menuSpacing + 9, selectedMenu==1 ? colorWhite : colorGray, fontMid);
-        drawText("Yüklü Oyunlar", 54, menuStartY + 2 * menuSpacing + 9, selectedMenu==2 ? colorWhite : colorGray, fontMid);
-        drawText("Favoriler", 54, menuStartY + 3 * menuSpacing + 9, selectedMenu==3 ? colorWhite : colorGray, fontMid);
-        if (!g_favorites.empty()) {
-            char fcStr[16];
-            snprintf(fcStr, sizeof(fcStr), "%d", (int)g_favorites.size());
-            int fcw = 0, fch = 0;
-            TTF_SizeUTF8(fontSmall, fcStr, &fcw, &fch);
-            int pillW = fcw + 14, pillH = 20;
-            int pillX = 155, pillY = menuStartY + 3 * menuSpacing + 11;
-            roundedBoxRGBA(renderer, pillX, pillY, pillX + pillW, pillY + pillH, 6, 241, 196, 15, 220);
-            drawTextCentered(fcStr, pillX + pillW / 2, pillY + 2, {20, 20, 20, 255}, fontSmall);
-        }
-        drawText("Hakkında", 54, menuStartY + 4 * menuSpacing + 9, selectedMenu==4 ? colorWhite : colorGray, fontMid);
-        drawText("Ayarlar", 54, menuStartY + 5 * menuSpacing + 9, selectedMenu==5 ? colorWhite : colorGray, fontMid);
-
-        if (Updater::instance().isUpdateAvailable()) {
-            filledCircleRGBA(renderer, 145, menuStartY + 5 * menuSpacing + 21, 5, 46, 204, 113, 255);
-        }
-
-        // Applet / Offline Warning
-        if (isOfflineMode || isAppletMode) {
-            if (isAppletMode) {
-                int aw = 270; int ah = 50;
-                int ax = 15; int ay = SCREEN_H - 120; // Sidebar'ın tam ortası (300/2)
-                roundedBoxRGBA(renderer, ax, ay, ax + aw, ay + ah, 8, 200, 50, 50, 200);
-                drawTextCentered("Uygulamayı Applet Modsuz", 150, ay + 8, colorWhite, fontSmall);
-                drawTextCentered("Açmanız Önerilir!", 150, ay + 26, colorWhite, fontSmall);
-            } else {
-                int aw = 270; int ah = 70;
-                int ax = 15; int ay = SCREEN_H - 140; // Biraz yukarı çıkarıldı ve ortalandı
-                roundedBoxRGBA(renderer, ax, ay, ax + aw, ay + ah, 8, 200, 50, 50, 200);
-                drawTextCentered("İnternet bağlantınızı kontrol", 150, ay + 10, colorWhite, fontSmall);
-                drawTextCentered("edin ve uygulamayı tekrar", 150, ay + 30, colorWhite, fontSmall);
-                drawTextCentered("başlatın.", 150, ay + 50, colorWhite, fontSmall);
-            }
-        }
-
-        // Content
         if (currentState == STATE_HAKKINDA) {
-            int bx = 330;
-            int boxW = 860;
-            int boxH = 46;
-            int bannerY = 16 + (int)contentOffsetY - (int)currentScrollOffset;
+            // Geniş, temiz, köşe hatasız Hakkında ekranı (1140px genişlik, büyük QR'lar & net sosyal medya logoları)
+            int cx = (SCREEN_W - 1140) / 2; // 70
+            int cw = 1140;
+            int topY = 98 + (int)contentOffsetY;
 
-            if (bannerY > -50 && bannerY < SCREEN_H) {
-                roundedBoxRGBA(renderer, bx, bannerY, bx + boxW, bannerY + boxH, 10, 32, 31, 48, 255);
-                roundedRectangleRGBA(renderer, bx, bannerY, bx + boxW, bannerY + boxH, 10, 75, 70, 110, 255);
+            // --- Üstte Belirgin Geliştirici Kartı (SertAy — köşe efekti yok, link yok, dengeli büyük QR!) ---
+            int heroH = 282;
+            UiGfx::drawAAGlow(renderer, cx, topY, cw, heroH, 18, 230, 0, 18, 52);
+            UiGfx::drawAARoundedBox(renderer, cx, topY, cw, heroH, 20, 16, 17, 28, 238);
+            UiGfx::drawAARoundedBorder(renderer, cx, topY, cw, heroH, 20, false, 255, 51, 71, 145);
 
-                int nbw = 56, nbh = 24;
-                int nbx = bx + 16, nby = bannerY + 11;
-                roundedBoxRGBA(renderer, nbx, nby, nbx + nbw, nby + nbh, 6, 41, 128, 185, 255);
-                drawTextCentered("BİLGİ", nbx + nbw / 2, nby + 4, colorWhite, fontSmall);
+            // Sol metin bloğu
+            int hx = cx + 34;
+            int hy = topY + 26;
+            UiGfx::drawAARoundedBox(renderer, hx, hy + 2, 126, 26, 13, 230, 0, 18, 64);
+            UiGfx::drawAARoundedBorder(renderer, hx, hy + 2, 126, 26, 13, false, 255, 51, 71, 140);
+            drawStarIcon(renderer, hx + 16, hy + 15, 5, 255, 95, 110, 255);
+            drawTextMidLeft("GELİŞTİRİCİ", hx + 27, hy + 15, {255, 115, 130, 255}, fontBoldTiny);
 
-                drawText("Hakkında & İletişim", nbx + nbw + 14, bannerY + 11, colorWhite, fontMid);
-            }
+            drawTextMidLeft("SertAy", hx + 140, hy + 15, colorWhite, fontBig);
 
-            int by = 78 + (int)contentOffsetY - (int)currentScrollOffset;
-            
-            const char* aboutText1 = 
-            "Merhaba, ben SertAy.\n"
-            "Hiçbir yazılım tecrübem olmadan, tamamen yapay zeka desteği ve büyük bir emekle geliştirdiğim YamaNX'in hatalarını çözerek sorunsuz bir sürüme ulaştırdım. Hata bildirimleri ve önerileriniz için bana her zaman ulaşabilirsiniz.\n\n"
-            "Yamaların yapımcısı ben değilim. Arşivde; Swatalk'ın 470'ten fazla ücretsiz yaması ve Soner Çakır, Profesör Pikachu, Dede00, emre, davetsiz57 gibi pek çok çevirmen arkadaşın internetten bulduğum yamaları yer alıyor. Tespit edebildiğim tüm isimleri oyun seçim ekranına ekledim.\n\n"
-            "Sürekli güncellenen arşivimize eksik yamaların eklenmesi için bana, sıfırdan çeviri istekleriniz için ise doğrudan yapımcılara yazabilirsiniz. Beni desteklemek için sosyal medya hesaplarımdan takip edebilirsiniz. İyi Oyunlar!";
-            
-            std::string wrappedAbout = wrapText(aboutText1, 90);
-            int textBottomY = drawText(wrappedAbout.c_str(), bx, by, colorWhite, fontSmall);
-            
-            int currentY = textBottomY + 22;
+            const char* aboutStory =
+                "Merhaba, ben SertAy. Hiçbir yazılım tecrübem olmadan, tamamen yapay zeka desteği ve büyük bir "
+                "emekle geliştirdiğim YamaNX ile gönüllü çevirmenlerin (Swatalk, Soner Çakır ve topluluk "
+                "emekçileri) Türkçe yamalarını Switch'te tek dokunuşla kurabilmenizi hedefledim. Tüm yama "
+                "arşivini incelemek, puan vermek ve yorum yazmak için sertay1.github.io/YamaNX sitemizi "
+                "ziyaret edebilirsiniz. İyi oyunlar!";
+            std::string wrappedStory = wrapText(aboutStory, 82);
+            drawText(wrappedStory.c_str(), hx, topY + 74, {226, 230, 245, 255}, fontSmall);
 
-            // --- 1. SertAy Vurgulu Özel Kart (QR + Sosyal Medya Rozetleri) ---
-            int cardX = bx;
-            int cardW = boxW;
-            int cardH = 305;
-            int cardY = currentY;
-            int centerX = cardX + cardW / 2;
+            // Belirgin, net ikonlu ve tam hizalı sosyal medya hapları (Instagram, YouTube, TikTok)
+            int socY = topY + 216;
+            int socH = 40;
+            int socMidY = socY + socH / 2;
 
-            // Arka Plan ve Parlayan Çerçeve Efekti (Mor / Neon Violet)
-            roundedBoxRGBA(renderer, cardX - 2, cardY - 2, cardX + cardW + 2, cardY + cardH + 2, 14, 108, 92, 231, 60);
-            roundedRectangleRGBA(renderer, cardX, cardY, cardX + cardW, cardY + cardH, 12, 130, 110, 245, 255);
-            roundedBoxRGBA(renderer, cardX, cardY, cardX + cardW, cardY + cardH, 12, 26, 24, 40, 255);
-            roundedBoxRGBA(renderer, cardX + 1, cardY + 1, cardX + cardW - 1, cardY + 44, 11, 38, 34, 58, 255);
-            boxRGBA(renderer, cardX + 1, cardY + 34, cardX + cardW - 1, cardY + 44, 38, 34, 58, 255);
-
-            // Başlık: SertAy Tüm Linkler (Standart yükseklikteki başlık kutucuğunda)
-            drawTextCentered("SertAy Tüm Linkler", centerX, cardY + 12, colorWhite, fontMid);
-
-            // Koyu mor kısımda QR'ın hemen üstünde: [ KAMERAYLA OKUT ] Rozeti
-            const char* kText = "KAMERAYLA OKUT";
-            int ktw = 0, kth = 0;
-            TTF_SizeUTF8(fontSmall, kText, &ktw, &kth);
-            int pillW = ktw + 28;
-            int pillH = kth + 8;
-            int pillX = centerX - pillW / 2;
-            int pillY = cardY + 54;
-            roundedBoxRGBA(renderer, pillX, pillY, pillX + pillW, pillY + pillH, 6, 108, 92, 231, 255);
-            drawTextCentered(kText, centerX, pillY + 4, colorWhite, fontSmall);
-
-            // Merkez QR Kod (Koyu mor kısımda, rozetin altında)
-            int qrSize = 150;
-            int qrX = centerX - qrSize / 2;
-            int qrY = cardY + 86;
-            roundedBoxRGBA(renderer, qrX - 6, qrY - 6, qrX + qrSize + 6, qrY + qrSize + 6, 8, 255, 255, 255, 255);
-            if (texQR_SertAyTumLinkler) {
-                SDL_Rect rect = {qrX, qrY, qrSize, qrSize};
-                SDL_RenderCopy(renderer, texQR_SertAyTumLinkler, NULL, &rect);
-            }
-
-            // Düzenli ve Simetrik Sosyal Medya Kutucukları
-            // Sol Taraf: Instagram ve YouTube (Tam hizalı, eşit genişlik ve eşit sol başlangıç)
-            int bLeftW = 180, bLeftH = 38;
-            int bLeftX = qrX - bLeftW - 30;
-
-            // 1) Instagram (cilsertay) - Sol Üst
-            int b1_y = qrY + 18;
-            roundedBoxRGBA(renderer, bLeftX, b1_y, bLeftX + bLeftW, b1_y + bLeftH, 8, 38, 18, 30, 255);
-            roundedRectangleRGBA(renderer, bLeftX, b1_y, bLeftX + bLeftW, b1_y + bLeftH, 8, 225, 48, 108, 255);
+            // 1) Instagram — net kamera karesi + lens + flaş noktası
+            int igW = 166;
+            UiGfx::drawAARoundedBox(renderer, hx, socY, igW, socH, 12, 52, 18, 36, 238);
+            UiGfx::drawAARoundedBorder(renderer, hx, socY, igW, socH, 12, false, 235, 64, 128, 195);
             {
-                int icX = bLeftX + 14, icY = b1_y + 11;
-                roundedRectangleRGBA(renderer, icX, icY, icX + 16, icY + 16, 4, 225, 48, 108, 255);
-                circleRGBA(renderer, icX + 8, icY + 8, 3, 225, 48, 108, 255);
-                pixelRGBA(renderer, icX + 13, icY + 3, 225, 48, 108, 255);
-                pixelRGBA(renderer, icX + 13, icY + 4, 225, 48, 108, 255);
-                drawText("cilsertay", icX + 26, b1_y + 9, colorWhite, fontSmall);
+                int icX = hx + 14, icY = socMidY - 10;
+                roundedRectangleRGBA(renderer, icX, icY, icX + 20, icY + 20, 5, 244, 114, 182, 255);
+                roundedRectangleRGBA(renderer, icX + 1, icY + 1, icX + 19, icY + 19, 4, 244, 114, 182, 255);
+                circleRGBA(renderer, icX + 10, icY + 10, 4, 244, 114, 182, 255);
+                aacircleRGBA(renderer, icX + 10, icY + 10, 5, 244, 114, 182, 255);
+                filledCircleRGBA(renderer, icX + 15, icY + 5, 1, 255, 175, 210, 255);
+                drawTextMidLeft("cilsertay", icX + 30, socMidY, colorWhite, fontBoldSmall);
             }
 
-            // 2) YouTube (SertAy) - Sol Alt
-            int b2_y = qrY + 92;
-            roundedBoxRGBA(renderer, bLeftX, b2_y, bLeftX + bLeftW, b2_y + bLeftH, 8, 38, 16, 16, 255);
-            roundedRectangleRGBA(renderer, bLeftX, b2_y, bLeftX + bLeftW, b2_y + bLeftH, 8, 255, 55, 55, 255);
+            // 2) YouTube — net kırmızı oynat kutusu + beyaz üçgen
+            int ytX = hx + igW + 14, ytW = 152;
+            UiGfx::drawAARoundedBox(renderer, ytX, socY, ytW, socH, 12, 56, 16, 18, 238);
+            UiGfx::drawAARoundedBorder(renderer, ytX, socY, ytW, socH, 12, false, 255, 58, 58, 195);
             {
-                int icX = bLeftX + 14, icY = b2_y + 12;
-                roundedBoxRGBA(renderer, icX, icY, icX + 18, icY + 14, 4, 255, 0, 0, 255);
-                filledTrigonRGBA(renderer, icX + 7, icY + 4, icX + 7, icY + 10, icX + 13, icY + 7, 255, 255, 255, 255);
-                drawText("SertAy", icX + 28, b2_y + 9, colorWhite, fontSmall);
+                int icX = ytX + 14, icY = socMidY - 9;
+                UiGfx::drawAARoundedBox(renderer, icX, icY, 24, 18, 5, 255, 16, 16, 255);
+                filledTrigonRGBA(renderer, icX + 9, icY + 5, icX + 9, icY + 13, icX + 17, icY + 9, 255, 255, 255, 255);
+                drawTextMidLeft("SertAy", icX + 34, socMidY, colorWhite, fontBoldSmall);
             }
 
-            // Sağ Taraf: TikTok (sertayintardis) - QR Kodun dikey merkezine tam hizalı
-            int bRightW = 195, bRightH = 42;
-            int bRightX = qrX + qrSize + 30;
-            int b3_y = qrY + (qrSize - bRightH) / 2;
-            roundedBoxRGBA(renderer, bRightX, b3_y, bRightX + bRightW, b3_y + bRightH, 8, 16, 26, 32, 255);
-            roundedRectangleRGBA(renderer, bRightX, b3_y, bRightX + bRightW, b3_y + bRightH, 8, 0, 242, 234, 255);
+            // 3) TikTok — net çift renkli (cyan + magenta) nota ikonu
+            int ttX = ytX + ytW + 14, ttW = 166;
+            UiGfx::drawAARoundedBox(renderer, ttX, socY, ttW, socH, 12, 14, 34, 42, 238);
+            UiGfx::drawAARoundedBorder(renderer, ttX, socY, ttW, socH, 12, false, 0, 242, 234, 185);
             {
-                int icX = bRightX + 14, icY = b3_y + 12;
-                thickLineRGBA(renderer, icX + 10, icY + 1, icX + 10, icY + 13, 2, 0, 242, 234, 255);
-                lineRGBA(renderer, icX + 10, icY + 1, icX + 15, icY + 4, 254, 44, 85, 255);
-                lineRGBA(renderer, icX + 10, icY + 2, icX + 15, icY + 5, 0, 242, 234, 255);
-                filledCircleRGBA(renderer, icX + 7, icY + 13, 4, 0, 242, 234, 255);
-                filledCircleRGBA(renderer, icX + 6, icY + 12, 2, 254, 44, 85, 255);
-                drawText("sertayintardis", icX + 26, b3_y + 11, colorWhite, fontSmall);
+                int icX = ttX + 14, icY = socMidY - 11;
+                thickLineRGBA(renderer, icX + 13, icY + 2, icX + 13, icY + 16, 3, 254, 44, 85, 255);
+                thickLineRGBA(renderer, icX + 13, icY + 3, icX + 20, icY + 6, 3, 254, 44, 85, 255);
+                filledCircleRGBA(renderer, icX + 9, icY + 16, 5, 254, 44, 85, 255);
+                thickLineRGBA(renderer, icX + 11, icY + 1, icX + 11, icY + 15, 3, 0, 242, 234, 255);
+                thickLineRGBA(renderer, icX + 11, icY + 2, icX + 18, icY + 5, 3, 0, 242, 234, 255);
+                filledCircleRGBA(renderer, icX + 7, icY + 15, 5, 0, 242, 234, 255);
+                filledCircleRGBA(renderer, icX + 7, icY + 15, 2, 14, 34, 42, 255);
+                drawTextMidLeft("cilsertay", icX + 30, socMidY, colorWhite, fontBoldSmall);
             }
 
-            // Kart İçi Alt Bilgi (Yeni Eylem Çağrısı)
-            drawTextCentered("Desteklemek ve güncellemelerden haberdar olmak için BENİ TAKİP EDİN!", centerX, cardY + cardH - 28, {225, 225, 245, 255}, fontSmall);
-
-            currentY = cardY + cardH + 28;
-
-            // --- 2. Swatalk Discord Vurgulu Özel Kart (Discord Blurple Teması) ---
-            int card2_H = 228;
-            roundedBoxRGBA(renderer, cardX - 2, currentY - 2, cardX + cardW + 2, currentY + card2_H + 2, 14, 88, 101, 242, 50);
-            roundedRectangleRGBA(renderer, cardX, currentY, cardX + cardW, currentY + card2_H, 12, 88, 101, 242, 255);
-            roundedBoxRGBA(renderer, cardX, currentY, cardX + cardW, currentY + card2_H, 12, 22, 24, 38, 255);
-            roundedBoxRGBA(renderer, cardX + 1, currentY + 1, cardX + cardW - 1, currentY + 44, 11, 30, 34, 56, 255);
-            boxRGBA(renderer, cardX + 1, currentY + 34, cardX + cardW - 1, currentY + 44, 30, 34, 56, 255);
-
-            drawTextCentered("Swatalk Discord", centerX, currentY + 12, colorWhite, fontMid);
-            
-            if (texQR_SwatalkDiscord) {
-                int qW = 150;
-                int qX = centerX - qW / 2;
-                int qY = currentY + 58;
-                roundedBoxRGBA(renderer, qX - 6, qY - 6, qX + qW + 6, qY + qW + 6, 8, 255, 255, 255, 255);
-                SDL_Rect rect1 = {qX, qY, qW, qW};
-                SDL_RenderCopy(renderer, texQR_SwatalkDiscord, NULL, &rect1);
+            // Sağda tam kare, dikeyde dengeli ortalanmış büyük SertAy QR kodu
+            {
+                int qrFrame = 188;
+                int qrImg = 168;
+                int labelH = 18;
+                int blockH = qrFrame + 10 + labelH;
+                int qrFrameX = cx + cw - qrFrame - 40;
+                int qrFrameY = topY + (heroH - blockH) / 2;
+                UiGfx::drawAAGlow(renderer, qrFrameX, qrFrameY, qrFrame, qrFrame, 12, 0, 0, 0, 115);
+                UiGfx::drawAARoundedBox(renderer, qrFrameX, qrFrameY, qrFrame, qrFrame, 16, 255, 255, 255, 255);
+                if (texQR_SertAyTumLinkler) {
+                    int pad = (qrFrame - qrImg) / 2;
+                    SDL_Rect qrR = { qrFrameX + pad, qrFrameY + pad, qrImg, qrImg };
+                    SDL_RenderCopy(renderer, texQR_SertAyTumLinkler, NULL, &qrR);
+                }
+                drawTextMidCentered("TÜM BAĞLANTILARIM", qrFrameX + qrFrame / 2, qrFrameY + qrFrame + 18, {255, 117, 130, 255}, fontBoldTiny);
             }
 
-            currentY += card2_H + 28;
+            // --- Altta BÜYÜTÜLMÜŞ 2 Sütunlu Topluluk Discord Kartları (556x256, köşe efekti yok, büyük QR!) ---
+            int rowY = topY + heroH + 22;
+            int cardH = 256;
+            int gap = 28;
+            int colW = (cw - gap) / 2; // 556px
 
-            // --- 3. Soner Çakır Discord Vurgulu Özel Kart (Zümrüt Yeşili Teması) ---
-            int card3_H = 228;
-            roundedBoxRGBA(renderer, cardX - 2, currentY - 2, cardX + cardW + 2, currentY + card3_H + 2, 14, 46, 204, 113, 50);
-            roundedRectangleRGBA(renderer, cardX, currentY, cardX + cardW, currentY + card3_H, 12, 46, 204, 113, 255);
-            roundedBoxRGBA(renderer, cardX, currentY, cardX + cardW, currentY + card3_H, 12, 20, 32, 26, 255);
-            roundedBoxRGBA(renderer, cardX + 1, currentY + 1, cardX + cardW - 1, currentY + 44, 11, 26, 46, 36, 255);
-            boxRGBA(renderer, cardX + 1, currentY + 34, cardX + cardW - 1, currentY + 44, 26, 46, 36, 255);
+            // Sol Kart: Swatalk Discord (Blurple)
+            int lX = cx;
+            UiGfx::drawAARoundedBox(renderer, lX, rowY, colW, cardH, 20, 16, 18, 32, 236);
+            UiGfx::drawAARoundedBorder(renderer, lX, rowY, colW, cardH, 20, false, 88, 101, 242, 150);
+            {
+                int txtX = lX + 34;
+                UiGfx::drawAARoundedBox(renderer, txtX, rowY + 84, 86, 26, 13, 88, 101, 242, 68);
+                UiGfx::drawAARoundedBorder(renderer, txtX, rowY + 84, 86, 26, 13, false, 130, 145, 255, 135);
+                drawTextMidCentered("DISCORD", txtX + 43, rowY + 97, {180, 192, 255, 255}, fontBoldTiny);
+                drawText("Swatalk", txtX, rowY + 120, colorWhite, fontBig);
+                drawText("Discord", txtX, rowY + 154, {168, 178, 214, 255}, fontMid);
 
-            drawTextCentered("Soner Çakır Discord", centerX, currentY + 12, colorWhite, fontMid);
-
-            if (texQR_SonerCakirDiscord) {
-                int qW = 150;
-                int qX = centerX - qW / 2;
-                int qY = currentY + 58;
-                roundedBoxRGBA(renderer, qX - 6, qY - 6, qX + qW + 6, qY + qW + 6, 8, 255, 255, 255, 255);
-                SDL_Rect rect = {qX, qY, qW, qW};
-                SDL_RenderCopy(renderer, texQR_SonerCakirDiscord, NULL, &rect);
+                int qFrame = 204, qImg = 184;
+                int qX = lX + colW - qFrame - 28;
+                int qY = rowY + (cardH - qFrame) / 2;
+                UiGfx::drawAAGlow(renderer, qX, qY, qFrame, qFrame, 10, 0, 0, 0, 105);
+                UiGfx::drawAARoundedBox(renderer, qX, qY, qFrame, qFrame, 16, 255, 255, 255, 255);
+                if (texQR_SwatalkDiscord) {
+                    int pad = (qFrame - qImg) / 2;
+                    SDL_Rect qr1 = { qX + pad, qY + pad, qImg, qImg };
+                    SDL_RenderCopy(renderer, texQR_SwatalkDiscord, NULL, &qr1);
+                }
             }
 
-            currentY += card3_H + 35;
+            // Sağ Kart: Soner Çakır Discord (Emerald)
+            int rX = cx + colW + gap;
+            UiGfx::drawAARoundedBox(renderer, rX, rowY, colW, cardH, 20, 14, 24, 24, 236);
+            UiGfx::drawAARoundedBorder(renderer, rX, rowY, colW, cardH, 20, false, 34, 197, 94, 145);
+            {
+                int txtX = rX + 34;
+                UiGfx::drawAARoundedBox(renderer, txtX, rowY + 84, 86, 26, 13, 34, 197, 94, 58);
+                UiGfx::drawAARoundedBorder(renderer, txtX, rowY + 84, 86, 26, 13, false, 74, 222, 128, 135);
+                drawTextMidCentered("DISCORD", txtX + 43, rowY + 97, {110, 231, 183, 255}, fontBoldTiny);
+                drawText("Soner Çakır", txtX, rowY + 120, colorWhite, fontBig);
+                drawText("Discord", txtX, rowY + 154, {162, 208, 184, 255}, fontMid);
 
-            // --- Scrollbar ---
-            float maxScroll = 620.0f;
-            int viewPortHeight = SCREEN_H - 45;
-            int totalListHeight = maxScroll + viewPortHeight;
-            if (totalListHeight > viewPortHeight) {
-                int scrollTrackY = 0;
-                int scrollTrackH = SCREEN_H - 45;
-                int scrollThumbH = (viewPortHeight * scrollTrackH) / totalListHeight;
-                if (scrollThumbH < 30) scrollThumbH = 30;
-                
-                float scrollPct = currentScrollOffset / maxScroll;
-                if (scrollPct < 0) scrollPct = 0;
-                if (scrollPct > 1) scrollPct = 1;
-                
-                int scrollThumbY = scrollTrackY + scrollPct * (scrollTrackH - scrollThumbH);
-                
-                // Track
-                boxRGBA(renderer, SCREEN_W - 8, scrollTrackY, SCREEN_W, scrollTrackY + scrollTrackH, 40, 45, 60, 150);
-                // Thumb
-                boxRGBA(renderer, SCREEN_W - 8, scrollThumbY, SCREEN_W, scrollThumbY + scrollThumbH, 150, 150, 160, 220);
+                int qFrame = 204, qImg = 184;
+                int qX = rX + colW - qFrame - 28;
+                int qY = rowY + (cardH - qFrame) / 2;
+                UiGfx::drawAAGlow(renderer, qX, qY, qFrame, qFrame, 10, 0, 0, 0, 105);
+                UiGfx::drawAARoundedBox(renderer, qX, qY, qFrame, qFrame, 16, 255, 255, 255, 255);
+                if (texQR_SonerCakirDiscord) {
+                    int pad = (qFrame - qImg) / 2;
+                    SDL_Rect qr2 = { qX + pad, qY + pad, qImg, qImg };
+                    SDL_RenderCopy(renderer, texQR_SonerCakirDiscord, NULL, &qr2);
+                }
             }
         } else if (currentState == STATE_AYARLAR) {
-            int bx = 340;
-            int by = 50 + (int)contentOffsetY;
+            // HTML-exact centered container (max-w-780 * 1.111 = 868px)
+            int sx = (SCREEN_W - 868) / 2; // 206
+            int sw = 868;
+            int sy = 120 + (int)contentOffsetY;
 
-            // Başlık
-            drawText("Ayarlar", bx, by, colorWhite, fontBig);
-            by += 60;
+            // --- Single Unified 4-Column Info Strip Card (matching HTML!) ---
+            int stripH = 92;
+            UiGfx::drawAARoundedBox(renderer, sx, sy, sw, stripH, 18, 16, 18, 28, 224);
+            UiGfx::drawAARoundedBorder(renderer, sx, sy, sw, stripH, 18, false, 255, 255, 255, 42);
 
-            // --- KART 1: Uygulama Bilgisi ---
-            int cardW = 860;
-            int card1H = 95;
-            roundedBoxRGBA(renderer, bx, by, bx + cardW, by + card1H, 10, 33, 32, 46, 255);
-            roundedRectangleRGBA(renderer, bx, by, bx + cardW, by + card1H, 10, 50, 49, 70, 255);
+            struct InfoTile { const char* label; std::string value; SDL_Color valCol; };
+            InfoTile tiles[4] = {
+                { "SÜRÜM",          "v" + Updater::instance().currentVersion(), colorWhite },
+                { "ÇALIŞMA MODU",   isAppletMode ? "Applet Mod" : "Tam RAM",    isAppletMode ? SDL_Color{245, 158, 11, 255} : SDL_Color{34, 197, 94, 255} },
+                { "ARŞİVDEKİ YAMA", std::to_string(all_patches.size()) + " Yama", colorWhite },
+                { "GELİŞTİRİCİ",    "SertAy",                                   colorWhite }
+            };
+            int colW = sw / 4;
+            for (int t = 0; t < 4; t++) {
+                int tx = sx + t * colW + 24;
+                if (t > 0) vlineRGBA(renderer, sx + t * colW, sy + 20, sy + stripH - 20, 255, 255, 255, 20);
+                drawText(tiles[t].label, tx, sy + 20, {109, 118, 144, 255}, fontBoldTiny);
+                drawText(tiles[t].value.c_str(), tx, sy + 45, tiles[t].valCol, fontMid);
+            }
 
-            drawText("YamaNX - Nintendo Switch Türkçe Yama Yükleyicisi", bx + 20, by + 18, colorWhite, fontMid);
-            std::string verStr = "Sürüm: v" + Updater::instance().currentVersion() + "   |   Geliştirici: SertAy";
-            drawText(verStr.c_str(), bx + 20, by + 52, colorGray, fontSmall);
-            by += card1H + 25;
+            // --- Horizontal Card 1: Uygulama Güncellemesi ---
+            int c1Y = sy + stripH + 20;
+            int c1H = 98;
+            bool focus0 = (settingsFocusIndex == 0);
+            if (focus0) UiGfx::drawAAGlow(renderer, sx, c1Y, sw, c1H, 14, 230, 0, 18, 72);
+            UiGfx::drawAARoundedBox(renderer, sx, c1Y, sw, c1H, 18, 16, 18, 28, 228);
+            UiGfx::drawAARoundedBorder(renderer, sx, c1Y, sw, c1H, 18, focus0,
+                                       focus0 ? 255 : 255, focus0 ? 51 : 255, focus0 ? 71 : 255, focus0 ? 235 : 28);
 
-            // --- KART 2: Güncelleme Alanı ---
-            int card2H = Updater::instance().isUpdateAvailable() ? 190 : 155;
-            roundedBoxRGBA(renderer, bx, by, bx + cardW, by + card2H, 10, 33, 32, 46, 255);
-            roundedRectangleRGBA(renderer, bx, by, bx + cardW, by + card2H, 10, 50, 49, 70, 255);
-
-            drawText("Uygulama Güncellemesi", bx + 20, by + 18, colorWhite, fontMid);
-
-            int btnY = by + 55;
+            drawText("Uygulama Güncellemesi", sx + 26, c1Y + 22, colorWhite, fontBoldSmall);
             if (Updater::instance().isUpdateAvailable()) {
-                ReleaseInfo rInfo = Updater::instance().releaseInfo();
-                std::string updMsg = "Yeni Sürüm Mevcut: " + rInfo.tagName;
-                drawText(updMsg.c_str(), bx + 20, by + 52, {46, 204, 113, 255}, fontMid);
-                drawText("Güncellemek için butona basın.", bx + 20, by + 82, colorGray, fontSmall);
-                btnY = by + 115;
+                std::string updMsg = "Yeni sürüm mevcut: " + Updater::instance().releaseInfo().tagName + " — hemen güncelleyebilirsiniz.";
+                drawText(updMsg.c_str(), sx + 26, c1Y + 50, {74, 222, 128, 255}, fontSmall);
             } else {
-                drawText("Uygulamanızın en güncel sürümünü kontrol etmek için butona basın.", bx + 20, by + 52, colorGray, fontSmall);
-                btnY = by + 88;
+                drawText("GitHub üzerinden en son YamaNX sürümünü denetle ve tek tıkla güncelle.", sx + 26, c1Y + 50, {161, 169, 194, 255}, fontSmall);
             }
 
-            int btnCheckW = 320;
-            int btnCheckH = 45;
-
-            // Odaklama Çerçevesi: Buton 0 (Güncellemeleri Denetle)
-            if (settingsFocusIndex == 0) {
-                for (int dx = -2; dx <= 2; dx++) {
-                    for (int dy = -2; dy <= 2; dy++) {
-                        roundedRectangleRGBA(renderer, bx + 18 + dx, btnY - 2 + dy, bx + 22 + btnCheckW + dx, btnY + btnCheckH + 2 + dy, 10, 80, 150, 255, 255);
-                    }
-                }
-            }
-
+            int btn1W = 248, btn1H = 40;
+            int btn1X = sx + sw - btn1W - 24;
+            int btn1Y = c1Y + (c1H - btn1H) / 2;
             if (Updater::instance().isUpdateAvailable()) {
-                roundedBoxRGBA(renderer, bx + 20, btnY, bx + 20 + btnCheckW, btnY + btnCheckH, 8, 46, 204, 113, 255);
-                drawTextCentered("Şimdi Güncelle", bx + 20 + btnCheckW / 2, btnY + 12, colorWhite, fontMid);
+                UiGfx::drawAAGlow(renderer, btn1X, btn1Y, btn1W, btn1H, 10, 34, 197, 94, 95);
+                UiGfx::drawAARoundedBox(renderer, btn1X, btn1Y, btn1W, btn1H, 12, 34, 197, 94, 255);
+                drawTextMidCentered("Şimdi Güncelle (A)", btn1X + btn1W / 2, btn1Y + btn1H / 2, {12, 20, 14, 255}, fontBoldSmall);
             } else {
-                roundedBoxRGBA(renderer, bx + 20, btnY, bx + 20 + btnCheckW, btnY + btnCheckH, 8, 41, 128, 185, 255);
-                drawTextCentered("Güncellemeleri Denetle", bx + 20 + btnCheckW / 2, btnY + 12, colorWhite, fontMid);
+                UiGfx::drawAAGlow(renderer, btn1X, btn1Y, btn1W, btn1H, 10, 230, 0, 18, 105);
+                UiGfx::drawAARoundedBox(renderer, btn1X, btn1Y, btn1W, btn1H, 12, 230, 0, 18, 255);
+                drawTextMidCentered("Güncellemeleri Denetle (A)", btn1X + btn1W / 2, btn1Y + btn1H / 2, colorWhite, fontBoldSmall);
             }
 
-            by += card2H + 25;
+            // --- Horizontal Card 2: Ana Menü Kısayolu (NSP Forwarder) ---
+            int c2Y = c1Y + c1H + 16;
+            int c2H = 98;
+            bool focus1 = (settingsFocusIndex == 1);
+            if (focus1) UiGfx::drawAAGlow(renderer, sx, c2Y, sw, c2H, 14, 230, 0, 18, 72);
+            UiGfx::drawAARoundedBox(renderer, sx, c2Y, sw, c2H, 18, 16, 18, 28, 228);
+            UiGfx::drawAARoundedBorder(renderer, sx, c2Y, sw, c2H, 18, focus1,
+                                       focus1 ? 255 : 255, focus1 ? 51 : 255, focus1 ? 71 : 255, focus1 ? 235 : 28);
 
-            // --- KART 3: Ana Menü Kısayolu (NSP Forwarder) ---
-            int card3H = 145;
-            roundedBoxRGBA(renderer, bx, by, bx + cardW, by + card3H, 10, 33, 32, 46, 255);
-            roundedRectangleRGBA(renderer, bx, by, bx + cardW, by + card3H, 10, 50, 49, 70, 255);
-
-            drawText("Ana Menü Kısayolu (NSP Forwarder)", bx + 20, by + 18, colorWhite, fontMid);
-            drawText("Ana menüye kısayol ekleyerek applet modsuz doğrudan başlatabilirsiniz.", bx + 20, by + 50, colorGray, fontSmall);
+            drawText("Ana Menü Kısayolu (NSP Forwarder)", sx + 26, c2Y + 22, colorWhite, fontBoldSmall);
+            drawText("YamaNX'i doğrudan Switch ana menüsünden tam RAM ile açmak için kısayol.", sx + 26, c2Y + 50, {161, 169, 194, 255}, fontSmall);
 
             bool isInst = isShortcutInstalled();
-            int btnShortcutW = 240;
-            int btnShortcutH = 45;
-            int btnShortcutY = by + 85;
-
-            // Odaklama Çerçevesi: Buton 1 (Kısayol)
-            if (settingsFocusIndex == 1) {
-                for (int dx = -2; dx <= 2; dx++) {
-                    for (int dy = -2; dy <= 2; dy++) {
-                        roundedRectangleRGBA(renderer, bx + 18 + dx, btnShortcutY - 2 + dy, bx + 22 + btnShortcutW + dx, btnShortcutY + btnShortcutH + 2 + dy, 10, 80, 150, 255, 255);
-                    }
-                }
-            }
-
+            int btn2W = isInst ? 196 : 216, btn2H = 40;
+            int btn2X = sx + sw - btn2W - 24;
+            int btn2Y = c2Y + (c2H - btn2H) / 2;
             if (isInst) {
-                // Kurulu ve basılamaz (Disabled)
-                roundedBoxRGBA(renderer, bx + 20, btnShortcutY, bx + 20 + btnShortcutW, btnShortcutY + btnShortcutH, 8, 50, 50, 65, 255);
-                roundedRectangleRGBA(renderer, bx + 20, btnShortcutY, bx + 20 + btnShortcutW, btnShortcutY + btnShortcutH, 8, 70, 70, 90, 255);
-                drawTextCentered("Kısayol Kurulu", bx + 20 + btnShortcutW / 2, btnShortcutY + 12, {150, 150, 165, 255}, fontMid);
+                UiGfx::drawAARoundedBox(renderer, btn2X, btn2Y, btn2W, btn2H, 12, 34, 197, 94, 42);
+                UiGfx::drawAARoundedBorder(renderer, btn2X, btn2Y, btn2W, btn2H, 12, false, 34, 197, 94, 105);
+                drawCheckmark(btn2X + 28, btn2Y + btn2H / 2, 74, 222, 128);
+                drawTextMidLeft("Kısayol Kurulu", btn2X + 46, btn2Y + btn2H / 2, {74, 222, 128, 255}, fontBoldSmall);
             } else {
-                roundedBoxRGBA(renderer, bx + 20, btnShortcutY, bx + 20 + btnShortcutW, btnShortcutY + btnShortcutH, 8, 108, 92, 231, 255);
-                drawTextCentered("Kısayol Oluştur", bx + 20 + btnShortcutW / 2, btnShortcutY + 12, colorWhite, fontMid);
+                UiGfx::drawAAGlow(renderer, btn2X, btn2Y, btn2W, btn2H, 10, 230, 0, 18, 105);
+                UiGfx::drawAARoundedBox(renderer, btn2X, btn2Y, btn2W, btn2H, 12, 230, 0, 18, 255);
+                drawTextMidCentered("Kısayol Oluştur (A)", btn2X + btn2W / 2, btn2Y + btn2H / 2, colorWhite, fontBoldSmall);
             }
         } else if ((currentState == STATE_TUM_YAMALAR || currentState == STATE_YENI_EKLENENLER) && isOfflineMode) {
-            const char* offlineMsg1 = "İnternet bağlantınızı kontrol edin";
-            const char* offlineMsg2 = "ve uygulamayı tekrar başlatın.";
-            
-            int w1=0, h1=0; TTF_SizeUTF8(fontBig, offlineMsg1, &w1, &h1);
-            int w2=0, h2=0; TTF_SizeUTF8(fontBig, offlineMsg2, &w2, &h2);
-            
-            drawText(offlineMsg1, 300 + (980 - w1)/2, 300 + (int)contentOffsetY, colorWhite, fontBig);
-            drawText(offlineMsg2, 300 + (980 - w2)/2, 350 + (int)contentOffsetY, colorWhite, fontBig);
+            drawTextCentered("İnternet bağlantınızı kontrol edin", SCREEN_W / 2, 310 + (int)contentOffsetY, colorWhite, fontBig);
+            drawTextCentered("ve uygulamayı tekrar başlatın.", SCREEN_W / 2, 355 + (int)contentOffsetY, {168, 174, 198, 255}, fontMid);
         } else if (currentState == STATE_YENI_EKLENENLER && filtered_patches.empty() && !isLoadingPatches) {
-            const char* newMsg1 = "Yeni eklenen yama bulunamadı.";
-            int w1=0, h1=0; TTF_SizeUTF8(fontMid, newMsg1, &w1, &h1);
-            drawText(newMsg1, 300 + (980 - w1)/2, 300 + (int)contentOffsetY, colorWhite, fontMid);
+            drawTextCentered("Yeni eklenen yama bulunamadı.", SCREEN_W / 2, 330 + (int)contentOffsetY, colorWhite, fontMid);
         } else if (currentState == STATE_FAVORILER && filtered_patches.empty() && !isLoadingPatches) {
-            const char* favMsg1 = "Henüz favorilere eklenmiş bir yama yok.";
-            const char* favMsg2 = "Bir yamayı seçip (X) tuşuna basarak favorilere ekleyebilirsiniz.";
-            
-            int w1=0, h1=0; TTF_SizeUTF8(fontMid, favMsg1, &w1, &h1);
-            int w2=0, h2=0; TTF_SizeUTF8(fontSmall, favMsg2, &w2, &h2);
-            
-            drawText(favMsg1, 300 + (980 - w1)/2, 300 + (int)contentOffsetY, colorWhite, fontMid);
-            drawText(favMsg2, 300 + (980 - w2)/2, 345 + (int)contentOffsetY, colorGray, fontSmall);
-        } else if (isLoadingPatches) {
-            // Render nothing, just stay empty until patches load
-        } else {
-            int startX = 330, startY = 78 - currentScrollOffset + (int)contentOffsetY;
-            int itemW = 210, itemH = 120, paddingX = 25, paddingY = 70;
+            drawTextCentered("Henüz favorilere eklenmiş bir yama yok.", SCREEN_W / 2, 316 + (int)contentOffsetY, colorWhite, fontMid);
+            drawTextCentered("Bir yamayı seçip (X) tuşuna basarak favorilere ekleyebilirsiniz.", SCREEN_W / 2, 356 + (int)contentOffsetY, {168, 174, 198, 255}, fontSmall);
+        } else if (filtered_patches.empty() && !isLoadingPatches) {
+            drawTextCentered("Bu listede görüntülenecek yama yok.", SCREEN_W / 2, 316 + (int)contentOffsetY, colorWhite, fontMid);
+            if (!searchQuery.empty()) {
+                drawTextCentered("Aramayı temizlemek için (B) tuşuna basın.", SCREEN_W / 2, 356 + (int)contentOffsetY, {168, 174, 198, 255}, fontSmall);
+            }
+        } else if (!isLoadingPatches) {
+            int startY = GRID_BASE_Y - (int)currentScrollOffset + (int)contentOffsetY;
 
-            int boxX = startX;
-            int boxW = 4 * itemW + 3 * paddingX; // 4 * 210 + 3 * 25 = 915px (ızgara genişliğiyle tam hizalı)
-            int boxH = 46;
-            int bannerY = 16 - currentScrollOffset + (int)contentOffsetY;
-
-            if (bannerY > -50 && bannerY < SCREEN_H) {
-                // Kutucuk Arkaplanı ve Çerçevesi
-                roundedBoxRGBA(renderer, boxX, bannerY, boxX + boxW, bannerY + boxH, 10, 32, 31, 48, 255);
-                roundedRectangleRGBA(renderer, boxX, bannerY, boxX + boxW, bannerY + boxH, 10, 75, 70, 110, 255);
-
-                const char* badgeText = "";
-                const char* titleText = "";
-                SDL_Color badgeColor = { 0, 150, 230, 255 }; // Varsayılan mavi
-
-                if (currentState == STATE_YENI_EKLENENLER) {
-                    badgeText = "YENİ";
-                    titleText = "Arşive Eklenen Son 15 Yama";
-                    badgeColor = { 0, 150, 230, 255 }; // Mavi
-                } else if (currentState == STATE_TUM_YAMALAR) {
-                    badgeText = "TÜMÜ";
-                    titleText = "Tüm Türkçe Yamalar";
-                    badgeColor = { 108, 92, 231, 255 }; // Mor
-                } else if (currentState == STATE_YUKLU_YAMALAR) {
-                    badgeText = "YÜKLÜ";
-                    titleText = "Yüklü Oyunlar";
-                    badgeColor = { 30, 140, 70, 255 }; // Yeşil
-                } else if (currentState == STATE_FAVORILER) {
-                    badgeText = "FAVORİ";
-                    titleText = "Favori Yamalar";
-                    badgeColor = { 241, 196, 15, 255 }; // Altın sarısı
-                }
-
-                if (strlen(badgeText) > 0) {
-                    int tw = 0, th = 0;
-                    TTF_SizeUTF8(fontSmall, badgeText, &tw, &th);
-                    int nbw = tw + 18, nbh = 24;
-                    int nbx = boxX + 16, nby = bannerY + 11;
-                    roundedBoxRGBA(renderer, nbx, nby, nbx + nbw, nby + nbh, 6, badgeColor.r, badgeColor.g, badgeColor.b, 255);
-                    SDL_Color textColor = (currentState == STATE_FAVORILER) ? SDL_Color{20, 20, 20, 255} : colorWhite;
-                    drawTextCentered(badgeText, nbx + nbw / 2, nby + 4, textColor, fontSmall);
-
-                    drawText(titleText, nbx + nbw + 14, bannerY + 11, colorWhite, fontMid);
-                }
+            // True CSS mask-image alpha dissolve: render grid into offscreen canvas so cards fade into
+            // pure transparency at top/bottom with ZERO horizontal line or dark band!
+            SDL_RenderSetClipRect(renderer, NULL);
+            bool usingMask = UiGfx::beginMaskedGrid(renderer);
+            int yOff = usingMask ? -TOP_BAR_H : 0;
+            if (!usingMask) {
+                SDL_RenderSetClipRect(renderer, &contentClip);
             }
 
-            // PASS 1: Covers
-            for (int i = 0; i < (int)filtered_patches.size(); ++i) {
-                int col = i % 4, r = i / 4;
-                int x = startX + col * (itemW + paddingX), y = startY + r * (itemH + paddingY);
+            // Helper lambda to draw a single HTML-exact AA game card at scale (1.0 normal, 1.044 focused)
+            auto drawGameCard = [&](int i, float scale, bool isFocused) {
+                int col = i % GRID_COLS, r = i / GRID_COLS;
+                int baseX = GRID_START_X + col * (GRID_CARD_W + GRID_GAP_X);
+                int baseY = startY + r * GRID_ROW_STEP;
+                if (baseY <= TOP_BAR_H - GRID_CARD_H - 18 || baseY >= SCREEN_H - BOT_BAR_H + 18) return;
 
-                if (y > -itemH - 150 && y < SCREEN_H + 150) {
-                    std::string tid = filtered_patches[i].title_id;
+                const Patch& pt = filtered_patches[i];
+                std::string tid = pt.title_id;
+
+                int w = (int)((float)GRID_CARD_W * scale);
+                int h = (int)((float)GRID_CARD_H * scale);
+                int x = baseX - (w - GRID_CARD_W) / 2;
+                int y = (baseY - (h - GRID_CARD_H) / 2) + yOff;
+                int covH = (int)((float)GRID_COVER_H * scale);
+
+                // Focused card lifts forward with rich crimson drop-shadow glow
+                if (isFocused) {
+                    UiGfx::drawAAGlow(renderer, x, y, w, h, 18, 230, 0, 18, 128);
+                }
+
+                // Smooth AA dark-glass card surface
+                UiGfx::drawAARoundedBox(renderer, x, y, w, h, 13, 16, 18, 28, isFocused ? 248 : 228);
+
+                // AA rounded-top-corner cover (zero corners poking out!)
+                auto covIt = coverTextures.find(tid);
+                if (covIt != coverTextures.end() && covIt->second) {
+                    SDL_Rect coverRect = { x + 1, y + 1, w - 2, covH - 1 };
+                    SDL_RenderCopy(renderer, covIt->second, NULL, &coverRect);
+                } else {
+                    UiGfx::drawAARoundedBox(renderer, x + 1, y + 1, w - 2, covH - 1, 12, 24, 26, 40, 255);
+                    if (getCoverFailCount(tid) >= 3) {
+                        drawTextMidCentered("Kapak Yok", x + w / 2, y + covH / 2, {235, 85, 98, 255}, fontTiny);
+                    } else {
+                        drawTextMidCentered("Yükleniyor...", x + w / 2, y + covH / 2, {130, 138, 164, 255}, fontTiny);
+                    }
+                }
+
+                // Subtle divider between cover & info strip
+                hlineRGBA(renderer, x + 1, x + w - 2, y + covH, 255, 255, 255, 18);
+
+                // Outer crisp border for non-focused cards
+                if (!isFocused) {
+                    UiGfx::drawAARoundedBorder(renderer, x, y, w, h, 13, false, 255, 255, 255, 26);
+                }
+
+                // Top-left cover badges: Favorite Star + YENİ (mathematically centered!)
+                int bX = x + 8;
+                if (pt.is_favorited) {
+                    UiGfx::drawAARoundedBox(renderer, bX, y + 8, 24, 22, 8, 12, 14, 22, 228);
+                    UiGfx::drawAARoundedBorder(renderer, bX, y + 8, 24, 22, 8, false, 245, 194, 90, 215);
+                    drawStarIcon(renderer, bX + 12, y + 19, 6, 245, 194, 90, 255);
+                    bX += 29;
+                }
+                bool isNewPatch = (pt.original_index >= (int)all_patches.size() - 15) || (currentState == STATE_YENI_EKLENENLER);
+                if (isNewPatch) {
+                    UiGfx::drawAARoundedBox(renderer, bX, y + 8, 42, 22, 8, 230, 0, 18, 244);
+                    drawTextMidCentered("YENİ", bX + 21, y + 19, colorWhite, fontBoldTiny);
+                }
+
+                // Top-right cover status pill
+                if (pt.is_installed) {
+                    int bw = 54, bh = 22;
+                    int px = x + w - bw - 8, py = y + 8;
+                    UiGfx::drawAARoundedBox(renderer, px, py, bw, bh, 8, 22, 163, 74, 242);
+                    drawTextMidCentered("Yüklü", px + bw / 2, py + bh / 2, colorWhite, fontBoldTiny);
+                } else if (pt.game_installed) {
+                    int bw = 74, bh = 22;
+                    int px = x + w - bw - 8, py = y + 8;
+                    UiGfx::drawAARoundedBox(renderer, px, py, bw, bh, 8, 196, 98, 16, 240);
+                    drawTextMidCentered("Oyun Var", px + bw / 2, py + bh / 2, colorWhite, fontBoldTiny);
+                }
+
+                // Bottom-right rating pill on cover
+                if (pt.rating_count > 0) {
+                    char rBuf[16];
+                    snprintf(rBuf, sizeof(rBuf), "%.1f", pt.rating_avg);
+                    int rbw = 50, rbh = 22;
+                    int rbx = x + w - rbw - 8;
+                    int rby = y + covH - rbh - 7;
+                    UiGfx::drawAARoundedBox(renderer, rbx, rby, rbw, rbh, 11, 10, 12, 20, 236);
+                    UiGfx::drawAARoundedBorder(renderer, rbx, rby, rbw, rbh, 11, false, 245, 194, 90, 190);
+                    drawStarIcon(renderer, rbx + 12, rby + rbh / 2, 5, 245, 194, 90, 255);
+                    drawTextMidLeft(rBuf, rbx + 21, rby + rbh / 2, {245, 194, 90, 255}, fontBoldTiny);
+                }
+
+                // Card Footer: Bold Title + Maker (left) & Size (right)
+                std::string titleCut = truncateUtf8ToWidth(pt.name, fontBoldSmall, w - 20);
+                drawTextMidLeft(titleCut.c_str(), x + 10, y + covH + 14, colorWhite, fontBoldSmall);
+
+                std::string szStr = pt.size.empty() ? "" : pt.size;
+                int szW = 0, szH = 0;
+                if (!szStr.empty() && fontTiny) TTF_SizeUTF8(fontTiny, szStr.c_str(), &szW, &szH);
+                int makerMaxW = w - 24 - szW;
+                std::string makerCut = truncateUtf8ToWidth(pt.yapimci.empty() ? "Topluluk" : pt.yapimci, fontTiny, makerMaxW);
+                drawTextMidLeft(makerCut.c_str(), x + 10, y + covH + 35, {154, 162, 188, 255}, fontTiny);
+                if (!szStr.empty()) {
+                    drawTextMidLeft(szStr.c_str(), x + w - 10 - szW, y + covH + 35, {154, 162, 188, 255}, fontTiny);
+                }
+            };
+
+            // Enqueue visible & near-screen covers first, draw ALL non-focused cards in Pass 1
+            for (int i = 0; i < (int)filtered_patches.size(); ++i) {
+                int r = i / GRID_COLS;
+                int y = startY + r * GRID_ROW_STEP;
+                if (y > TOP_BAR_H - GRID_CARD_H - 150 && y < SCREEN_H - BOT_BAR_H + 160) {
+                    const std::string& tid = filtered_patches[i].title_id;
                     bool isFailed = (coverFailedCount.find(tid) != coverFailedCount.end() && coverFailedCount[tid] >= 3);
                     if (coverTextures.find(tid) == coverTextures.end() && !isFailed) {
                         std::lock_guard<std::mutex> qlock(imageQueueMutex);
                         if (g_enqueuedCovers.find(tid) == g_enqueuedCovers.end()) {
                             g_enqueuedCovers.insert(tid);
-                            imageDownloadQueue.push_front(tid); // Ekrandaki kapaklara anında öncelik ver
+                            imageDownloadQueue.push_front(tid);
                         }
                     }
-
-                    if (y > -itemH - 50 && y < SCREEN_H) {
-                        if (coverTextures.find(tid) != coverTextures.end()) {
-                            SDL_Rect coverRect = {x, y, itemW, itemH};
-                            SDL_RenderCopy(renderer, coverTextures[tid], NULL, &coverRect);
-                        } else {
-                            roundedBoxRGBA(renderer, x, y, x+itemW, y+itemH, 10, 42, 41, 64, 255);
-                            if (coverFailedCount[tid] >= 3) {
-                                drawText("Kapak", x + 80, y + 40, colorRed, fontSmall);
-                                drawText("Bulunamadı", x + 60, y + 60, colorRed, fontSmall);
-                            } else {
-                                drawText("Kapak", x + 80, y + 40, colorGray, fontSmall);
-                                drawText("Yükleniyor...", x + 55, y + 60, colorGray, fontSmall);
-                            }
-                        }
+                    if (i != selectedIndex || !canSelect) {
+                        float sc = (i == g_prevFocusedIdx) ? g_prevCardScale : 1.0f;
+                        drawGameCard(i, sc, false);
                     }
                 }
             }
 
-            // PASS 2: Selection Box (In front of Covers, to round off sharp corners)
-            if (currentState != STATE_HAKKINDA && filtered_patches.size() > 0 && canSelect) {
-                float renderBoxY = selectedBoxY - currentScrollOffset;
-                // Draw a perfectly solid 5px thick frame using a 2D brush to avoid ANY Bresenham gaps or transparency artifacts
-                for (int dx = -2; dx <= 2; dx++) {
-                    for (int dy = -2; dy <= 2; dy++) {
-                        roundedRectangleRGBA(renderer, (int)selectedBoxX - 1 + dx, (int)renderBoxY - 1 + dy, (int)selectedBoxX + 210 + 1 + dx, (int)renderBoxY + 120 + 1 + dy, 10, 80, 150, 255, 255);
-                    }
-                }
+            // PASS 2: Focused Card ON TOP + Smooth Gliding AA Focus Ring!
+            if (!filtered_patches.empty() && canSelect && selectedIndex >= 0 && selectedIndex < (int)filtered_patches.size()) {
+                drawGameCard(selectedIndex, g_focusedCardScale, true);
+
+                int fw = (int)((float)GRID_CARD_W * g_focusedCardScale);
+                int fh = (int)((float)GRID_CARD_H * g_focusedCardScale);
+                int fx = (int)selectedBoxX - (fw - GRID_CARD_W) / 2;
+                int fy = (int)(selectedBoxY - currentScrollOffset) - (fh - GRID_CARD_H) / 2 + yOff;
+
+                UiGfx::drawAARoundedBorder(renderer, fx - 1, fy - 1, fw + 2, fh + 2, 14, true, 255, 51, 71, 255);
+                UiGfx::drawAARoundedBorder(renderer, fx + 1, fy + 1, fw - 2, fh - 2, 12, false, 255, 255, 255, 62);
             }
 
-            // PASS 3: Texts and Badges
-            for (int i = 0; i < (int)filtered_patches.size(); ++i) {
-                int col = i % 4, r = i / 4;
-                int x = startX + col * (itemW + paddingX), y = startY + r * (itemH + paddingY);
-
-                if (y > -itemH - 50 && y < SCREEN_H) {
-                    if (fontSmall) {
-                        std::string dName = filtered_patches[i].name;
-                        if(dName.length() > 22) dName = dName.substr(0, 19) + "...";
-                        int textX = x + (itemW / 2) - (dName.length() * 4);
-                        drawText(dName.c_str(), textX, y + itemH + 10, colorWhite, fontSmall);
-
-                        if (filtered_patches[i].is_favorited) {
-                            int fbw = 26, fbh = 22;
-                            int fbx = x - 4;
-                            int fby = y - 6;
-                            roundedBoxRGBA(renderer, fbx, fby, fbx + fbw, fby + fbh, 6, 241, 196, 15, 255);
-                            int hcx = fbx + fbw / 2;
-                            int hcy = fby + fbh / 2;
-                            filledCircleRGBA(renderer, hcx - 3, hcy - 2, 4, 20, 20, 20, 255);
-                            filledCircleRGBA(renderer, hcx + 3, hcy - 2, 4, 20, 20, 20, 255);
-                            Sint16 hx[3] = { (Sint16)(hcx - 7), (Sint16)(hcx + 7), (Sint16)hcx };
-                            Sint16 hy[3] = { (Sint16)(hcy - 1), (Sint16)(hcy - 1), (Sint16)(hcy + 7) };
-                            filledPolygonRGBA(renderer, hx, hy, 3, 20, 20, 20, 255);
-                        }
-
-                        // "YENİ" Rozeti (Son eklenen 15 yama veya Yeni Eklenenler sekmesi)
-                        bool isNewPatch = (filtered_patches[i].original_index >= (int)all_patches.size() - 15) || (currentState == STATE_YENI_EKLENENLER);
-                        if (isNewPatch) {
-                            int nbw = 46, nbh = 22;
-                            int nbx = filtered_patches[i].is_favorited ? (x + 25) : (x - 4);
-                            int nby = y - 6;
-                            roundedBoxRGBA(renderer, nbx, nby, nbx + nbw, nby + nbh, 6, 0, 150, 230, 255);
-                            drawTextCentered("YENİ", nbx + nbw/2, nby + 3, colorWhite, fontSmall);
-                        }
-
-                        if (filtered_patches[i].is_installed) {
-                            int bw = 64, bh = 24;
-                            int bx = x + itemW - bw + 8;
-                            int by = y - 8;
-                            roundedBoxRGBA(renderer, bx, by, bx + bw, by + bh, 6, 30, 140, 70, 255);
-                            drawTextCentered("Yüklü", bx + bw/2, by + 4, colorWhite, fontSmall);
-                        } else if (filtered_patches[i].game_installed) {
-                            int bw = 110, bh = 24;
-                            int bx = x + itemW - bw + 8;
-                            int by = y - 8;
-                            roundedBoxRGBA(renderer, bx, by, bx + bw, by + bh, 6, 190, 80, 20, 255);
-                            drawTextCentered("Yüklü Değil", bx + bw/2, by + 4, colorWhite, fontSmall);
-                        }
-                    }
-                }
-            }
-            
-            // Scrollbar (Sağ kenarı tam kaplayacak şekilde)
-            int maxRow = ((int)filtered_patches.size() - 1) / 4;
-            int baseGridY = 78;
-            int totalListHeight = baseGridY + maxRow * (itemH + paddingY) + itemH + 20;
-            int viewPortHeight = SCREEN_H - 45; // Tam ekran
+            // Clearly visible sleek scrollbar (translucent track + prominent crimson thumb!)
+            int maxRow = ((int)filtered_patches.size() - 1) / GRID_COLS;
+            int totalListHeight = GRID_BASE_Y + maxRow * GRID_ROW_STEP + GRID_CARD_H + 24;
+            int viewPortHeight = SCREEN_H - BOT_BAR_H;
             if (totalListHeight > viewPortHeight) {
-                int scrollTrackY = 0;
-                int scrollTrackH = SCREEN_H - 45;
-                int scrollThumbH = (viewPortHeight * scrollTrackH) / totalListHeight;
-                if (scrollThumbH < 30) scrollThumbH = 30;
-                
-                float maxScroll = totalListHeight - viewPortHeight;
-                if (maxScroll < 0) maxScroll = 0;
-                
-                float scrollPct = currentScrollOffset / maxScroll;
-                if (scrollPct < 0) scrollPct = 0;
-                if (scrollPct > 1) scrollPct = 1;
-                
-                int scrollThumbY = scrollTrackY + scrollPct * (scrollTrackH - scrollThumbH);
-                
-                // Track
-                boxRGBA(renderer, SCREEN_W - 8, scrollTrackY, SCREEN_W, scrollTrackY + scrollTrackH, 40, 45, 60, 150);
-                // Thumb
-                boxRGBA(renderer, SCREEN_W - 8, scrollThumbY, SCREEN_W, scrollThumbY + scrollThumbH, 150, 150, 160, 220);
+                int trackY = TOP_BAR_H + 10 + yOff;
+                int trackH = SCREEN_H - TOP_BAR_H - BOT_BAR_H - 20;
+                int thumbH = (viewPortHeight * trackH) / totalListHeight;
+                if (thumbH < 44) thumbH = 44;
+                float maxScroll = (float)(totalListHeight - viewPortHeight);
+                float pct = (maxScroll > 0.0f) ? (currentScrollOffset / maxScroll) : 0.0f;
+                if (pct < 0.0f) pct = 0.0f;
+                if (pct > 1.0f) pct = 1.0f;
+                int thumbY = trackY + (int)(pct * (float)(trackH - thumbH));
+                UiGfx::drawAARoundedBox(renderer, SCREEN_W - 11, trackY, 6, trackH, 3, 255, 255, 255, 34);
+                UiGfx::drawAARoundedBox(renderer, SCREEN_W - 11, thumbY, 6, thumbH, 3, 255, 62, 80, 235);
+            }
+
+            if (usingMask) {
+                UiGfx::endMaskedGrid(renderer, TOP_BAR_H, currentScrollOffset > 1.0f);
             }
         }
 
-        // --- Persistent Update Badge ---
-        if (Updater::instance().isUpdateAvailable() && activeModal == MODAL_NONE) {
-            std::string tag = Updater::instance().releaseInfo().tagName;
-            std::string badgeText = "Güncelleme: " + tag + " (Y)";
-            int tw = 0, th = 0;
-            TTF_SizeUTF8(fontSmall, badgeText.c_str(), &tw, &th);
-            int padX = 14, padY = 6;
-            int bw = tw + padX * 2, bh = th + padY * 2;
-            int bx = SCREEN_W - bw - 20, by = 10;
-            roundedBoxRGBA(renderer, bx, by, bx + bw, by + bh, 12, 230, 126, 34, 240);
-            drawText(badgeText.c_str(), bx + padX, by + padY, colorWhite, fontSmall);
+        SDL_RenderSetClipRect(renderer, NULL);
+
+        // 3) TOP FLOATING NAVIGATION BAR (Plump HTML-screenshot proportions: 54px nav track, 48px search/sort pills!)
+        {
+            const int barCenterY = 48;
+
+            // Left: BIG 68px YamaNX logo (182x68) with soft dark drop-shadow (NO flashing)
+            if (texLogo) {
+                UiGfx::drawLogoWithShadow(renderer, texLogo, 20, barCenterY - 34, 68);
+            } else {
+                drawTextMidLeft("YamaNX", 24, barCenterY, colorWhite, fontBig);
+            }
+
+            // Center: Plump Spacious Nav Pill Track (x=220..848, h=54)
+            int trackX = 220, trackH = 54, trackW = 628;
+            int trackY = barCenterY - trackH / 2;
+            UiGfx::drawAARoundedBox(renderer, trackX, trackY, trackW, trackH, 27, 12, 14, 22, 216);
+            UiGfx::drawAARoundedBorder(renderer, trackX, trackY, trackW, trackH, 27, false, 255, 255, 255, 48);
+
+            drawJoyConKey(230, barCenterY, "L", true, 27);
+            drawJoyConKey(811, barCenterY, "R", true, 27);
+
+            int targetTabX = 0, targetTabW = 78;
+            getNavTabRect(selectedMenu, targetTabX, targetTabW);
+            if (g_navPillX < 0.0f) { g_navPillX = (float)targetTabX; g_navPillW = (float)targetTabW; }
+            g_navPillX += ((float)targetTabX - g_navPillX) * 0.26f;
+            g_navPillW += ((float)targetTabW - g_navPillW) * 0.26f;
+
+            int px = (int)g_navPillX;
+            int pw = (int)g_navPillW;
+            UiGfx::drawAAGlow(renderer, px, trackY + 6, pw, trackH - 12, 12, 230, 0, 18, 130);
+            UiGfx::drawAARoundedBox(renderer, px, trackY + 6, pw, trackH - 12, 21, 230, 0, 18, 255);
+
+            int installedCnt = 0;
+            for (const auto& p : all_patches) { if (p.is_installed || p.game_installed) installedCnt++; }
+
+            static const char* navLabels[6] = { "Keşfet", "Yeni", "Yüklü", "Favoriler", "Hakkında", "Ayarlar" };
+            for (int m = 0; m < 6; m++) {
+                int tx = 0, tw = 0;
+                getNavTabRect(m, tx, tw);
+                bool active = (selectedMenu == m);
+                SDL_Color lblCol = active ? colorWhite : SDL_Color{178, 186, 210, 255};
+                std::string label = navLabels[m];
+                if (m == 2 && installedCnt > 0) label += " " + std::to_string(installedCnt);
+                if (m == 3 && !g_favorites.empty()) label += " " + std::to_string((int)g_favorites.size());
+                drawTextMidCentered(label.c_str(), tx + tw / 2, barCenterY, lblCol, fontBoldSmall);
+
+                if (m == 5 && Updater::instance().isUpdateAvailable()) {
+                    filledCircleRGBA(renderer, tx + tw - 8, trackY + 13, 4, 74, 222, 128, 255);
+                }
+            }
+
+            // Right: Plump Ara (Y) pill (856..964, h=48) + (-) Sort pill (972..1084, h=48) + Clock & Sleek AA Battery (..1260)
+            int sX = 856, sW = 108, sH = 48;
+            int sY = barCenterY - sH / 2;
+            bool hasQuery = !searchQuery.empty();
+            UiGfx::drawAARoundedBox(renderer, sX, sY, sW, sH, 24,
+                                    hasQuery ? 52 : 12, hasQuery ? 14 : 14, hasQuery ? 24 : 22, 216);
+            UiGfx::drawAARoundedBorder(renderer, sX, sY, sW, sH, 24, false,
+                                       hasQuery ? 255 : 255, hasQuery ? 64 : 255, hasQuery ? 80 : 255, hasQuery ? 155 : 48);
+            drawMagnifierIcon(sX + 19, barCenterY, 255, 51, 71);
+            std::string sTxt = hasQuery ? truncateUtf8ToWidth(searchQuery, fontBoldSmall, 44) : "Ara";
+            drawTextMidLeft(sTxt.c_str(), sX + 33, barCenterY, colorWhite, fontBoldSmall);
+            drawJoyConKey(sX + sW - 31, barCenterY, "Y", false, 24);
+
+            int rX = 972, rW = 112, rH = 48;
+            int rY = barCenterY - rH / 2;
+            UiGfx::drawAARoundedBox(renderer, rX, rY, rW, rH, 24, 12, 14, 22, 216);
+            UiGfx::drawAARoundedBorder(renderer, rX, rY, rW, rH, 24, false, 255, 255, 255, 48);
+            drawJoyConKey(rX + 10, barCenterY, "-", true, 24);
+            const char* sortShort = (currentSortMode == SORT_NAME_ASC) ? "A-Z" :
+                                    (currentSortMode == SORT_NAME_DESC) ? "Z-A" :
+                                    (currentSortMode == SORT_NEWEST) ? "Yeni" :
+                                    (currentSortMode == SORT_OLDEST) ? "Eski" :
+                                    (currentSortMode == SORT_SIZE_DESC) ? "Boyut-" :
+                                    (currentSortMode == SORT_SIZE_ASC) ? "Boyut+" : "Puan";
+            drawTextMidCentered(sortShort, rX + 38 + (rW - 44) / 2, barCenterY, colorWhite, fontBoldSmall);
+
+            drawBatteryHud(SCREEN_W - 20, barCenterY);
         }
 
-        // Modal Overlay
+        // 4) SADE ALT KONTROL ÇUBUĞU (HTML-Exact 40px, Count only + Joy-Con keycaps)
+        boxRGBA(renderer, 0, SCREEN_H - BOT_BAR_H, SCREEN_W, SCREEN_H, 7, 8, 14, 218);
+        hlineRGBA(renderer, 0, SCREEN_W, SCREEN_H - BOT_BAR_H, 255, 255, 255, 22);
+
+        {
+            int leftX = 24;
+            int barMidY = SCREEN_H - BOT_BAR_H / 2;
+            if (currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR) {
+                char countText[64];
+                if (currentState == STATE_YENI_EKLENENLER) {
+                    snprintf(countText, sizeof(countText), "%d yeni yama", (int)filtered_patches.size());
+                } else {
+                    snprintf(countText, sizeof(countText), "%d yama", (int)filtered_patches.size());
+                }
+                int cw = 0, ch = 0;
+                TTF_SizeUTF8(fontBoldSmall, countText, &cw, &ch);
+                drawText(countText, leftX, barMidY - ch / 2, colorWhite, fontBoldSmall);
+                leftX += cw + 16;
+            }
+            if (Updater::instance().isUpdateAvailable()) {
+                std::string uTxt = "Güncelleme: " + Updater::instance().releaseInfo().tagName + " (Y)";
+                int uw = 0, uh = 0;
+                TTF_SizeUTF8(fontBoldTiny, uTxt.c_str(), &uw, &uh);
+                int ubw = uw + 20, ubh = 24;
+                UiGfx::drawAARoundedBox(renderer, leftX, barMidY - ubh / 2, ubw, ubh, 12, 34, 197, 94, 48);
+                UiGfx::drawAARoundedBorder(renderer, leftX, barMidY - ubh / 2, ubw, ubh, 12, false, 34, 197, 94, 145);
+                drawTextCentered(uTxt.c_str(), leftX + ubw / 2, barMidY - uh / 2, {134, 239, 172, 255}, fontBoldTiny);
+                leftX += ubw + 10;
+            }
+            if (isAppletMode) {
+                const char* appTxt = "Applet Modu — Tam RAM ile açmanız önerilir";
+                int aw = 0, ah = 0;
+                TTF_SizeUTF8(fontBoldTiny, appTxt, &aw, &ah);
+                int abw = aw + 20, abh = 24;
+                UiGfx::drawAARoundedBox(renderer, leftX, barMidY - abh / 2, abw, abh, 12, 230, 0, 18, 52);
+                UiGfx::drawAARoundedBorder(renderer, leftX, barMidY - abh / 2, abw, abh, 12, false, 255, 82, 92, 165);
+                drawTextCentered(appTxt, leftX + abw / 2, barMidY - ah / 2, {255, 190, 196, 255}, fontBoldTiny);
+            }
+
+            int curX = SCREEN_W - 24;
+            if (currentState == STATE_HAKKINDA) {
+                curX = drawJoyConTagRight(curX, barMidY, "+", "Çıkış", false);
+                curX = drawJoyConTagRight(curX, barMidY, "L/R", "Sekme", true);
+            } else if (currentState == STATE_AYARLAR) {
+                curX = drawJoyConTagRight(curX, barMidY, "+", "Çıkış", false);
+                curX = drawJoyConTagRight(curX, barMidY, "A", "Çalıştır", false);
+                curX = drawJoyConTagRight(curX, barMidY, "D-Pad", "Gezin", true);
+                curX = drawJoyConTagRight(curX, barMidY, "L/R", "Sekme", true);
+            } else {
+                curX = drawJoyConTagRight(curX, barMidY, "+", "Çıkış", false);
+                if (!searchQuery.empty()) {
+                    curX = drawJoyConTagRight(curX, barMidY, "B", "Temizle", false);
+                }
+                curX = drawJoyConTagRight(curX, barMidY, "Y", "Ara", false);
+                curX = drawJoyConTagRight(curX, barMidY, "X", "Favori", false);
+                curX = drawJoyConTagRight(curX, barMidY, "A", "İncele", false);
+                curX = drawJoyConTagRight(curX, barMidY, "D-Pad", "Gezin", true);
+            }
+        }
+
+        // 5) MODAL OVERLAYS (HTML-Exact Frosted Blur Backdrop + AA Dark Glass + Entrance Animation)
         if (activeModal != MODAL_NONE) {
-            boxRGBA(renderer, 0, 0, SCREEN_W, SCREEN_H, 0, 0, 0, 180);
-            int bx = 320, by = 160, bw = 640, bh = 400;
-            if (activeModal == MODAL_SORT) {
-                bx = 340; by = 160; bw = 600; bh = 380;
-            } else if (activeModal == MODAL_SHORTCUT_INFO) {
-                bx = 280; by = 150; bw = 720; bh = 420;
-            } else if (activeModal == MODAL_APPLET_WARNING) {
-                bx = 240; by = 120; bw = 800; bh = 480;
+            if (capturingModalBlur) {
+                UiGfx::endModalSceneCaptureAndBlur(renderer, g_modalAnim);
             }
-            roundedBoxRGBA(renderer, bx, by, bx+bw, by+bh, 20, 33, 32, 46, 255);
+            Uint8 bgDimA = (Uint8)(g_modalAnim * 168.0f);
+            boxRGBA(renderer, 0, 0, SCREEN_W, SCREEN_H, 6, 7, 12, bgDimA);
+
+            bool hasModalDesc = (activeModal == MODAL_GAME_INFO && !activePatchCopy.description.empty());
+            int bw = 640, bh = 380;
+            if (activeModal == MODAL_GAME_INFO) {
+                bw = 820; bh = 584;
+            } else if (activeModal == MODAL_DOWNLOADING) {
+                bw = 512; bh = 248;
+            } else if (activeModal == MODAL_SORT) {
+                bw = 560; bh = 428;
+            } else if (activeModal == MODAL_SHORTCUT_INFO) {
+                bw = 720; bh = 420;
+            } else if (activeModal == MODAL_APPLET_WARNING) {
+                bw = 780; bh = 496;
+            } else if (activeModal == MODAL_REVIEWS) {
+                bw = 960; bh = 580;
+            }
+            int animSlideY = (int)((1.0f - g_modalAnim) * 16.0f);
+            int bx = (SCREEN_W - bw) / 2;
+            int by = (SCREEN_H - bh) / 2 + animSlideY;
+
+            // Deep drop shadow + AA rounded glass body + subtle white/14% crisp border
+            UiGfx::drawAAGlow(renderer, bx, by + 6, bw, bh, 26, 0, 0, 0, 165);
+            UiGfx::drawAARoundedBox(renderer, bx, by, bw, bh, 20, 15, 17, 26, 248);
+            UiGfx::drawAARoundedBorder(renderer, bx, by, bw, bh, 20, false, 255, 255, 255, 36);
             
             if (activeModal == MODAL_GAME_INFO) {
-                // Cover
+                // --- ULTRA-CLEAN, SPACIOUS & ORGANIZED DETAIL + REVIEWS CARD (820x584) ---
                 std::string tid = activePatchCopy.title_id;
-                if (coverTextures[tid]) {
-                    SDL_Rect cR = {bx+30, by+30, 210, 120};
-                    SDL_RenderCopy(renderer, coverTextures[tid], NULL, &cR);
+                int covX = bx + 28, covY = by + 26, covW = 214, covH = 120;
+                UiGfx::drawAAGlow(renderer, covX, covY + 4, covW, covH, 10, 0, 0, 0, 120);
+                auto covIt = coverTextures.find(tid);
+                if (covIt != coverTextures.end() && covIt->second) {
+                    SDL_Rect cR = { covX, covY, covW, covH };
+                    SDL_RenderCopy(renderer, covIt->second, NULL, &cR);
                 } else {
-                    roundedBoxRGBA(renderer, bx+30, by+30, bx+240, by+150, 10, 50, 50, 50, 255);
+                    UiGfx::drawAARoundedBox(renderer, covX, covY, covW, covH, 10, 26, 28, 44, 255);
                 }
-                
-                // Name
-                std::string mName = activePatchCopy.name;
-                std::string wrappedName = wrapText(mName, 32);
-                int curY = drawText(wrappedName.c_str(), bx+260, by+30, colorWhite, fontMid);
-                
-                curY = drawText(("Boyut: " + activePatchCopy.size).c_str(), bx+260, curY + 10, colorGray, fontSmall);
-                if (!activePatchCopy.yapimci.empty()) {
-                    std::string wrappedYap = wrapText("Yapımcı: " + activePatchCopy.yapimci, 40);
-                    curY = drawText(wrappedYap.c_str(), bx+260, curY + 5, colorGray, fontSmall);
-                }
-                
-                // Separator
-                lineRGBA(renderer, bx+260, curY + 10, bx+610, curY + 10, 100, 100, 100, 255);
-                curY += 20;
-                
-                // Versions
-                int versionY = curY;
-                int vEndY = versionY;
-                std::string pV = activePatchCopy.patch_version;
-                bool hasPatchVer = (!pV.empty() && pV != "\r");
-                
-                if (!hasPatchVer) {
-                    vEndY = drawText("Yama Sürümü: Belirtilmemiş", bx+260, versionY, colorGray, fontSmall);
-                } else {
-                    if (pV[0] != 'V' && pV[0] != 'v' && isdigit(pV[0])) pV = "v" + pV;
-                    std::string wrappedPV = wrapText(pV, 30);
-                    vEndY = drawText(("Yama Sürümü: " + wrappedPV).c_str(), bx+260, versionY, colorWhite, fontSmall);
-                }
-                
-                bool hasGameVer = !deviceGameVersion.empty();
-                std::string dV = deviceGameVersion;
-                int gEndY = vEndY + 10;
-                
-                if (hasGameVer) {
-                    if (dV[0] != 'V' && dV[0] != 'v' && isdigit(dV[0])) dV = "v" + dV;
-                    std::string wrappedDV = wrapText(dV, 30);
-                    gEndY = drawText(("Oyun Sürümü: " + wrappedDV).c_str(), bx+260, gEndY, colorWhite, fontSmall);
-                } else {
-                    gEndY = drawText("Oyun Sürümü: Yüklü Değil", bx+260, gEndY, colorGray, fontSmall);
-                }
-                
-                // Badge Display Below Versions
-                int badgeY = gEndY + 12;
-                std::string badgeText;
-                SDL_Color badgeColor;
-                
-                if (!hasPatchVer || !hasGameVer) {
-                    badgeText = "BELİRSİZ";
-                    badgeColor = {220, 130, 20, 255}; // Orange
-                } else if (isVersionCompatible(deviceGameVersion, activePatchCopy.patch_version)) {
-                    badgeText = "UYUMLU";
-                    badgeColor = {50, 200, 50, 255}; // Green
-                } else {
-                    badgeText = "UYUMSUZ";
-                    badgeColor = {200, 50, 50, 255}; // Red
-                }
-                
-                // Centering the text inside the badge
-                int tw = 0, th = 0;
-                TTF_SizeUTF8(fontSmall, badgeText.c_str(), &tw, &th);
-                int padX = 14;
-                int padY = 4;
-                int badgeW = tw + padX * 2;
-                int badgeH = th + padY * 2;
-                
-                roundedBoxRGBA(renderer, bx+260, badgeY, bx+260+badgeW, badgeY+badgeH, 8, badgeColor.r, badgeColor.g, badgeColor.b, badgeColor.a);
-                drawText(badgeText.c_str(), bx+260+padX, badgeY+padY, colorWhite, fontSmall);
-                
-                // Buttons fixed at bottom
-                int btnCenterX = bx + 435;
-                
-                // Favorite Button below cover
-                if (activePatchCopy.is_favorited) {
-                    roundedBoxRGBA(renderer, bx+30, by+170, bx+240, by+212, 8, 241, 196, 15, 255);
-                    drawTextCentered("Favorilerden Çıkar (X)", bx+135, by+182, {20, 20, 20, 255}, fontSmall);
-                } else {
-                    roundedBoxRGBA(renderer, bx+30, by+170, bx+240, by+212, 8, 42, 41, 64, 255);
-                    roundedRectangleRGBA(renderer, bx+30, by+170, bx+240, by+212, 8, 120, 120, 140, 255);
-                    drawTextCentered("Favorilere Ekle (X)", bx+135, by+182, colorWhite, fontSmall);
-                }
-                
-                if (activePatchCopy.is_installed) {
-                    roundedBoxRGBA(renderer, bx+260, by+270, bx+610, by+320, 10, 200, 50, 50, 255);
-                    drawTextCentered("KALDIR (A)", btnCenterX, by+285, colorWhite, fontMid);
-                } else {
-                    roundedBoxRGBA(renderer, bx+260, by+270, bx+610, by+320, 10, 50, 150, 255, 255);
-                    drawTextCentered("İNDİR VE KUR (A)", btnCenterX, by+285, colorWhite, fontMid);
-                }
-                drawTextCentered("İPTAL ET (B)", btnCenterX, by+340, colorGray, fontSmall);
-                
+                UiGfx::drawAARoundedBorder(renderer, covX, covY, covW, covH, 10, false, 255, 255, 255, 42);
+
                 bool isHighSize = false;
                 if (activePatchCopy.size.find("GB") != std::string::npos || activePatchCopy.size.find("gb") != std::string::npos) {
                     float s_val = strtof(activePatchCopy.size.c_str(), NULL);
@@ -3106,191 +3871,546 @@ int main(int argc, char **argv) {
                     float s_val = strtof(activePatchCopy.size.c_str(), NULL);
                     if (s_val >= 1000.0f) isHighSize = true;
                 }
-                
                 if (isHighSize) {
-                    drawText("Yüksek Boyutlu Yama!", bx + 30, by + 360, {230, 126, 34, 255}, fontSmall);
+                    UiGfx::drawAARoundedBox(renderer, covX + 8, covY + covH - 26, 94, 20, 6, 196, 98, 16, 240);
+                    drawTextMidCentered("Büyük Boyut", covX + 55, covY + covH - 16, colorWhite, fontBoldTiny);
                 }
-                
+
+                // Right Column (infoW = 532px): Title -> 3 Spacious Capsules (Yapımcı|Boyut, Yama|Oyun, Durum|Title ID)
+                int infoX = bx + 260;
+                int infoW = (bx + bw - 28) - infoX; // 532px
+
+                // 1) Full Wrapped Game Name (up to 2 spacious lines)
+                std::string wrappedTitle = wrapText(activePatchCopy.name, 45);
+                size_t nl1 = wrappedTitle.find('\n');
+                if (nl1 != std::string::npos) {
+                    size_t nl2 = wrappedTitle.find('\n', nl1 + 1);
+                    if (nl2 != std::string::npos) wrappedTitle = wrappedTitle.substr(0, nl2);
+                }
+                bool titleTwoLines = (nl1 != std::string::npos);
+                drawText(wrappedTitle.c_str(), infoX, by + 22, colorWhite, fontMid);
+
+                // Compute compatibility state
+                std::string pV = activePatchCopy.patch_version;
+                bool hasPatchVer = (!pV.empty() && pV != "\r");
+                if (hasPatchVer && pV[0] != 'V' && pV[0] != 'v' && isdigit((unsigned char)pV[0])) pV = "v" + pV;
+                bool hasGameVer = !deviceGameVersion.empty();
+                std::string dV = deviceGameVersion;
+                if (hasGameVer && dV[0] != 'V' && dV[0] != 'v' && isdigit((unsigned char)dV[0])) dV = "v" + dV;
+
+                const char* compatTxt = "Belirsiz";
+                SDL_Color compatCol = {245, 194, 90, 255};
+                if (hasPatchVer && hasGameVer) {
+                    if (isVersionCompatible(deviceGameVersion, activePatchCopy.patch_version)) {
+                        compatTxt = "Uyumlu";
+                        compatCol = {74, 222, 128, 255};
+                    } else {
+                        compatTxt = "Uyumsuz";
+                        compatCol = {255, 105, 118, 255};
+                    }
+                }
+
+                int lineH = fontTiny ? TTF_FontHeight(fontTiny) : 16;
+                SDL_Color lblCol = {140, 148, 178, 255};
+                int dummyH = 0;
+
+                // Pixel-accurate 1-or-2-line UTF-8 splitter for long Yapımcı and long Yama version fields
+                auto splitTwoLines = [&](const std::string& text, int maxW, std::string& outL1, std::string& outL2) {
+                    outL1 = text;
+                    outL2.clear();
+                    int fullW = 0;
+                    TTF_SizeUTF8(fontBoldTiny, text.c_str(), &fullW, &dummyH);
+                    if (fullW <= maxW || maxW <= 40) return;
+                    size_t bestBreak = 0, lastFit = 0, i = 0;
+                    while (i < text.size()) {
+                        unsigned char c = (unsigned char)text[i];
+                        size_t clen = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0 ? 2 : ((c & 0xF0) == 0xE0 ? 3 : 4));
+                        if (i + clen > text.size()) clen = text.size() - i;
+                        size_t nextI = i + clen;
+                        int pw = 0;
+                        TTF_SizeUTF8(fontBoldTiny, text.substr(0, nextI).c_str(), &pw, &dummyH);
+                        if (pw > maxW) break;
+                        lastFit = nextI;
+                        if (text[i] == ' ' || text[i] == '+' || text[i] == '/' || text[i] == ',' || text[i] == '-') {
+                            bestBreak = nextI;
+                        }
+                        i = nextI;
+                    }
+                    size_t cutAt = (bestBreak > 0) ? bestBreak : lastFit;
+                    if (cutAt == 0) cutAt = text.size();
+                    outL1 = text.substr(0, cutAt);
+                    while (!outL1.empty() && outL1.back() == ' ') outL1.pop_back();
+                    if (cutAt < text.size()) {
+                        outL2 = text.substr(cutAt);
+                        while (!outL2.empty() && outL2.front() == ' ') outL2.erase(outL2.begin());
+                        outL2 = truncateUtf8ToWidth(outL2, fontBoldTiny, maxW);
+                    }
+                };
+
+                // --- Capsule 1: Yapımcı (massive ~355px + auto 2-line wrap!) | Boyut ---
+                std::string makerFull = activePatchCopy.yapimci.empty() ? "Topluluk" : activePatchCopy.yapimci;
+                std::string sizeStr = activePatchCopy.size.empty() ? "-" : activePatchCopy.size;
+                int szLblW = 0, szValW = 0, mkLblW = 0;
+                TTF_SizeUTF8(fontTiny, "Boyut:", &szLblW, &dummyH);
+                TTF_SizeUTF8(fontBoldTiny, sizeStr.c_str(), &szValW, &dummyH);
+                TTF_SizeUTF8(fontTiny, "Yapımcı:", &mkLblW, &dummyH);
+
+                int boyutSegW = std::max(108, std::min(168, 12 + szLblW + 5 + szValW + 12));
+                int boyutDivX = infoX + infoW - boyutSegW;
+                int mkValX = infoX + 12 + mkLblW + 6;
+                int mkAvailW = (boyutDivX - 10) - mkValX;
+                std::string mkL1, mkL2;
+                splitTwoLines(makerFull, mkAvailW, mkL1, mkL2);
+                bool makerTwoLines = !mkL2.empty();
+
+                int cap1Y = titleTwoLines ? (by + 74) : (by + 54);
+                int cap1H = makerTwoLines ? 46 : 30;
+                int cap1MidY = cap1Y + cap1H / 2;
+                UiGfx::drawAARoundedBox(renderer, infoX, cap1Y, infoW, cap1H, 9, 255, 255, 255, 13);
+                UiGfx::drawAARoundedBorder(renderer, infoX, cap1Y, infoW, cap1H, 9, false, 255, 255, 255, 26);
+                vlineRGBA(renderer, boyutDivX, cap1Y + 6, cap1Y + cap1H - 6, 255, 255, 255, 24);
+
+                if (makerTwoLines) {
+                    drawText("Yapımcı:", infoX + 12, cap1Y + 6, lblCol, fontTiny);
+                    drawText(mkL1.c_str(), mkValX, cap1Y + 6, colorWhite, fontBoldTiny);
+                    drawText(mkL2.c_str(), mkValX, cap1Y + 24, colorWhite, fontBoldTiny);
+                } else {
+                    int r1Y = cap1MidY - lineH / 2;
+                    drawText("Yapımcı:", infoX + 12, r1Y, lblCol, fontTiny);
+                    drawText(mkL1.c_str(), mkValX, r1Y, colorWhite, fontBoldTiny);
+                }
+                {
+                    int szY = cap1MidY - lineH / 2;
+                    drawText("Boyut:", boyutDivX + 12, szY, lblCol, fontTiny);
+                    std::string szCut = truncateUtf8ToWidth(sizeStr, fontBoldTiny, (infoX + infoW - 10) - (boyutDivX + 12 + szLblW + 5));
+                    drawText(szCut.c_str(), boyutDivX + 12 + szLblW + 5, szY, colorWhite, fontBoldTiny);
+                }
+
+                // --- Capsule 2: Yama (massive ~360px + auto 2-line wrap!) | Oyun ---
+                std::string yamaFull = hasPatchVer ? pV : "-";
+                std::string oyunStr = hasGameVer ? dV : "Yok";
+                int yamaLblW = 0, oyunLblW = 0, oyunValW = 0;
+                TTF_SizeUTF8(fontTiny, "Yama:", &yamaLblW, &dummyH);
+                TTF_SizeUTF8(fontTiny, "Oyun:", &oyunLblW, &dummyH);
+                TTF_SizeUTF8(fontBoldTiny, oyunStr.c_str(), &oyunValW, &dummyH);
+
+                int oyunSegW = std::max(108, std::min(168, 12 + oyunLblW + 5 + oyunValW + 12));
+                int oyunDivX = infoX + infoW - oyunSegW;
+                int yamaValX = infoX + 12 + yamaLblW + 6;
+                int yamaAvailW = (oyunDivX - 10) - yamaValX;
+                std::string ymL1, ymL2;
+                splitTwoLines(yamaFull, yamaAvailW, ymL1, ymL2);
+                bool yamaTwoLines = !ymL2.empty();
+
+                int cap2Y = cap1Y + cap1H + 7;
+                int cap2H = yamaTwoLines ? 46 : 30;
+                int cap2MidY = cap2Y + cap2H / 2;
+                UiGfx::drawAARoundedBox(renderer, infoX, cap2Y, infoW, cap2H, 9, 255, 255, 255, 13);
+                UiGfx::drawAARoundedBorder(renderer, infoX, cap2Y, infoW, cap2H, 9, false, 255, 255, 255, 26);
+                vlineRGBA(renderer, oyunDivX, cap2Y + 6, cap2Y + cap2H - 6, 255, 255, 255, 24);
+
+                if (yamaTwoLines) {
+                    drawText("Yama:", infoX + 12, cap2Y + 6, lblCol, fontTiny);
+                    drawText(ymL1.c_str(), yamaValX, cap2Y + 6, hasPatchVer ? colorWhite : lblCol, fontBoldTiny);
+                    drawText(ymL2.c_str(), yamaValX, cap2Y + 24, hasPatchVer ? colorWhite : lblCol, fontBoldTiny);
+                } else {
+                    int r2Y = cap2MidY - lineH / 2;
+                    drawText("Yama:", infoX + 12, r2Y, lblCol, fontTiny);
+                    drawText(ymL1.c_str(), yamaValX, r2Y, hasPatchVer ? colorWhite : lblCol, fontBoldTiny);
+                }
+                {
+                    int oyY = cap2MidY - lineH / 2;
+                    drawText("Oyun:", oyunDivX + 12, oyY, lblCol, fontTiny);
+                    std::string dvCut = truncateUtf8ToWidth(oyunStr, fontBoldTiny, (infoX + infoW - 10) - (oyunDivX + 12 + oyunLblW + 5));
+                    drawText(dvCut.c_str(), oyunDivX + 12 + oyunLblW + 5, oyY, hasGameVer ? colorWhite : lblCol, fontBoldTiny);
+                }
+
+                // --- Capsule 3: Durum | Title ID (huge room, crisp label + cyan ID, ZERO overflow!) ---
+                int cap3Y = cap2Y + cap2H + 7;
+                int cap3H = 30;
+                int cap3MidY = cap3Y + cap3H / 2;
+                int r3Y = cap3MidY - lineH / 2;
+                int c3DivX = infoX + 150;
+
+                UiGfx::drawAARoundedBox(renderer, infoX, cap3Y, infoW, cap3H, 9, 255, 255, 255, 13);
+                UiGfx::drawAARoundedBorder(renderer, infoX, cap3Y, infoW, cap3H, 9, false, 255, 255, 255, 26);
+                vlineRGBA(renderer, c3DivX, cap3Y + 6, cap3Y + cap3H - 6, 255, 255, 255, 24);
+
+                filledCircleRGBA(renderer, infoX + 16, cap3MidY, 4, compatCol.r, compatCol.g, compatCol.b, 255);
+                drawText(compatTxt, infoX + 27, r3Y, compatCol, fontBoldTiny);
+
+                {
+                    int tidLblW = 0;
+                    TTF_SizeUTF8(fontTiny, "Title ID:", &tidLblW, &dummyH);
+                    drawText("Title ID:", c3DivX + 14, r3Y, lblCol, fontTiny);
+                    drawText(activePatchCopy.title_id.c_str(), c3DivX + 14 + tidLblW + 6, r3Y, {0, 210, 255, 255}, fontBoldTiny);
+                }
+
+                int topContentBottom = std::max(covY + covH, cap3Y + cap3H);
+
+                // Optional Clean Note Strip (only when description exists)
+                if (hasModalDesc) {
+                    int nY = topContentBottom + 12, nH = 32;
+                    UiGfx::drawAARoundedBox(renderer, bx + 28, nY, bw - 56, nH, 9, 245, 194, 90, 22);
+                    UiGfx::drawAARoundedBorder(renderer, bx + 28, nY, bw - 56, nH, 9, false, 245, 194, 90, 75);
+                    std::string cleanDesc = activePatchCopy.description;
+                    for (char& ch : cleanDesc) { if (ch == '\n' || ch == '\r') ch = ' '; }
+                    std::string descCut = truncateUtf8ToWidth("Not: " + cleanDesc, fontSmall, bw - 80);
+                    drawTextMidLeft(descCut.c_str(), bx + 40, nY + nH / 2, {245, 220, 155, 255}, fontSmall);
+                    topContentBottom = nY + nH;
+                }
+
+                // Spacious Action Row (356 + 12 + 248 + 12 + 136 = 764px exact for bw=820!)
+                int actY = topContentBottom + 14;
+                int actH = 46;
+                int actMidY = actY + actH / 2;
+                int btn1X = bx + 28, btn1W = 356;
+                int btn2X = btn1X + btn1W + 12, btn2W = 248;
+                int btn3X = btn2X + btn2W + 12, btn3W = 136;
+
+                // Button 1: "İndir" / "Kaldır" + Soft-Shadowed (A) Button!
+                {
+                    const char* b1Lbl = activePatchCopy.is_installed ? "Kaldır" : "İndir";
+                    Uint8 r1 = activePatchCopy.is_installed ? 198 : 230;
+                    Uint8 g1 = activePatchCopy.is_installed ? 34 : 0;
+                    Uint8 b1 = activePatchCopy.is_installed ? 48 : 18;
+                    UiGfx::drawAAGlow(renderer, btn1X, actY, btn1W, actH, 10, r1, g1, b1, 110);
+                    UiGfx::drawAARoundedBox(renderer, btn1X, actY, btn1W, actH, 23, r1, g1, b1, 255);
+                    int tw = 0, th = 0; TTF_SizeUTF8(fontBoldSmall, b1Lbl, &tw, &th);
+                    int groupW = tw + 12 + 24;
+                    int gx = btn1X + (btn1W - groupW) / 2;
+                    drawTextMidLeft(b1Lbl, gx, actMidY, colorWhite, fontBoldSmall);
+                    drawJoyConKey(gx + tw + 12, actMidY, "A", false, 24, true);
+                }
+
+                // Button 2: Favori / Favorilerde (X)
+                {
+                    const char* b2Lbl = activePatchCopy.is_favorited ? "Favorilerde" : "Favori Ekle";
+                    if (activePatchCopy.is_favorited) {
+                        UiGfx::drawAAGlow(renderer, btn2X, actY, btn2W, actH, 10, 245, 194, 90, 72);
+                        UiGfx::drawAARoundedBox(renderer, btn2X, actY, btn2W, actH, 23, 245, 194, 90, 50);
+                        UiGfx::drawAARoundedBorder(renderer, btn2X, actY, btn2W, actH, 23, false, 245, 194, 90, 235);
+                    } else {
+                        UiGfx::drawAARoundedBox(renderer, btn2X, actY, btn2W, actH, 23, 255, 255, 255, 20);
+                        UiGfx::drawAARoundedBorder(renderer, btn2X, actY, btn2W, actH, 23, false, 255, 255, 255, 42);
+                    }
+                    int tw = 0, th = 0; TTF_SizeUTF8(fontBoldSmall, b2Lbl, &tw, &th);
+                    int groupW = 14 + 8 + tw + 10 + 22;
+                    int gx = btn2X + (btn2W - groupW) / 2;
+                    drawStarIcon(renderer, gx + 7, actMidY, 6,
+                                 activePatchCopy.is_favorited ? 245 : 170,
+                                 activePatchCopy.is_favorited ? 194 : 178,
+                                 activePatchCopy.is_favorited ? 90 : 204, 255);
+                    drawTextMidLeft(b2Lbl, gx + 22, actMidY,
+                                    activePatchCopy.is_favorited ? SDL_Color{245, 194, 90, 255} : SDL_Color{232, 236, 248, 255},
+                                    fontBoldSmall);
+                    drawJoyConKey(gx + 22 + tw + 10, actMidY, "X", false, 22, false);
+                }
+
+                // Button 3: Geri (B)
+                {
+                    UiGfx::drawAARoundedBox(renderer, btn3X, actY, btn3W, actH, 23, 255, 255, 255, 18);
+                    UiGfx::drawAARoundedBorder(renderer, btn3X, actY, btn3W, actH, 23, false, 255, 255, 255, 34);
+                    int tw = 0, th = 0; TTF_SizeUTF8(fontBoldSmall, "Geri", &tw, &th);
+                    int groupW = tw + 10 + 22;
+                    int gx = btn3X + (btn3W - groupW) / 2;
+                    drawTextMidLeft("Geri", gx, actMidY, {205, 210, 232, 255}, fontBoldSmall);
+                    drawJoyConKey(gx + tw + 10, actMidY, "B", false, 22, false);
+                }
+
+                // Clean Separated Reviews Section (generous vertical breathing room!)
+                int trayY = actY + actH + 18;
+                boxRGBA(renderer, bx + 1, trayY, bx + bw - 2, by + bh - 14, 0, 0, 0, 62);
+                hlineRGBA(renderer, bx + 1, bx + bw - 2, trayY, 255, 255, 255, 24);
+
+                int revHdrMidY = trayY + 26;
+                if (activePatchCopy.rating_count > 0) {
+                    drawStarIcon(renderer, bx + 36, revHdrMidY, 7, 245, 194, 90, 255);
+                    char avgBuf[24];
+                    snprintf(avgBuf, sizeof(avgBuf), "%.1f / 5", activePatchCopy.rating_avg);
+                    int aw = 0, ah = 0; TTF_SizeUTF8(fontMid, avgBuf, &aw, &ah);
+                    drawTextMidLeft(avgBuf, bx + 50, revHdrMidY, {245, 194, 90, 255}, fontMid);
+                    char cntBuf[48];
+                    snprintf(cntBuf, sizeof(cntBuf), "(%d oy)", activePatchCopy.rating_count);
+                    drawTextMidLeft(cntBuf, bx + 58 + aw, revHdrMidY, {168, 176, 202, 255}, fontSmall);
+                } else {
+                    drawTextMidLeft("Topluluk Değerlendirmeleri", bx + 28, revHdrMidY, {212, 216, 236, 255}, fontBoldSmall);
+                }
+
+                {
+                    const char* lblTxt = "Puan & Yorum:";
+                    const char* urlTxt = "sertay1.github.io/YamaNX";
+                    int lblW = 0, lblH = 0, urlW = 0, urlH = 0;
+                    TTF_SizeUTF8(fontSmall, lblTxt, &lblW, &lblH);
+                    TTF_SizeUTF8(fontBoldSmall, urlTxt, &urlW, &urlH);
+                    int fh = fontSmall ? TTF_FontHeight(fontSmall) : 18;
+                    int txtY = revHdrMidY - fh / 2;
+                    int urlX = bx + bw - 28 - urlW;
+                    int lblX = urlX - 6 - lblW;
+                    // Kutu olmadan temiz tipografik vurgu: cyan nokta + etiket + altı çizili parlak link
+                    filledCircleRGBA(renderer, lblX - 10, revHdrMidY, 3, 64, 206, 255, 255);
+                    aacircleRGBA(renderer, lblX - 10, revHdrMidY, 3, 64, 206, 255, 180);
+                    drawText(lblTxt, lblX, txtY, {178, 186, 214, 255}, fontSmall);
+                    drawText(urlTxt, urlX, txtY, {78, 212, 255, 255}, fontBoldSmall);
+                    hlineRGBA(renderer, urlX, urlX + urlW - 1, txtY + fh - 1, 78, 212, 255, 130);
+                }
+
+                hlineRGBA(renderer, bx + 28, bx + bw - 28, trayY + 52, 255, 255, 255, 16);
+
+                // Roomy, Readable, Emoji-Safe 2-Line Reviews List (strictly locked scroll!)
+                int listX = bx + 28;
+                int listY = trayY + 58;
+                int listW = bw - 56;
+                int listH = (by + bh - 18) - listY;
+
+                bool loadingSnap = false;
+                bool errorSnap = false;
+                std::vector<PatchReview> revsSnap;
+                {
+                    std::lock_guard<std::mutex> lk(g_reviewsMutex);
+                    loadingSnap = g_reviewsLoading;
+                    errorSnap = g_reviewsError;
+                    revsSnap = g_currentReviews;
+                }
+
+                std::vector<std::string> wrappedBodies;
+                std::vector<int> rowHeights;
+                int totalRevH = 0;
+                if (!loadingSnap && !errorSnap && !revsSnap.empty()) {
+                    wrappedBodies.reserve(revsSnap.size());
+                    rowHeights.reserve(revsSnap.size());
+                    for (const auto& rev : revsSnap) {
+                        std::string cleanText = sanitizeReviewText(rev.text);
+                        std::string bTxt = cleanText.empty() ? "Sadece puan verdi" : wrapText(cleanText, 78);
+                        int lines = 1;
+                        for (char ch : bTxt) if (ch == '\n') lines++;
+                        if (lines > 4) lines = 4;
+                        int rh = 36 + lines * 22 + 14;
+                        wrappedBodies.push_back(bTxt);
+                        rowHeights.push_back(rh);
+                        totalRevH += rh;
+                    }
+                }
+                g_reviewsMaxScroll = std::max(0, totalRevH - listH);
+                if (g_reviewsScrollY > g_reviewsMaxScroll) g_reviewsScrollY = g_reviewsMaxScroll;
+                if (g_reviewsScrollY < 0) g_reviewsScrollY = 0;
+
+                SDL_Rect revClip = { listX, listY, listW, listH };
+                SDL_RenderSetClipRect(renderer, &revClip);
+
+                if (loadingSnap) {
+                    drawTextMidCentered("Yorumlar yükleniyor...", listX + listW / 2, listY + listH / 2, {168, 174, 200, 255}, fontSmall);
+                } else if (errorSnap) {
+                    drawTextMidCentered("Yorumlar yüklenemedi — yeniden denemek için (Y) basın.", listX + listW / 2, listY + listH / 2, {255, 138, 148, 255}, fontSmall);
+                } else if (revsSnap.empty()) {
+                    drawTextMidCentered("Henüz puan veya yorum yapılmamış.", listX + listW / 2, listY + listH / 2, {154, 162, 188, 255}, fontSmall);
+                } else {
+                    int curY = listY - g_reviewsScrollY;
+                    int itemW = (g_reviewsMaxScroll > 0) ? (listW - 14) : listW;
+                    for (size_t ri = 0; ri < revsSnap.size(); ri++) {
+                        const auto& rev = revsSnap[ri];
+                        int rh = rowHeights[ri];
+                        if (curY + rh >= listY - 8 && curY <= listY + listH + 8) {
+                            if (ri > 0) {
+                                hlineRGBA(renderer, listX, listX + itemW, curY, 255, 255, 255, 16);
+                            }
+                            int hdrMidY = curY + 20;
+                            std::string cleanAuthor = sanitizeReviewText(rev.name);
+                            if (cleanAuthor.empty()) cleanAuthor = "Kullanıcı";
+                            SDL_Color nameCol = rev.is_staff ? SDL_Color{74, 222, 128, 255} : colorWhite;
+                            drawTextMidLeft(cleanAuthor.c_str(), listX + 2, hdrMidY, nameCol, fontBoldSmall);
+                            int nw = 0, nh = 0;
+                            TTF_SizeUTF8(fontBoldSmall, cleanAuthor.c_str(), &nw, &nh);
+                            int cX = listX + 12 + nw;
+
+                            if (rev.is_staff) {
+                                const char* devLbl = "Geliştirici";
+                                int dw = 0, dh = 0;
+                                TTF_SizeUTF8(fontBoldTiny, devLbl, &dw, &dh);
+                                UiGfx::drawAARoundedBox(renderer, cX, hdrMidY - 10, dw + 14, 20, 10, 34, 197, 94, 52);
+                                drawTextMidCentered(devLbl, cX + (dw + 14) / 2, hdrMidY, {110, 231, 183, 255}, fontBoldTiny);
+                                cX += dw + 24;
+                            }
+                            if (rev.stars >= 1 && rev.stars <= 5) {
+                                for (int s = 0; s < 5; s++) {
+                                    bool on = (s < rev.stars);
+                                    drawStarIcon(renderer, cX + s * 15 + 6, hdrMidY, 6,
+                                                 on ? 245 : 64, on ? 194 : 68, on ? 90 : 88, 255);
+                                }
+                            }
+
+                            SDL_Color bodyCol = rev.text.empty() ? SDL_Color{136, 144, 174, 255} : SDL_Color{226, 230, 246, 255};
+                            drawText(wrappedBodies[ri].c_str(), listX + 2, curY + 38, bodyCol, fontSmall);
+                        }
+                        curY += rh;
+                    }
+
+                    if (g_reviewsMaxScroll > 0) {
+                        int sbX = listX + listW - 6;
+                        int thumbH = std::max(30, (listH * listH) / totalRevH);
+                        int thumbY = listY + (g_reviewsScrollY * (listH - thumbH)) / g_reviewsMaxScroll;
+                        UiGfx::drawAARoundedBox(renderer, sbX, listY, 6, listH, 3, 255, 255, 255, 32);
+                        UiGfx::drawAARoundedBox(renderer, sbX, thumbY, 6, thumbH, 3, 255, 62, 80, 225);
+                    }
+                }
+                SDL_RenderSetClipRect(renderer, NULL);
+
+            } else if (activeModal == MODAL_REVIEWS) {
+                std::string titleHdr = truncateUtf8ToWidth(activePatchCopy.name, fontMid, bw - 180);
+                drawText(titleHdr.c_str(), bx + 28, by + 20, colorWhite, fontMid);
+                UiGfx::drawAARoundedBox(renderer, bx + bw - 134, by + 18, 110, 36, 12, 34, 37, 56, 255);
+                drawTextCentered("Geri (B)", bx + bw - 79, by + 27, colorWhite, fontSmall);
+
             } else if (activeModal == MODAL_DOWNLOADING) {
-                std::string mName = activePatchCopy.name;
-                std::string wrappedName = wrapText(mName, 35);
-                
+                // HTML-exact sleek compact download modal (512x248)
                 int centerX = bx + bw / 2;
-                // Title at the top
-                drawTextCentered(wrappedName.c_str(), centerX, by+50, colorWhite, fontMid);
-                
-                // Status Text in the middle
+                std::string titleCut = truncateUtf8ToWidth(activePatchCopy.name, fontMid, bw - 48);
+
+                float targetProg = (float)downloadProgress.load();
+                if (targetProg <= 0.0f) g_dlVisualProg = 0.0f;
+                else g_dlVisualProg += (targetProg - g_dlVisualProg) * 0.22f;
+                if (g_dlVisualProg > 100.0f) g_dlVisualProg = 100.0f;
+
+                drawTextCentered(titleCut.c_str(), centerX, by + 28, colorWhite, fontMid);
+
                 std::string statusSnap = getDownloadStatus();
-                drawTextCentered(statusSnap.c_str(), centerX, by+160, colorWhite, fontMid);
-                
-                // Progress Bar neatly below status
-                int barY = by+210;
-                int barW = 540;
-                int barH = 34;
-                int barX = bx + (bw - barW)/2;
-                
-                // Outer Track
-                roundedBoxRGBA(renderer, barX, barY, barX+barW, barY+barH, 13, 42, 41, 64, 255);
-                
-                // Inner Fill
-                if (downloadProgress > 0) {
-                    int pad = 4;
-                    int innerX = barX + pad;
-                    int innerY = barY + pad;
-                    int innerW = barW - pad*2;
-                    int innerH = barH - pad*2;
-                    
-                    float fillW = (downloadProgress * innerW) / 100.0f;
-                    if (fillW < 1.0f) fillW = 1.0f;
-                    
-                    SDL_Rect clipRect = { innerX, innerY, (int)fillW, innerH };
-                    SDL_RenderSetClipRect(renderer, &clipRect);
-                    
-                    roundedBoxRGBA(renderer, innerX, innerY, innerX+innerW, innerY+innerH, 9, 46, 204, 113, 255);
-                    SDL_RenderSetClipRect(renderer, NULL);
+                bool isErr = (statusSnap.rfind("HATA:", 0) == 0);
+                bool isDone = (downloadProgress == 100 && !isDownloading && !isErr);
+                SDL_Color stCol = isDone ? SDL_Color{74, 222, 128, 255} : (isErr ? SDL_Color{248, 113, 113, 255} : SDL_Color{161, 169, 194, 255});
+                drawTextCentered(statusSnap.c_str(), centerX, by + 62, stCol, fontSmall);
+
+                int barW = bw - 64, barH = 14;
+                int barX = bx + 32, barY = by + 110;
+                UiGfx::drawAARoundedBox(renderer, barX, barY, barW, barH, 7, 255, 255, 255, 24);
+
+                if (g_dlVisualProg > 0.5f) {
+                    int fillW = std::max(14, (int)((g_dlVisualProg * (float)barW) / 100.0f));
+                    if (fillW > barW) fillW = barW;
+                    Uint8 fR = isDone ? 34 : 230;
+                    Uint8 fG = isDone ? 197 : 18;
+                    Uint8 fB = isDone ? 94 : 36;
+                    UiGfx::drawAAGlow(renderer, barX, barY, fillW, barH, 10, fR, fG, fB, 110);
+                    UiGfx::drawAARoundedBox(renderer, barX, barY, fillW, barH, 7, fR, fG, fB, 255);
+                    if (isDownloading && !cancelDownload) {
+                        SDL_Rect shClip = { barX, barY, fillW, barH };
+                        SDL_RenderSetClipRect(renderer, &shClip);
+                        int shX = barX - 60 + (int)(fmodf((float)SDL_GetTicks() * 0.34f, (float)(barW + 120)));
+                        UiGfx::drawAARoundedBox(renderer, shX, barY, 54, barH, 7, 255, 255, 255, 95);
+                        SDL_RenderSetClipRect(renderer, NULL);
+                    }
                 }
-                
-                // Percentage Text
-                char progStr[32]; sprintf(progStr, "%% %d", (int)downloadProgress);
-                drawTextCentered(progStr, centerX, barY+7, colorWhite, fontSmall);
-                
-                // Buttons at the bottom
-                int btnY = by+300;
-                int btnW = 200;
-                int btnX = bx + (bw - btnW)/2;
-                if (downloadProgress < 100 && !cancelDownload) {
-                    roundedBoxRGBA(renderer, btnX, btnY, btnX+btnW, btnY+40, 10, 200, 50, 50, 255);
-                    drawTextCentered("İPTAL ET (B)", centerX, btnY+10, colorWhite, fontSmall);
+
+                char progStr[32];
+                snprintf(progStr, sizeof(progStr), "%%%d", (int)downloadProgress);
+                int pw = 0, ph = 0;
+                TTF_SizeUTF8(fontBoldSmall, progStr, &pw, &ph);
+                drawText(isDone ? "Kurulum tamamlandı" : "İşlem devam ediyor...", barX, barY + 24, {161, 169, 194, 255}, fontTiny);
+                drawText(progStr, barX + barW - pw, barY + 22, colorWhite, fontBoldSmall);
+
+                int btnY = by + 182, btnW = 196, btnH = 38;
+                int btnX = centerX - btnW / 2;
+                if (downloadProgress < 100 && !cancelDownload && isDownloading) {
+                    UiGfx::drawAARoundedBox(renderer, btnX, btnY, btnW, btnH, 19, 255, 255, 255, 24);
+                    UiGfx::drawAARoundedBorder(renderer, btnX, btnY, btnW, btnH, 19, false, 255, 255, 255, 42);
+                    drawTextCentered("İptal Et (B)", centerX, btnY + 9, colorWhite, fontBoldSmall);
                 } else if (downloadProgress == 100 || !isDownloading) {
-                    roundedBoxRGBA(renderer, btnX, btnY, btnX+btnW, btnY+40, 10, 200, 50, 50, 255);
-                    drawTextCentered("KAPAT (A)", centerX, btnY+10, colorWhite, fontSmall);
+                    UiGfx::drawAARoundedBox(renderer, btnX, btnY, btnW, btnH, 19, isDone ? 22 : 230, isDone ? 163 : 0, isDone ? 74 : 18, 255);
+                    drawTextCentered("Tamam (A)", centerX, btnY + 9, colorWhite, fontBoldSmall);
                 }
             } else if (activeModal == MODAL_UPDATE_AVAILABLE) {
                 ReleaseInfo rInfo = Updater::instance().releaseInfo();
                 int centerX = bx + bw / 2;
                 
-                // Header
-                drawTextCentered("YENİ GÜNCELLEME MEVCUT!", centerX, by + 25, colorWhite, fontMid);
+                drawTextCentered("YENİ GÜNCELLEME MEVCUT!", centerX, by + 24, colorWhite, fontMid);
                 std::string verText = "Mevcut: v" + Updater::instance().currentVersion() + "  ->  Yeni: " + rInfo.tagName;
-                drawTextCentered(verText.c_str(), centerX, by + 55, colorGray, fontSmall);
+                drawTextCentered(verText.c_str(), centerX, by + 54, {161, 169, 194, 255}, fontSmall);
+                hlineRGBA(renderer, bx + 28, bx + bw - 28, by + 80, 255, 255, 255, 24);
                 
-                // Separator
-                lineRGBA(renderer, bx + 30, by + 80, bx + bw - 30, by + 80, 80, 80, 100, 255);
-                
-                // Release Notes Box
-                int noteX = bx + 30;
-                int noteY = by + 95;
-                int noteW = bw - 60;
-                int noteH = 190;
-                roundedBoxRGBA(renderer, noteX, noteY, noteX + noteW, noteY + noteH, 10, 22, 21, 32, 255);
+                int noteX = bx + 28, noteY = by + 94, noteW = bw - 56, noteH = 188;
+                UiGfx::drawAARoundedBox(renderer, noteX, noteY, noteW, noteH, 12, 10, 11, 18, 255);
+                UiGfx::drawAARoundedBorder(renderer, noteX, noteY, noteW, noteH, 12, false, 255, 255, 255, 24);
                 
                 std::string notes = rInfo.body.empty() ? "Değişiklik notu belirtilmemiş." : rInfo.body;
-                std::string wrappedNotes = wrapText(notes, 50);
-                SDL_Rect noteClip = {noteX + 10, noteY + 10, noteW - 20, noteH - 20};
+                std::string wrappedNotes = wrapText(notes, 54);
+                SDL_Rect noteClip = { noteX + 10, noteY + 10, noteW - 20, noteH - 20 };
                 SDL_RenderSetClipRect(renderer, &noteClip);
-                drawText(wrappedNotes.c_str(), noteX + 15, noteY + 12, colorWhite, fontSmall);
+                drawText(wrappedNotes.c_str(), noteX + 14, noteY + 12, {220, 224, 242, 255}, fontSmall);
                 SDL_RenderSetClipRect(renderer, NULL);
                 
-                // Buttons
-                int btnW = 200;
-                int btnH = 45;
-                int btnA_X = bx + 80;
-                int btnB_X = bx + bw - btnW - 80;
-                int btnY = by + 315;
+                int btnW = 200, btnH = 42, btnA_X = bx + 80, btnB_X = bx + bw - btnW - 80, btnY = by + 308;
+                UiGfx::drawAARoundedBox(renderer, btnA_X, btnY, btnW, btnH, 21, 34, 197, 94, 255);
+                drawTextCentered("Güncelle (A)", btnA_X + btnW / 2, btnY + 11, {12, 20, 14, 255}, fontBoldSmall);
                 
-                // [A] GÜNCELLE
-                roundedBoxRGBA(renderer, btnA_X, btnY, btnA_X + btnW, btnY + btnH, 10, 46, 204, 113, 255);
-                drawTextCentered("GÜNCELLE (A)", btnA_X + btnW / 2, btnY + 12, colorWhite, fontMid);
-                
-                // [B] GEÇ
-                roundedBoxRGBA(renderer, btnB_X, btnY, btnB_X + btnW, btnY + btnH, 10, 120, 120, 130, 255);
-                drawTextCentered("GEÇ (B)", btnB_X + btnW / 2, btnY + 12, colorWhite, fontMid);
+                UiGfx::drawAARoundedBox(renderer, btnB_X, btnY, btnW, btnH, 21, 255, 255, 255, 22);
+                UiGfx::drawAARoundedBorder(renderer, btnB_X, btnY, btnW, btnH, 21, false, 255, 255, 255, 38);
+                drawTextCentered("Geç (B)", btnB_X + btnW / 2, btnY + 11, colorWhite, fontBoldSmall);
                 
             } else if (activeModal == MODAL_UPDATE_DOWNLOADING) {
                 UpdateState us = Updater::instance().state();
                 int centerX = bx + bw / 2;
                 
-                drawTextCentered("UYGULAMA GÜNCELLENİYOR", centerX, by + 35, colorWhite, fontMid);
-                
+                drawTextCentered("UYGULAMA GÜNCELLENİYOR", centerX, by + 34, colorWhite, fontMid);
                 std::string msg = Updater::instance().statusMessage();
-                drawTextCentered(msg.c_str(), centerX, by + 130, colorWhite, fontMid);
+                drawTextCentered(msg.c_str(), centerX, by + 124, {212, 216, 236, 255}, fontMid);
                 
-                int barY = by + 180;
-                int barW = 540;
-                int barH = 34;
-                int barX = bx + (bw - barW) / 2;
-                
-                // Outer Track
-                roundedBoxRGBA(renderer, barX, barY, barX + barW, barY + barH, 13, 42, 41, 64, 255);
+                int barY = by + 178, barW = 540, barH = 18, barX = bx + (bw - barW) / 2;
+                UiGfx::drawAARoundedBox(renderer, barX, barY, barW, barH, 9, 255, 255, 255, 24);
                 
                 int prog = Updater::instance().progress();
                 if (prog > 0) {
-                    int pad = 4;
-                    int innerX = barX + pad;
-                    int innerY = barY + pad;
-                    int innerW = barW - pad * 2;
-                    int innerH = barH - pad * 2;
-                    
-                    float fillW = (prog * innerW) / 100.0f;
-                    if (fillW < 1.0f) fillW = 1.0f;
-                    
-                    SDL_Rect clipRect = { innerX, innerY, (int)fillW, innerH };
-                    SDL_RenderSetClipRect(renderer, &clipRect);
-                    roundedBoxRGBA(renderer, innerX, innerY, innerX + innerW, innerY + innerH, 9, 52, 152, 219, 255);
-                    SDL_RenderSetClipRect(renderer, NULL);
+                    int fillW = std::max(14, (prog * barW) / 100);
+                    UiGfx::drawAARoundedBox(renderer, barX, barY, fillW, barH, 9,
+                                            (us == UpdateState::Installed) ? 34 : 230,
+                                            (us == UpdateState::Installed) ? 197 : 14,
+                                            (us == UpdateState::Installed) ? 94 : 32, 255);
                 }
                 
                 char progStr[32];
-                sprintf(progStr, "%% %d", prog);
-                drawTextCentered(progStr, centerX, barY + 7, colorWhite, fontSmall);
+                snprintf(progStr, sizeof(progStr), "%%%d", prog);
+                drawTextCentered(progStr, centerX, barY + 28, colorWhite, fontBoldSmall);
                 
-                int btnY = by + 300;
-                int btnW = 240;
-                int btnX = bx + (bw - btnW) / 2;
-                
+                int btnY = by + 292, btnW = 240, btnH = 42, btnX = bx + (bw - btnW) / 2;
                 if (us == UpdateState::Downloading) {
-                    roundedBoxRGBA(renderer, btnX, btnY, btnX + btnW, btnY + 40, 10, 200, 50, 50, 255);
-                    drawTextCentered("İPTAL ET (B)", centerX, btnY + 10, colorWhite, fontSmall);
+                    UiGfx::drawAARoundedBox(renderer, btnX, btnY, btnW, btnH, 21, 255, 255, 255, 22);
+                    drawTextCentered("İptal Et (B)", centerX, btnY + 11, colorWhite, fontBoldSmall);
                 } else if (us == UpdateState::Installed) {
-                    roundedBoxRGBA(renderer, btnX, btnY, btnX + btnW, btnY + 40, 10, 46, 204, 113, 255);
-                    drawTextCentered("YENİDEN BAŞLAT (A)", centerX, btnY + 10, colorWhite, fontMid);
+                    UiGfx::drawAARoundedBox(renderer, btnX, btnY, btnW, btnH, 21, 34, 197, 94, 255);
+                    drawTextCentered("Yeniden Başlat (A)", centerX, btnY + 11, {12, 20, 14, 255}, fontBoldSmall);
                 } else if (us == UpdateState::Error) {
-                    roundedBoxRGBA(renderer, btnX, btnY, btnX + btnW, btnY + 40, 10, 150, 50, 50, 255);
-                    drawTextCentered("KAPAT (B)", centerX, btnY + 10, colorWhite, fontSmall);
+                    UiGfx::drawAARoundedBox(renderer, btnX, btnY, btnW, btnH, 21, 196, 36, 48, 255);
+                    drawTextCentered("Kapat (B)", centerX, btnY + 11, colorWhite, fontBoldSmall);
                 }
             } else if (activeModal == MODAL_SORT) {
                 int centerX = bx + bw / 2;
                 drawTextCentered("Sıralama Seçenekleri", centerX, by + 20, colorWhite, fontMid);
-                lineRGBA(renderer, bx + 25, by + 56, bx + bw - 25, by + 56, 80, 80, 100, 255);
+                hlineRGBA(renderer, bx + 24, bx + bw - 24, by + 56, 255, 255, 255, 24);
                 
-                for (int i = 0; i < 6; i++) {
+                for (int i = 0; i < SORT_OPTIONS_COUNT; i++) {
                     int optY = by + 68 + i * 48;
-                    int optH = 42;
-                    int optX = bx + 25;
-                    int optW = bw - 50;
+                    int optH = 40;
+                    int optX = bx + 24;
+                    int optW = bw - 48;
                     
                     bool isCursor = (i == sortModalSelection);
                     bool isCurrent = (g_sortOptions[i].mode == currentSortMode);
                     
                     if (isCursor) {
-                        roundedBoxRGBA(renderer, optX, optY, optX + optW, optY + optH, 8, 50, 49, 80, 255);
-                        roundedRectangleRGBA(renderer, optX, optY, optX + optW, optY + optH, 8, 80, 150, 255, 255);
+                        UiGfx::drawAAGlow(renderer, optX, optY, optW, optH, 8, 230, 0, 18, 68);
+                        UiGfx::drawAARoundedBox(renderer, optX, optY, optW, optH, 12, 46, 16, 24, 240);
+                        UiGfx::drawAARoundedBorder(renderer, optX, optY, optW, optH, 12, true, 255, 51, 71, 240);
                     } else {
-                        roundedBoxRGBA(renderer, optX, optY, optX + optW, optY + optH, 8, 26, 25, 36, 255);
+                        UiGfx::drawAARoundedBox(renderer, optX, optY, optW, optH, 12, 255, 255, 255, 12);
+                        UiGfx::drawAARoundedBorder(renderer, optX, optY, optW, optH, 12, false, 255, 255, 255, 22);
                     }
                     
-                    SDL_Color textColor = isCursor ? colorWhite : colorGray;
-                    drawText(g_sortOptions[i].label, optX + 20, optY + 10, textColor, fontSmall);
+                    SDL_Color textColor = isCursor ? colorWhite : SDL_Color{174, 180, 204, 255};
+                    drawText(g_sortOptions[i].label, optX + 18, optY + 10, textColor, isCursor ? fontBoldSmall : fontSmall);
                     
-                    int cx = optX + optW - 28;
+                    int cx = optX + optW - 24;
                     int cy = optY + optH / 2;
                     if (isCurrent) {
-                        filledCircleRGBA(renderer, cx, cy, 9, 46, 204, 113, 255);
-                        // Clean 2px checkmark inside green circle
-                        lineRGBA(renderer, cx - 4, cy, cx - 1, cy + 3, 255, 255, 255, 255);
-                        lineRGBA(renderer, cx - 4, cy + 1, cx - 1, cy + 4, 255, 255, 255, 255);
-                        lineRGBA(renderer, cx - 1, cy + 3, cx + 4, cy - 3, 255, 255, 255, 255);
-                        lineRGBA(renderer, cx - 1, cy + 4, cx + 4, cy - 2, 255, 255, 255, 255);
+                        filledCircleRGBA(renderer, cx, cy, 9, 34, 197, 94, 255);
+                        drawCheckmark(cx, cy, 255, 255, 255);
                     }
                 }
             } else if (activeModal == MODAL_SHORTCUT_INFO) {
@@ -3298,238 +4418,151 @@ int main(int argc, char **argv) {
                 bool isSuccess = isShortcutInstalled();
 
                 if (isSuccess) {
-                    const char* title = "Kısayol Başarıyla Switch Ana Menüsüne EKLENDİ!";
+                    const char* title = "Kısayol Switch Ana Menüsüne Eklendi!";
                     int tw = 0, th = 0;
                     TTF_SizeUTF8(fontMid, title, &tw, &th);
-                    int badgeR = 11;
-                    int spacing = 12;
+                    int badgeR = 11, spacing = 12;
                     int totalW = tw + spacing + badgeR * 2;
                     int startTitleX = centerX - totalW / 2;
-
-                    int badgeX = 0, badgeY = 0;
-                    if (totalW <= bw - 60) {
-                        drawText(title, startTitleX, by + 30, colorWhite, fontMid);
-                        badgeX = startTitleX + tw + spacing + badgeR;
-                        badgeY = by + 30 + th / 2;
-                    } else {
-                        drawTextCentered(title, centerX, by + 30, colorWhite, fontMid);
-                        badgeX = centerX + tw / 2 + spacing + badgeR;
-                        badgeY = by + 30 + th / 2;
-                        if (badgeX + badgeR > bx + bw - 15) {
-                            badgeX = bx + bw - 25;
-                        }
-                    }
-
-                    // Onay Simgesi (Yeşil onay dairesi ve beyaz tik)
-                    filledCircleRGBA(renderer, badgeX, badgeY, badgeR, 46, 204, 113, 255);
-                    lineRGBA(renderer, badgeX - 5, badgeY, badgeX - 1, badgeY + 4, 255, 255, 255, 255);
-                    lineRGBA(renderer, badgeX - 5, badgeY + 1, badgeX - 1, badgeY + 5, 255, 255, 255, 255);
-                    lineRGBA(renderer, badgeX - 1, badgeY + 4, badgeX + 5, badgeY - 3, 255, 255, 255, 255);
-                    lineRGBA(renderer, badgeX - 1, badgeY + 5, badgeX + 5, badgeY - 2, 255, 255, 255, 255);
+                    drawText(title, startTitleX, by + 28, colorWhite, fontMid);
+                    int badgeX = startTitleX + tw + spacing + badgeR;
+                    int badgeY = by + 28 + th / 2;
+                    filledCircleRGBA(renderer, badgeX, badgeY, badgeR, 34, 197, 94, 255);
+                    drawCheckmark(badgeX, badgeY, 255, 255, 255);
                 } else {
-                    drawTextCentered("Ana Menü Kısayolu", centerX, by + 30, colorWhite, fontMid);
+                    drawTextCentered("Ana Menü Kısayolu", centerX, by + 28, colorWhite, fontMid);
                 }
 
-                lineRGBA(renderer, bx + 35, by + 74, bx + bw - 35, by + 74, 60, 60, 85, 255);
+                hlineRGBA(renderer, bx + 32, bx + bw - 32, by + 72, 255, 255, 255, 24);
 
-                // İç Bilgi Kartı (Yazıların taşmasını önleyen çok satırlı düzen)
-                int cardX = bx + 35;
-                int cardY = by + 92;
-                int cardW = bw - 70;
-                int cardH = 225;
-                roundedBoxRGBA(renderer, cardX, cardY, cardX + cardW, cardY + cardH, 12, 22, 21, 33, 255);
-                roundedRectangleRGBA(renderer, cardX, cardY, cardX + cardW, cardY + cardH, 12, 48, 46, 68, 255);
+                int cardX = bx + 32, cardY = by + 90, cardW = bw - 64, cardH = 225;
+                UiGfx::drawAARoundedBox(renderer, cardX, cardY, cardW, cardH, 14, 10, 11, 18, 255);
+                UiGfx::drawAARoundedBorder(renderer, cardX, cardY, cardW, cardH, 14, false, 255, 255, 255, 24);
 
                 if (isSuccess) {
-                    std::string subMsg = "Artık Switch Ana menüsünden YamaNX'i\ndirekt olarak başlatabilirsiniz!";
-                    drawTextCentered(subMsg.c_str(), centerX, cardY + 80, {220, 220, 235, 255}, fontMid);
+                    drawTextCentered("Artık Switch Ana Menüsünden YamaNX'i\ndirekt olarak başlatabilirsiniz!", centerX, cardY + 80, {220, 224, 240, 255}, fontMid);
                 } else {
-                    std::string wrappedMsg = wrapText(g_shortcutStatusMsg, 52);
-                    drawText(wrappedMsg.c_str(), cardX + 25, cardY + 25, colorWhite, fontSmall);
+                    std::string wrappedMsg = wrapText(g_shortcutStatusMsg, 56);
+                    drawText(wrappedMsg.c_str(), cardX + 24, cardY + 24, colorWhite, fontSmall);
                 }
 
                 std::string installer = findInstallerNroPath();
                 bool canLaunchInstaller = !isShortcutInstalled() && !installer.empty();
-                int btnH = 46;
-                int btnY = by + bh - 65;
+                int btnH = 42, btnY = by + bh - 64;
 
                 if (canLaunchInstaller) {
                     std::string instName = getInstallerName(installer);
                     std::string launchBtnText = instName + "'ı Başlat (X)";
-                    int btnW1 = 280;
-                    int btnX1 = centerX - btnW1 - 10;
-                    roundedBoxRGBA(renderer, btnX1, btnY, btnX1 + btnW1, btnY + btnH, 10, 46, 204, 113, 255);
-                    drawTextCentered(launchBtnText.c_str(), btnX1 + btnW1 / 2, btnY + 13, colorWhite, fontMid);
+                    int btnW1 = 280, btnX1 = centerX - btnW1 - 10;
+                    UiGfx::drawAARoundedBox(renderer, btnX1, btnY, btnW1, btnH, 21, 34, 197, 94, 255);
+                    drawTextCentered(launchBtnText.c_str(), btnX1 + btnW1 / 2, btnY + 11, {12, 20, 14, 255}, fontBoldSmall);
 
-                    int btnW2 = 180;
-                    int btnX2 = centerX + 10;
-                    roundedBoxRGBA(renderer, btnX2, btnY, btnX2 + btnW2, btnY + btnH, 10, 80, 80, 95, 255);
-                    drawTextCentered("Tamam (B)", btnX2 + btnW2 / 2, btnY + 13, colorWhite, fontMid);
+                    int btnW2 = 180, btnX2 = centerX + 10;
+                    UiGfx::drawAARoundedBox(renderer, btnX2, btnY, btnW2, btnH, 21, 255, 255, 255, 22);
+                    drawTextCentered("Tamam (B)", btnX2 + btnW2 / 2, btnY + 11, colorWhite, fontBoldSmall);
                 } else {
-                    int btnW = 200;
-                    int btnX = centerX - btnW / 2;
-                    roundedBoxRGBA(renderer, btnX, btnY, btnX + btnW, btnY + btnH, 10, isSuccess ? 46 : 108, isSuccess ? 204 : 92, isSuccess ? 113 : 231, 255);
-                    drawTextCentered(isSuccess ? "Harika!" : "Tamam", centerX, btnY + 13, colorWhite, fontMid);
+                    int btnW = 200, btnX = centerX - btnW / 2;
+                    UiGfx::drawAARoundedBox(renderer, btnX, btnY, btnW, btnH, 21, isSuccess ? 34 : 230, isSuccess ? 197 : 0, isSuccess ? 94 : 18, 255);
+                    drawTextCentered(isSuccess ? "Harika!" : "Tamam", centerX, btnY + 11, isSuccess ? SDL_Color{12, 20, 14, 255} : colorWhite, fontBoldSmall);
                 }
             } else if (activeModal == MODAL_APPLET_WARNING) {
                 int centerX = bx + bw / 2;
 
-                // Üst Başlık & Sarı Uyarı Rozeti
-                int iconX = centerX - 145;
-                int iconY = by + 34;
-                filledCircleRGBA(renderer, iconX, iconY, 13, 241, 196, 15, 255);
-                thickLineRGBA(renderer, iconX, iconY - 7, iconX, iconY, 2, 20, 20, 20, 255);
-                filledCircleRGBA(renderer, iconX, iconY + 5, 2, 20, 20, 20, 255);
+                // Modern Header: Centered Amber Badge + Title
+                const char* hdrTitle = "APPLET MODU UYARISI";
+                int htw = 0, hth = 0;
+                TTF_SizeUTF8(fontMid, hdrTitle, &htw, &hth);
+                int hdrGroupW = 28 + 12 + htw;
+                int hdrX = centerX - hdrGroupW / 2;
+                int hdrMidY = by + 36;
+                UiGfx::drawAAGlow(renderer, hdrX, hdrMidY - 14, 28, 28, 8, 245, 194, 90, 90);
+                filledCircleRGBA(renderer, hdrX + 14, hdrMidY, 13, 245, 194, 90, 255);
+                thickLineRGBA(renderer, hdrX + 14, hdrMidY - 7, hdrX + 14, hdrMidY + 1, 2, 18, 18, 24, 255);
+                filledCircleRGBA(renderer, hdrX + 14, hdrMidY + 6, 2, 18, 18, 24, 255);
+                drawTextMidLeft(hdrTitle, hdrX + 40, hdrMidY, {245, 194, 90, 255}, fontMid);
 
-                drawText("APPLET MODU UYARISI", centerX - 120, by + 23, {241, 196, 15, 255}, fontMid);
+                hlineRGBA(renderer, bx + 32, bx + bw - 32, by + 68, 255, 255, 255, 22);
 
-                lineRGBA(renderer, bx + 35, by + 64, bx + bw - 35, by + 64, 60, 60, 85, 255);
+                drawTextMidCentered("YamaNX şu anda kısıtlı bellek (Applet) modunda çalışıyor.", centerX, by + 90, colorWhite, fontBoldSmall);
+                drawTextMidCentered("Bu modda indirme ve kurulum sırasında çökme / bellek hataları yaşanabilir.", centerX, by + 114, {178, 186, 212, 255}, fontSmall);
 
-                // Açıklama Metinleri
-                drawTextCentered("YamaNX şu anda kısıtlı bellek (Applet) modunda çalışıyor.", centerX, by + 76, colorWhite, fontSmall);
-                drawTextCentered("Bu modda indirme ve kurulum sırasında çökme / bellek hataları yaşanabilir.", centerX, by + 98, {200, 200, 220, 255}, fontSmall);
+                int boxW = bw - 64, boxX = bx + 32;
 
-                int boxW = bw - 70;
-                int boxX = bx + 35;
+                // 1. YÖNTEM (ÖNERİLEN) — dynamically measured pill width (ZERO text overflow!)
+                int m1_y = by + 140, m1_h = 114;
+                UiGfx::drawAARoundedBox(renderer, boxX, m1_y, boxW, m1_h, 16, 28, 16, 22, 238);
+                UiGfx::drawAARoundedBorder(renderer, boxX, m1_y, boxW, m1_h, 16, false, 255, 51, 71, 145);
+                {
+                    const char* tag1 = "1. YÖNTEM (ÖNERİLEN)";
+                    int t1w = 0, t1h = 0; TTF_SizeUTF8(fontBoldTiny, tag1, &t1w, &t1h);
+                    int p1W = t1w + 28, p1H = 26;
+                    UiGfx::drawAARoundedBox(renderer, boxX + 20, m1_y + 14, p1W, p1H, 13, 230, 0, 18, 255);
+                    drawTextMidCentered(tag1, boxX + 20 + p1W / 2, m1_y + 14 + p1H / 2, colorWhite, fontBoldTiny);
+                    drawTextMidLeft("Ayarlar menüsünden 'Kısayol Oluştur' ile ana menüye YamaNX ekleyin.", boxX + 20, m1_y + 62, colorWhite, fontSmall);
+                    drawTextMidLeft("Kısayol sayesinde uygulamayı doğrudan tam yetkiyle başlatabilirsiniz.", boxX + 20, m1_y + 88, {182, 190, 216, 255}, fontSmall);
+                }
 
-                // 1. ÇÖZÜM KUTUSU (ÖNERİLEN - Kısayol)
-                int m1_y = by + 128, m1_h = 108;
-                roundedBoxRGBA(renderer, boxX, m1_y, boxX + boxW, m1_y + m1_h, 10, 30, 26, 46, 255);
-                roundedRectangleRGBA(renderer, boxX, m1_y, boxX + boxW, m1_y + m1_h, 10, 108, 92, 231, 255);
+                // 2. YÖNTEM (OYUNLA AÇMA) — dynamically measured pill width (ZERO text overflow!)
+                int m2_y = m1_y + m1_h + 16, m2_h = 114;
+                UiGfx::drawAARoundedBox(renderer, boxX, m2_y, boxW, m2_h, 16, 18, 22, 36, 238);
+                UiGfx::drawAARoundedBorder(renderer, boxX, m2_y, boxW, m2_h, 16, false, 88, 101, 242, 150);
+                {
+                    const char* tag2 = "2. YÖNTEM (OYUNLA AÇMA)";
+                    int t2w = 0, t2h = 0; TTF_SizeUTF8(fontBoldTiny, tag2, &t2w, &t2h);
+                    int p2W = t2w + 28, p2H = 26;
+                    UiGfx::drawAARoundedBox(renderer, boxX + 20, m2_y + 14, p2W, p2H, 13, 88, 101, 242, 255);
+                    drawTextMidCentered(tag2, boxX + 20 + p2W / 2, m2_y + 14 + p2H / 2, colorWhite, fontBoldTiny);
+                    drawTextMidLeft("Konsolunuzdaki herhangi bir oyunu başlatırken [R] tuşuna basılı tutun.", boxX + 20, m2_y + 62, colorWhite, fontSmall);
+                    drawTextMidLeft("Açılan tam yetkili Homebrew menüsünden YamaNX'e giriş yapın.", boxX + 20, m2_y + 88, {182, 190, 216, 255}, fontSmall);
+                }
 
-                const char* tag1 = "1. YÖNTEM (ÖNERİLEN)";
-                int t1w = 0, t1h = 0;
-                TTF_SizeUTF8(fontSmall, tag1, &t1w, &t1h);
-                int tag1W = t1w + 22, tag1H = t1h + 6;
-                roundedBoxRGBA(renderer, boxX + 16, m1_y + 12, boxX + 16 + tag1W, m1_y + 12 + tag1H, 5, 108, 92, 231, 255);
-                drawTextCentered(tag1, boxX + 16 + tag1W / 2, m1_y + 15, colorWhite, fontSmall);
-
-                drawText("Ayarlar menüsünden 'Kısayol Oluştur' ile ana menüye YamaNX ekleyin.", boxX + 18, m1_y + 48, colorWhite, fontSmall);
-                drawText("Kısayol sayesinde uygulamayı doğrudan tam yetkiyle başlatabilirsiniz.", boxX + 18, m1_y + 74, {200, 200, 225, 255}, fontSmall);
-
-                // 2. ÇÖZÜM KUTUSU (Oyun Üzerinden Başlatma)
-                int m2_y = m1_y + m1_h + 14, m2_h = 108;
-                roundedBoxRGBA(renderer, boxX, m2_y, boxX + boxW, m2_y + m2_h, 10, 20, 32, 44, 255);
-                roundedRectangleRGBA(renderer, boxX, m2_y, boxX + boxW, m2_y + m2_h, 10, 41, 128, 185, 255);
-
-                const char* tag2 = "2. YÖNTEM (OYUNLA AÇMA)";
-                int t2w = 0, t2h = 0;
-                TTF_SizeUTF8(fontSmall, tag2, &t2w, &t2h);
-                int tag2W = t2w + 22, tag2H = t2h + 6;
-                roundedBoxRGBA(renderer, boxX + 16, m2_y + 12, boxX + 16 + tag2W, m2_y + 12 + tag2H, 5, 41, 128, 185, 255);
-                drawTextCentered(tag2, boxX + 16 + tag2W / 2, m2_y + 15, colorWhite, fontSmall);
-
-                drawText("Konsolunuzdaki herhangi bir oyunu başlatırken [R] tuşuna basılı tutun.", boxX + 18, m2_y + 48, colorWhite, fontSmall);
-                drawText("Açılan tam yetkili Homebrew menüsünden YamaNX'e giriş yapın.", boxX + 18, m2_y + 74, {200, 200, 225, 255}, fontSmall);
-
-                // Alt Buton [Anladım (A)]
-                int btnW = 240, btnH = 46;
-                int btnX = centerX - btnW / 2;
-                int btnY = by + bh - 62;
-                roundedBoxRGBA(renderer, btnX, btnY, btnX + btnW, btnY + btnH, 10, 46, 204, 113, 255);
-                drawTextCentered("ANLADIM (A)", centerX, btnY + 13, colorWhite, fontMid);
+                // Modern glowing emerald "Anladım (A)" button
+                int btnW = 220, btnH = 44, btnX = centerX - btnW / 2, btnY = by + bh - 66;
+                int btnMidY = btnY + btnH / 2;
+                UiGfx::drawAAGlow(renderer, btnX, btnY, btnW, btnH, 10, 34, 197, 94, 95);
+                UiGfx::drawAARoundedBox(renderer, btnX, btnY, btnW, btnH, 22, 34, 197, 94, 255);
+                int atw = 0, ath = 0; TTF_SizeUTF8(fontBoldSmall, "Anladım", &atw, &ath);
+                int agW = atw + 10 + 22;
+                int agX = centerX - agW / 2;
+                drawTextMidLeft("Anladım", agX, btnMidY, {10, 20, 14, 255}, fontBoldSmall);
+                drawJoyConKey(agX + atw + 10, btnMidY, "A", false, 22, true);
             }
         }
-        
-        // --- MODERN STATUS BAR ---
-        boxRGBA(renderer, 0, SCREEN_H - 45, SCREEN_W, SCREEN_H, 17, 16, 26, 255); // #11101A
-        
-        if (currentState != STATE_HAKKINDA && currentState != STATE_AYARLAR) {
-            SDL_Color colorLeftText = {200, 198, 216, 255}; // #C8C6D8
-            char countText[128];
-            if (currentState == STATE_YENI_EKLENENLER) {
-                sprintf(countText, "%d yeni yama  •  En Son Eklenenler", (int)filtered_patches.size());
-            } else {
-                sprintf(countText, "%d yama  •  Sıralama: %s", (int)filtered_patches.size(), g_sortOptions[(int)currentSortMode].shortLabel);
-            }
-            drawText(countText, 30, SCREEN_H - 32, colorLeftText, fontSmall);
-        }
-        
-        // Right-aligned Dynamic Control Tags
-        struct ControlTag { const char* key; const char* action; };
-        std::vector<ControlTag> tags;
-        if (currentState == STATE_HAKKINDA) {
-            tags = {
-                { "L/R", "Menü" },
-                { "D-Pad", "Kaydır" },
-                { "+", "Çıkış" }
-            };
-        } else if (currentState == STATE_AYARLAR) {
-            tags = {
-                { "L/R", "Menü" },
-                { "D-Pad", "Gezin" },
-                { "A", "Seç / Çalıştır" },
-                { "+", "Çıkış" }
-            };
-        } else {
-            tags = {
-                { "L/R", "Menü" },
-                { "D-Pad", "Gezin" },
-                { "A", "Seç" },
-                { "X", "Favori" },
-                { "-", "Sırala" },
-                { "Y", "Ara" },
-                { "B", "İptal" },
-                { "+", "Çıkış" }
-            };
-        }
-        
-        int currentX = SCREEN_W - 30;
-        for (int i = (int)tags.size() - 1; i >= 0; i--) {
-            int aw = 0, ah = 0, kw = 0, kh = 0;
-            if (fontSmall) {
-                TTF_SizeUTF8(fontSmall, tags[i].action, &aw, &ah);
-                TTF_SizeUTF8(fontSmall, tags[i].key, &kw, &kh);
-            }
-            
-            currentX -= aw;
-            drawText(tags[i].action, currentX, SCREEN_H - 32, {154, 152, 176, 255}, fontSmall); // #9A98B0
-            
-            currentX -= 8; // Padding between text and key box
-            currentX -= (kw + 16); // Width of key box (text width + 8px padding on each side)
-            
-            roundedBoxRGBA(renderer, currentX, SCREEN_H - 34, currentX + kw + 16, SCREEN_H - 10, 5, 42, 41, 64, 255); // #2A2940
-            drawText(tags[i].key, currentX + 8, SCREEN_H - 32, {208, 206, 234, 255}, fontSmall); // #D0CEEA
-            
-            currentX -= 20; // Spacing before the next tag
-        }
 
-        // --- Prominent Floating Toast Notification ---
+        // --- BOTTOM-CENTER TOAST (Matches HTML #nx-toast — NEVER overlaps detail modal!) ---
         if (toastTimer > 0) {
             toastTimer--;
             int tw = 0, th = 0;
-            TTF_SizeUTF8(fontMid, toastMessage.c_str(), &tw, &th);
-            int padX = 32, padY = 12;
+            TTF_SizeUTF8(fontBoldTiny, toastMessage.c_str(), &tw, &th);
+            int padX = 24, padY = 9;
             int bw = tw + padX * 2;
             int bh = th + padY * 2;
             int bx = (SCREEN_W - bw) / 2;
-            int by = 26;
+            int by = SCREEN_H - BOT_BAR_H - bh - 12;
 
-            // Gölge Efekti (Arkaplandan ayırır)
-            roundedBoxRGBA(renderer, bx, by + 4, bx + bw, by + bh + 4, 12, 0, 0, 0, 160);
-            // Koyu Gece Mavisi / Mor Gövde (Arkaplandan ve kartlardan net bir şekilde ayrışır)
-            roundedBoxRGBA(renderer, bx, by, bx + bw, by + bh, 12, 22, 21, 36, 255);
-            // Parlak Mor Vurgu Çerçevesi
-            roundedRectangleRGBA(renderer, bx, by, bx + bw, by + bh, 12, 108, 92, 231, 255);
-            roundedRectangleRGBA(renderer, bx + 1, by + 1, bx + bw - 1, by + bh - 1, 11, 140, 125, 255, 180);
-            // Beyaz, net ve tam ortalanmış fontMid metin
-            drawTextCentered(toastMessage.c_str(), bx + bw / 2, by + padY, colorWhite, fontMid);
+            UiGfx::drawAAGlow(renderer, bx, by, bw, bh, 12, 0, 0, 0, 140);
+            UiGfx::drawAARoundedBox(renderer, bx, by, bw, bh, bh / 2, 16, 18, 28, 246);
+            UiGfx::drawAARoundedBorder(renderer, bx, by, bw, bh, bh / 2, false, 255, 51, 71, 225);
+            drawTextCentered(toastMessage.c_str(), bx + bw / 2, by + padY, colorWhite, fontBoldTiny);
         }
 
         SDL_RenderPresent(renderer);
     }
 
     appRunning = false;
+    g_reviewsCv.notify_all();
     Updater::instance().shutdown();
     cancelDownload = true;
     // Give threads a moment to notice appRunning=false before waiting
     svcSleepThread(100000000ull);
     threadWaitForExit(&patchThread);  threadClose(&patchThread);
     threadWaitForExit(&imageThread);  threadClose(&imageThread);
+    threadWaitForExit(&reviewsThread); threadClose(&reviewsThread);
     // sizeThread kaldırıldı
     if (threadActive) { threadWaitForExit(&downloadThread); threadClose(&downloadThread); }
 
-    for (auto const& [key, val] : coverTextures) SDL_DestroyTexture(val);
+    for (auto const& [key, val] : coverTextures) if (val) SDL_DestroyTexture(val);
+    for (auto const& [key, val] : blurCoverTextures) if (val) SDL_DestroyTexture(val);
     for (auto& item : readyCovers) {
         if (item.surf) SDL_FreeSurface(item.surf);
     }
@@ -3541,8 +4574,13 @@ int main(int argc, char **argv) {
     
     if (fontBig) TTF_CloseFont(fontBig);
     if (fontMid) TTF_CloseFont(fontMid);
+    if (fontBoldSmall) TTF_CloseFont(fontBoldSmall);
     if (fontSmall) TTF_CloseFont(fontSmall);
+    if (fontBoldTiny) TTF_CloseFont(fontBoldTiny);
+    if (fontTiny) TTF_CloseFont(fontTiny);
     if (texLogo) SDL_DestroyTexture(texLogo);
+    if (texSplash) SDL_DestroyTexture(texSplash);
+    UiGfx::shutdown();
     if (texQR_SertAyTumLinkler) SDL_DestroyTexture(texQR_SertAyTumLinkler);
     if (texQR_SwatalkDiscord) SDL_DestroyTexture(texQR_SwatalkDiscord);
     if (texQR_SonerCakirDiscord) SDL_DestroyTexture(texQR_SonerCakirDiscord);
@@ -3552,7 +4590,9 @@ int main(int argc, char **argv) {
         romfsExit();
     }
     SDL_DestroyRenderer(renderer); SDL_DestroyWindow(window);
-    IMG_Quit(); TTF_Quit(); SDL_Quit(); socketExit(); curl_global_cleanup(); nsExit();
+    IMG_Quit(); TTF_Quit(); SDL_Quit(); socketExit(); curl_global_cleanup();
+    if (g_psmInitialized) psmExit();
+    nsExit();
 
     if (!pendingLaunchNro.empty()) {
         if (envHasNextLoad()) {

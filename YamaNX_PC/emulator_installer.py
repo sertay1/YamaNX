@@ -399,7 +399,16 @@ def _norm_path(p):
         p = p[2:]
     return p
 
+def _is_safe_rel_path(rel_path):
+    """Zip Slip koruması: '..', kök yolu veya sürücü harfi içeren yolları reddeder (#3)."""
+    if not rel_path or rel_path.startswith(("/", "\\")) or ":" in rel_path or "\x00" in rel_path:
+        return False
+    parts = rel_path.replace("\\", "/").split("/")
+    return all(p not in ("..", ".") for p in parts if p)
+
 def _extract_rel_dest(parts, parts_lower):
+    if any(p in ("..", ".") or ":" in p or "\x00" in p for p in parts):
+        return None
     idx_romfs = parts_lower.index("romfs") if "romfs" in parts_lower else -1
     idx_exefs_patches = parts_lower.index("exefs_patches") if "exefs_patches" in parts_lower else -1
     idx_exefs = parts_lower.index("exefs") if "exefs" in parts_lower else -1
@@ -422,20 +431,67 @@ def _extract_rel_dest(parts, parts_lower):
             return "/".join(["exefs"] + parts[idx_exefs + 1:])
     return None
 
+def _extract_entry_title_id(parts_lower):
+    # Son parça dosya adıdır; sadece klasör adlarında romfs/exefs öncesindeki ilk 16 haneli hex Title ID'yi bul
+    for seg in parts_lower[:-1]:
+        if seg in ("romfs", "exefs", "exefs_patches"):
+            break
+        if _HEX16_RE.match(seg):
+            return seg.upper()
+    return None
+
+def _get_linked_tids_file():
+    return os.path.join(get_settings_dir(), "installed_links.json")
+
+def _load_linked_tids():
+    p = _get_linked_tids_file()
+    if os.path.exists(p):
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+    return {}
+
+def _save_linked_tids(emu_id, primary_tid, extra_tids):
+    data = _load_linked_tids()
+    key = f"{emu_id.lower()}:{str(primary_tid).upper()}"
+    if extra_tids:
+        data[key] = sorted(set(t.upper() for t in extra_tids))
+    else:
+        data.pop(key, None)
+    try:
+        with open(_get_linked_tids_file(), "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+
+def _pop_linked_tids(emu_id, primary_tid):
+    data = _load_linked_tids()
+    key = f"{emu_id.lower()}:{str(primary_tid).upper()}"
+    extras = data.pop(key, [])
+    try:
+        with open(_get_linked_tids_file(), "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+    return extras if isinstance(extras, list) else []
+
 def discover_patch_files(patch_source, title_id=None):
     """
-    Bir ZIP arşivi veya klasör içerisindeki 'romfs', 'exefs' ve 'exefs_patches' dosyalarını tespit eder.
+    Bir ZIP arşivi veya klasör içerisindeki 'romfs', 'exefs' ve 'exefs_patches' dosyalarını
+    çoklu Title ID (Ana Oyun + DLC) desteğiyle tespit eder.
     Dönen liste elemanları:
-      (source_ref, relative_dest_path, file_size)
+      (source_ref, target_title_id, relative_dest_path, file_size)
     """
-    tid_filter = title_id.lower() if title_id else None
+    primary_tid = str(title_id).upper().strip() if title_id else None
+    raw_items = []
+    discovered_tids = set()
 
     # ZIP ARŞİVİ
     if os.path.isfile(patch_source) and zipfile.is_zipfile(patch_source):
         with zipfile.ZipFile(patch_source, "r") as zf:
-            raw_items = []
-            has_target_tid = False
-
             for info in zf.infolist():
                 if info.is_dir() or info.filename.endswith("/"):
                     continue
@@ -451,22 +507,14 @@ def discover_patch_files(patch_source, title_id=None):
                 if not rel_dest:
                     continue
 
-                entry_tids = [p for p in parts_lower if _HEX16_RE.match(p)]
-                if tid_filter and tid_filter in entry_tids:
-                    has_target_tid = True
+                entry_tid = _extract_entry_title_id(parts_lower)
+                if entry_tid:
+                    discovered_tids.add(entry_tid)
 
-                raw_items.append(((info, rel_dest, info.file_size), entry_tids))
-
-            if tid_filter and has_target_tid:
-                # Title ID içermeyen ortak klasörleri (örn. TitleID yanındaki exefs_patches) ve hedef Title ID'yi al
-                return [item for item, tids in raw_items if (not tids) or (tid_filter in tids)]
-            return [item for item, _ in raw_items]
+                raw_items.append((info, entry_tid, rel_dest, info.file_size))
 
     # KLASÖR
     elif os.path.isdir(patch_source):
-        raw_items = []
-        has_target_tid = False
-
         for root, dirs, files in os.walk(patch_source):
             for file_name in files:
                 full_path = os.path.join(root, file_name)
@@ -482,17 +530,28 @@ def discover_patch_files(patch_source, title_id=None):
                     continue
 
                 size = os.path.getsize(full_path)
-                entry_tids = [p for p in parts_lower if _HEX16_RE.match(p)]
-                if tid_filter and tid_filter in entry_tids:
-                    has_target_tid = True
+                entry_tid = _extract_entry_title_id(parts_lower)
+                if entry_tid:
+                    discovered_tids.add(entry_tid)
 
-                raw_items.append(((full_path, rel_dest, size), entry_tids))
+                raw_items.append((full_path, entry_tid, rel_dest, size))
 
-        if tid_filter and has_target_tid:
-            return [item for item, tids in raw_items if (not tids) or (tid_filter in tids)]
-        return [item for item, _ in raw_items]
+    if not raw_items:
+        return []
 
-    return []
+    # Eğer arşivde yalnızca 1 adet farklı bölge/update Title ID varsa, ana oyunun Title ID'sine yönlendir.
+    # Birden fazla Title ID varsa (Ana Oyun + DLC'ler), her biri kendi Title ID klasörüne kurulsun!
+    single_remap = (len(discovered_tids) == 1 and primary_tid and primary_tid not in discovered_tids)
+
+    resolved = []
+    for src_ref, entry_tid, rel_dest, size in raw_items:
+        if single_remap or not entry_tid:
+            target_tid = primary_tid or entry_tid
+        else:
+            target_tid = entry_tid
+        resolved.append((src_ref, target_tid, rel_dest, size))
+
+    return resolved
 
 # ==============================================================================
 # 6. YAMA KURULUMU (INSTALL PATCH)
@@ -508,12 +567,11 @@ def install_patch(
     cancel_check=None
 ):
     """
-    Yamayı hedef emülatörün ilgili klasörüne kurar.
+    Yamayı hedef emülatörün ilgili klasörüne (çoklu Title ID / Ana Oyun + DLC desteğiyle) kurar.
     Hem (patch_source, emulator_key, title_id) hem de eski (emulator_key, title_id, patch_source)
     çağrı sıralamasını otomatik algılar ve destekler.
     """
     # Otomatik parametre sırası koruması:
-    # Eğer ilk argüman bir emülatör adıysa (örn: install_patch(emulator_id, title_id, temp_zip))
     if get_emulator_config(patch_source) is not None and get_emulator_config(emulator_key) is None:
         actual_emulator_key = patch_source
         actual_title_id = emulator_key
@@ -530,17 +588,18 @@ def install_patch(
             "post_install_hint": ""
         }
 
-    target_dir = build_target_path(cfg["id"], title_id, mod_name=mod_name, exe_dir=exe_dir, prompt_if_missing=prompt_if_missing)
-    if not target_dir:
+    primary_tid_upper = str(title_id).upper().strip()
+    primary_target_dir = build_target_path(cfg["id"], primary_tid_upper, mod_name=mod_name, exe_dir=exe_dir, prompt_if_missing=prompt_if_missing)
+    if not primary_target_dir:
         return {
             "success": False,
             "error": f"{cfg['name']} veri klasörü veya mod yolu tespit edilemedi. Lütfen Ayarlar sekmesinden klasörü seçin.",
             "post_install_hint": ""
         }
 
-    # 1. Dosyaları tespit et
+    # 1. Dosyaları tespit et (tüm Title ID'ler dahil)
     try:
-        discovered_files = discover_patch_files(patch_source, title_id=title_id)
+        discovered_files = discover_patch_files(patch_source, title_id=primary_tid_upper)
     except Exception as e:
         return {
             "success": False,
@@ -555,14 +614,36 @@ def install_patch(
             "post_install_hint": ""
         }
 
-    # 2. Temiz yeniden kurulum (önceki Turkce_Yama silinir)
+    # Kurulacak tüm hedef klasörleri hazırla
+    target_dirs_map = {}
+    for _, entry_tid, _, _ in discovered_files:
+        tid_key = (entry_tid or primary_tid_upper).upper()
+        if tid_key not in target_dirs_map:
+            tdir = build_target_path(cfg["id"], tid_key, mod_name=mod_name, exe_dir=exe_dir)
+            if tdir:
+                target_dirs_map[tid_key] = tdir
+
+    # 2. Atomik geçici klasöre kurulum (yarım kalırsa eski yama zarar görmez! #16)
+    stage_dirs_map = {}
+    for tid_key, td in target_dirs_map.items():
+        stage_dirs_map[tid_key] = td + ".__yamanx_tmp__"
+
+    def _cleanup_stages():
+        for sd in stage_dirs_map.values():
+            try:
+                clean_reinstall(sd)
+            except Exception:
+                pass
+
     try:
-        clean_reinstall(target_dir)
-        os.makedirs(target_dir, exist_ok=True)
+        for sd in stage_dirs_map.values():
+            clean_reinstall(sd)
+            os.makedirs(sd, exist_ok=True)
     except Exception as e:
+        _cleanup_stages()
         return {
             "success": False,
-            "error": f"Hedef klasör oluşturulamadı veya temizlenemedi: {e}",
+            "error": f"Geçici kurulum klasörü oluşturulamadı: {e}",
             "post_install_hint": ""
         }
 
@@ -573,14 +654,23 @@ def install_patch(
     try:
         if is_zip:
             with zipfile.ZipFile(patch_source, "r") as zf:
-                for idx, (info_obj, rel_dest, _) in enumerate(discovered_files):
+                for idx, (info_obj, entry_tid, rel_dest, _) in enumerate(discovered_files):
                     if cancel_check and cancel_check():
-                        clean_reinstall(target_dir)
+                        _cleanup_stages()
                         return {"success": False, "error": "Kurulum kullanıcı tarafından iptal edildi.", "post_install_hint": ""}
 
-                    dest_file_path = os.path.normpath(os.path.join(target_dir, rel_dest))
-                    os.makedirs(os.path.dirname(dest_file_path), exist_ok=True)
+                    if not _is_safe_rel_path(rel_dest):
+                        _cleanup_stages()
+                        return {"success": False, "error": "Güvenlik hatası: Arşivde geçersiz dosya yolu tespit edildi.", "post_install_hint": ""}
 
+                    sd = stage_dirs_map[(entry_tid or primary_tid_upper).upper()]
+                    sd_real = os.path.realpath(sd)
+                    dest_file_path = os.path.realpath(os.path.join(sd_real, rel_dest))
+                    if os.path.commonpath([sd_real, dest_file_path]) != sd_real:
+                        _cleanup_stages()
+                        return {"success": False, "error": "Güvenlik hatası: Hedef klasör dışına yazma engellendi.", "post_install_hint": ""}
+
+                    os.makedirs(os.path.dirname(dest_file_path), exist_ok=True)
                     with zf.open(info_obj) as src_f, open(dest_file_path, "wb") as dst_f:
                         shutil.copyfileobj(src_f, dst_f, length=1024 * 1024)
 
@@ -588,12 +678,22 @@ def install_patch(
                     if progress_callback:
                         progress_callback(copied_count, total_files, rel_dest)
         else:
-            for idx, (src_full_path, rel_dest, _) in enumerate(discovered_files):
+            for idx, (src_full_path, entry_tid, rel_dest, _) in enumerate(discovered_files):
                 if cancel_check and cancel_check():
-                    clean_reinstall(target_dir)
+                    _cleanup_stages()
                     return {"success": False, "error": "Kurulum kullanıcı tarafından iptal edildi.", "post_install_hint": ""}
 
-                dest_file_path = os.path.normpath(os.path.join(target_dir, rel_dest))
+                if not _is_safe_rel_path(rel_dest):
+                    _cleanup_stages()
+                    return {"success": False, "error": "Güvenlik hatası: Geçersiz dosya yolu tespit edildi.", "post_install_hint": ""}
+
+                sd = stage_dirs_map[(entry_tid or primary_tid_upper).upper()]
+                sd_real = os.path.realpath(sd)
+                dest_file_path = os.path.realpath(os.path.join(sd_real, rel_dest))
+                if os.path.commonpath([sd_real, dest_file_path]) != sd_real:
+                    _cleanup_stages()
+                    return {"success": False, "error": "Güvenlik hatası: Hedef klasör dışına yazma engellendi.", "post_install_hint": ""}
+
                 os.makedirs(os.path.dirname(dest_file_path), exist_ok=True)
                 shutil.copy2(src_full_path, dest_file_path)
 
@@ -602,45 +702,82 @@ def install_patch(
                     progress_callback(copied_count, total_files, rel_dest)
 
     except PermissionError as pe:
-        clean_reinstall(target_dir)
+        _cleanup_stages()
         return {
             "success": False,
             "error": f"HATA: Erişim reddedildi! Emülatörün açık olmadığından emin olun. ({pe})",
             "post_install_hint": ""
         }
     except Exception as e:
-        clean_reinstall(target_dir)
+        _cleanup_stages()
         return {
             "success": False,
             "error": f"Dosyalar kopyalanırken hata oluştu: {e}",
             "post_install_hint": ""
         }
 
-    # 3. Doğrulama (Verification)
+    # 3. Geçici klasörde Doğrulama (Verification)
     verified_files = 0
     has_romfs = False
     has_exefs = False
 
-    for root, dirs, files in os.walk(target_dir):
-        rel_root = _norm_path(os.path.relpath(root, target_dir)).lower()
-        if rel_root.startswith("romfs") and files:
-            has_romfs = True
-        if rel_root.startswith("exefs") and files:
-            has_exefs = True
-        verified_files += len(files)
+    for sd in stage_dirs_map.values():
+        for root, dirs, files in os.walk(sd):
+            rel_root = _norm_path(os.path.relpath(root, sd)).lower()
+            if rel_root.startswith("romfs") and files:
+                has_romfs = True
+            if rel_root.startswith("exefs") and files:
+                has_exefs = True
+            verified_files += len(files)
 
     if not (has_romfs or has_exefs) or verified_files == 0:
-        clean_reinstall(target_dir)
+        _cleanup_stages()
         return {
             "success": False,
             "error": "HATA: Doğrulama başarısız! Hedefte 'romfs' veya 'exefs' dosyaları oluşturulamadı.",
             "post_install_hint": ""
         }
 
+    # 4. Atomik Yer Değiştirme (Eski yamayı yedekle -> yeniyi taşı -> eskiyi sil)
+    swapped = []
+    try:
+        for tid_key, td in target_dirs_map.items():
+            sd = stage_dirs_map[tid_key]
+            backup = td + ".__yamanx_old__"
+            clean_reinstall(backup)
+            had_old = os.path.exists(td)
+            if had_old:
+                os.replace(td, backup)
+            os.replace(sd, td)
+            swapped.append((td, backup, had_old))
+        for _, backup, had_old in swapped:
+            if had_old and os.path.exists(backup):
+                clean_reinstall(backup)
+    except Exception as e:
+        # Geri al: önceki çalışan yamayı kurtar
+        for td, backup, had_old in reversed(swapped):
+            try:
+                clean_reinstall(td)
+                if had_old and os.path.exists(backup):
+                    os.replace(backup, td)
+            except Exception:
+                pass
+        _cleanup_stages()
+        return {
+            "success": False,
+            "error": f"HATA: Eski yama ile yer değiştirilemedi (emülatör açık olabilir): {e}",
+            "post_install_hint": ""
+        }
+
+    # Bağlı ek DLC Title ID'lerini kaldırma sırasında temizlemek üzere kaydet
+    extra_tids = [t for t in target_dirs_map.keys() if t != primary_tid_upper]
+    _save_linked_tids(cfg["id"], primary_tid_upper, extra_tids)
+
     # Başarılı kurulum
     return {
         "success": True,
-        "target_dir": target_dir,
+        "target_dir": primary_target_dir,
+        "installed_title_ids": sorted(target_dirs_map.keys()),
         "files_copied": verified_files,
         "message": f"Yama başarıyla kuruldu! ({verified_files} dosya)",
         "post_install_hint": cfg["post_install_hint"],
@@ -652,7 +789,7 @@ def install_patch(
 # ==============================================================================
 def uninstall_patch(emulator_key, title_id, mod_name=DEFAULT_MOD_NAME, exe_dir=None):
     """
-    Sadece <TitleID>/Turkce_Yama klasörünü siler.
+    Ana oyunun ve varsa bağlı DLC Title ID'lerinin <TitleID>/Turkce_Yama klasörünü siler.
     Başka hiçbir mod dosyasına veya ana klasöre zarar vermez.
     Eğer <TitleID> klasörü tamamen boş kalırsa temizler.
     """
@@ -660,47 +797,60 @@ def uninstall_patch(emulator_key, title_id, mod_name=DEFAULT_MOD_NAME, exe_dir=N
     if not cfg:
         return {"success": False, "error": f"Bilinmeyen emülatör: {emulator_key}"}
 
-    target_dir = build_target_path(cfg["id"], title_id, mod_name=mod_name, exe_dir=exe_dir)
-    if not target_dir:
+    mods_root = resolve_mods_root(cfg["id"], exe_dir=exe_dir)
+    if not mods_root:
         return {"success": False, "error": f"{cfg['name']} mod yolu bulunamadı."}
 
-    mods_root = resolve_mods_root(cfg["id"], exe_dir=exe_dir)
-    tid_formatted = format_title_id(title_id, cfg["id"])
-    title_dir = os.path.join(mods_root, tid_formatted) if mods_root else None
+    primary_tid_upper = str(title_id).upper().strip()
+    extra_tids = _pop_linked_tids(cfg["id"], primary_tid_upper)
+    all_tids = [primary_tid_upper] + [t for t in extra_tids if t != primary_tid_upper]
 
     removed = False
 
     try:
-        # 1. Turkce_Yama klasörünü sil
-        if os.path.exists(target_dir):
-            shutil.rmtree(target_dir, onerror=remove_readonly)
-            removed = True
+        for tid in all_tids:
+            target_dir = build_target_path(cfg["id"], tid, mod_name=mod_name, exe_dir=exe_dir)
+            tid_formatted = format_title_id(tid, cfg["id"])
+            title_dir = os.path.join(mods_root, tid_formatted)
 
-        # 2. Eski YamaNX_manifest.txt uyumluluğu
-        if title_dir and os.path.isdir(title_dir):
-            legacy_manifest = os.path.join(title_dir, "YamaNX_manifest.txt")
-            if os.path.isfile(legacy_manifest):
+            if target_dir and os.path.exists(target_dir):
+                shutil.rmtree(target_dir, onerror=remove_readonly)
+                if os.path.exists(target_dir):
+                    return {
+                        "success": False,
+                        "error": "Yama klasörü tamamen silinemedi! Emülatörün kapalı olduğundan emin olup tekrar deneyin."
+                    }
+                removed = True
+
+            if title_dir and os.path.isdir(title_dir):
+                legacy_manifest = os.path.join(title_dir, "YamaNX_manifest.txt")
+                if os.path.isfile(legacy_manifest):
+                    still_locked = False
+                    try:
+                        with open(legacy_manifest, "r", encoding="utf-8") as f:
+                            for l in f:
+                                fpath = l.strip()
+                                if fpath and os.path.isfile(fpath):
+                                    try:
+                                        os.chmod(fpath, stat.S_IWRITE)
+                                        os.remove(fpath)
+                                    except Exception:
+                                        still_locked = True
+                        if still_locked:
+                            return {
+                                "success": False,
+                                "error": "Bazı yama dosyaları kilitli olduğu için silinemedi! Emülatörü kapatıp tekrar deneyin."
+                            }
+                        os.remove(legacy_manifest)
+                        removed = True
+                    except Exception as e:
+                        return {"success": False, "error": f"Manifest temizlenemedi: {e}"}
+
                 try:
-                    with open(legacy_manifest, "r", encoding="utf-8") as f:
-                        for l in f:
-                            fpath = l.strip()
-                            if fpath and os.path.isfile(fpath):
-                                try:
-                                    os.chmod(fpath, stat.S_IWRITE)
-                                    os.remove(fpath)
-                                except Exception:
-                                    pass
-                    os.remove(legacy_manifest)
-                    removed = True
+                    if os.path.isdir(title_dir) and not os.listdir(title_dir):
+                        os.rmdir(title_dir)
                 except Exception:
                     pass
-
-            # 3. TitleID klasörü tamamen boş kaldıysa temizle (asla başka modları silme)
-            try:
-                if os.path.isdir(title_dir) and not os.listdir(title_dir):
-                    os.rmdir(title_dir)
-            except Exception:
-                pass
 
         if not removed:
             return {"success": True, "message": "Yama zaten kurulu değil."}
