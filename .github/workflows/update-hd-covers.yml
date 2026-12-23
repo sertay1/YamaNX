@@ -1,0 +1,102 @@
+name: Update HD Covers
+
+on:
+  schedule:
+    - cron: "0 */6 * * *" # 6 saatte bir otomatik kontrol
+  workflow_dispatch: # İstediğin an Actions sekmesinden tek tıkla çalıştır
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-hd-covers
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Sync missing HD covers from TitleDB
+        run: |
+          python3 - <<'PY'
+          import json, re, urllib.request
+          from pathlib import Path
+
+          GIST = "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt"
+          DBS = [
+              "https://raw.githubusercontent.com/blawar/titledb/master/US.en.json",
+              "https://raw.githubusercontent.com/blawar/titledb/master/GB.en.json",
+              "https://raw.githubusercontent.com/blawar/titledb/master/JP.ja.json",
+              "https://raw.githubusercontent.com/blawar/titledb/master/AU.en.json",
+          ]
+          HD_PREFIX = "https://img-eshop.cdn.nintendo.net/"
+          hd_path = Path("docs/hd-covers.json")
+          hd = json.loads(hd_path.read_text(encoding="utf-8")) if hd_path.exists() else {}
+
+          gist = urllib.request.urlopen(GIST, timeout=20).read().decode("utf-8", errors="replace")
+          games = []
+          for raw in gist.splitlines():
+              line = raw.strip()
+              if not line or line.startswith("#"):
+                  continue
+              p = [x.strip() for x in line.split("|")]
+              if len(p) < 2:
+                  continue
+              tid = re.sub(r"[^a-zA-Z0-9]", "", p[1]).upper()
+              if re.fullmatch(r"[0-9A-F]{16}", tid):
+                  games.append((p[0], tid))
+
+          missing = [(n, t) for n, t in games if t not in hd]
+          print(f"Total: {len(games)}, Cached: {len(hd)}, Missing: {len(missing)}")
+          if not missing:
+              raise SystemExit(0)
+
+          norm = lambda s: re.sub(r"[^a-z0-9]", "", str(s or "").lower())
+          by_tid, by_base, by_name = {}, {}, {}
+          for url in DBS:
+              try:
+                  data = json.loads(urllib.request.urlopen(url, timeout=40).read().decode("utf-8", errors="replace"))
+                  for v in data.values():
+                      if not isinstance(v, dict):
+                          continue
+                      banner = str(v.get("bannerUrl") or "")
+                      if not banner.startswith(HD_PREFIX):
+                          continue
+                      tid = str(v.get("id") or "").upper()
+                      if tid and tid not in by_tid:
+                          by_tid[tid] = banner
+                      if len(tid) == 16:
+                          by_base.setdefault(tid[:13] + "000", banner)
+                      nm = norm(v.get("name"))
+                      if nm:
+                          by_name.setdefault(nm, banner)
+              except Exception as e:
+                  print("Skip DB:", url, e)
+
+          added = 0
+          for name, tid in missing:
+              found = by_tid.get(tid) or by_base.get(tid[:13] + "000") or by_name.get(norm(name))
+              if found and found.startswith(HD_PREFIX):
+                  hd[tid] = found
+                  added += 1
+                  print(f"Added: {tid} | {name}")
+
+          if added:
+              hd_path.write_text(
+                  json.dumps(dict(sorted(hd.items())), ensure_ascii=False, separators=(",", ":")),
+                  encoding="utf-8",
+              )
+          print(f"Done. Added {added} new HD covers.")
+          PY
+
+      - name: Commit & push if changed
+        run: |
+          git diff --quiet docs/hd-covers.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/hd-covers.json
+          git commit -m "chore: auto-update HD covers"
+          git push
