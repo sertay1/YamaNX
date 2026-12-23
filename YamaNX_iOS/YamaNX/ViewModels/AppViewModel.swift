@@ -28,11 +28,14 @@ public final class AppViewModel: ObservableObject {
     @Published public var isUpdateModalPresented: Bool = false
     
     private let favoritesKey = "YamaNXFavorites"
+    private let firebaseDbUrl = "https://yamanx-sertay-default-rtdb.europe-west1.firebasedatabase.app"
     private let turkishLocale = Locale(identifier: "tr_TR")
     private var cancellables = Set<AnyCancellable>()
+    private var ratingsCache: [String: [String: Int]] = [:]
+    private var profilesCache: [String: (name: String, staff: Bool)] = [:]
     
     public var currentAppVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.2.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.5.0"
     }
     
     public init() {
@@ -46,6 +49,7 @@ public final class AppViewModel: ObservableObject {
             .store(in: &cancellables)
         
         fetchPatches()
+        fetchCommunityData()
         checkForUpdates()
     }
     
@@ -110,34 +114,205 @@ public final class AppViewModel: ObservableObject {
                 if s0 != s1 { return s0 < s1 }
                 return $0.name.compare($1.name, locale: turkishLocale) == .orderedAscending
             }
+        case .ratingDesc:
+            return patches.sorted {
+                if $0.ratingAvg != $1.ratingAvg { return $0.ratingAvg > $1.ratingAvg }
+                if $0.ratingCount != $1.ratingCount { return $0.ratingCount > $1.ratingCount }
+                return $0.name.compare($1.name, locale: turkishLocale) == .orderedAscending
+            }
         }
+    }
+
+    // MARK: - Community Ratings & Reviews (Read-Only)
+
+    public func fetchCommunityData() {
+        let group = DispatchGroup()
+        var loadedRatings: [String: [String: Int]]? = nil
+        var loadedProfiles: [String: (name: String, staff: Bool)]? = nil
+
+        if let rUrl = URL(string: "\(firebaseDbUrl)/ratings.json") {
+            group.enter()
+            var req = URLRequest(url: rUrl, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+            req.setValue("YamaNX-iOS", forHTTPHeaderField: "User-Agent")
+            URLSession.shared.dataTask(with: req) { data, _, _ in
+                defer { group.leave() }
+                guard let data = data,
+                      let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+                var parsed: [String: [String: Int]] = [:]
+                for (tid, rawMap) in root {
+                    guard let byUser = rawMap as? [String: Any] else { continue }
+                    var m: [String: Int] = [:]
+                    for (uid, val) in byUser {
+                        if let n = val as? Int, (1...5).contains(n) {
+                            m[uid] = n
+                        } else if let d = val as? Double, (1...5).contains(Int(d)) {
+                            m[uid] = Int(d)
+                        }
+                    }
+                    if !m.isEmpty { parsed[tid.uppercased()] = m }
+                }
+                loadedRatings = parsed
+            }.resume()
+        }
+
+        if let pUrl = URL(string: "\(firebaseDbUrl)/profiles.json") {
+            group.enter()
+            var req = URLRequest(url: pUrl, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+            req.setValue("YamaNX-iOS", forHTTPHeaderField: "User-Agent")
+            URLSession.shared.dataTask(with: req) { data, _, _ in
+                defer { group.leave() }
+                guard let data = data,
+                      let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+                var parsed: [String: (name: String, staff: Bool)] = [:]
+                for (uid, rawObj) in root {
+                    guard let obj = rawObj as? [String: Any],
+                          let name = (obj["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                          !name.isEmpty else { continue }
+                    let staff = (obj["staff"] as? Bool) ?? false
+                    parsed[uid] = (name: name, staff: staff)
+                }
+                loadedProfiles = parsed
+            }.resume()
+        }
+
+        group.notify(queue: .main) { [weak self] in
+            guard let self = self else { return }
+            if let r = loadedRatings { self.ratingsCache = r }
+            if let p = loadedProfiles { self.profilesCache = p }
+            self.applyRatingsToPatches()
+        }
+    }
+
+    private func applyRatingsToPatches() {
+        guard !allPatches.isEmpty, !ratingsCache.isEmpty else { return }
+        var updated = allPatches
+        for i in 0..<updated.count {
+            if let map = ratingsCache[updated[i].titleId], !map.isEmpty {
+                let sum = map.values.reduce(0, +)
+                updated[i].ratingCount = map.count
+                updated[i].ratingAvg = Double(sum) / Double(map.count)
+            } else {
+                updated[i].ratingCount = 0
+                updated[i].ratingAvg = 0.0
+            }
+        }
+        self.allPatches = updated
+    }
+
+    public func loadReviews(for titleId: String, completion: @escaping ([PatchReview]) -> Void) {
+        let tid = titleId.uppercased()
+        let ratingsSnap = ratingsCache[tid] ?? [:]
+        let profilesSnap = profilesCache
+        guard let url = URL(string: "\(firebaseDbUrl)/comments/\(tid).json") else {
+            completion([])
+            return
+        }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        req.setValue("YamaNX-iOS", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            var cmts: [String: [String: Any]] = [:]
+            if let data = data,
+               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                for (uid, raw) in root {
+                    if let obj = raw as? [String: Any],
+                       let txt = (obj["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                       !txt.isEmpty {
+                        cmts[uid] = obj
+                    }
+                }
+            }
+
+            var uids = Set<String>(cmts.keys)
+            uids.formUnion(ratingsSnap.keys)
+
+            var list: [PatchReview] = uids.map { uid in
+                let c = cmts[uid]
+                let text = (c?["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let stars = ratingsSnap[uid] ?? 0
+                let prof = profilesSnap[uid]
+                let isStaff = (prof?.staff ?? false)
+                let cName = (c?["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let name = (cName?.isEmpty == false ? cName : nil) ?? prof?.name ?? "Oyuncu"
+                let ts = (c?["ts"] as? Double) ?? Double((c?["ts"] as? Int) ?? 0)
+                return PatchReview(id: uid, name: name, text: text, stars: stars, ts: ts, isStaff: isStaff)
+            }
+
+            list.sort { a, b in
+                if a.isStaff != b.isStaff { return a.isStaff && !b.isStaff }
+                let ac = !a.text.isEmpty, bc = !b.text.isEmpty
+                if ac != bc { return ac && !bc }
+                if a.ts != b.ts { return a.ts > b.ts }
+                return a.stars > b.stars
+            }
+
+            DispatchQueue.main.async {
+                completion(list)
+            }
+        }.resume()
     }
     
     // MARK: - Network Fetch & Parse
     
     public func fetchPatches() {
         guard let url = URL(string: "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt") else { return }
+        let hdUrl = URL(string: "https://raw.githubusercontent.com/sertay1/YamaNX/main/docs/hd-covers.json")
         
         isLoading = true
         errorMessage = nil
         
-        URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
-            DispatchQueue.main.async {
-                self?.isLoading = false
-                if let error = error {
-                    self?.errorMessage = "Yamalar yüklenemedi: \(error.localizedDescription)"
-                    return
-                }
-                guard let data = data, let text = String(data: data, encoding: .utf8) else {
-                    self?.errorMessage = "Sunucudan geçersiz veri alındı."
-                    return
-                }
-                self?.parseYamalar(text)
+        let group = DispatchGroup()
+        var fetchedText: String? = nil
+        var fetchErr: Error? = nil
+        var hdMap: [String: String] = [:]
+        
+        group.enter()
+        URLSession.shared.dataTask(with: url) { data, response, error in
+            defer { group.leave() }
+            if let error = error {
+                fetchErr = error
+                return
+            }
+            if let httpResp = response as? HTTPURLResponse, !(200...299).contains(httpResp.statusCode) {
+                fetchErr = NSError(domain: "YamaNX", code: httpResp.statusCode, userInfo: [NSLocalizedDescriptionKey: "Sunucu hatası (HTTP \(httpResp.statusCode))"])
+                return
+            }
+            if let data = data, let txt = String(data: data, encoding: .utf8), txt.count > 50 {
+                fetchedText = txt
+            } else {
+                fetchErr = NSError(domain: "YamaNX", code: -2, userInfo: [NSLocalizedDescriptionKey: "Sunucudan boş liste döndü."])
             }
         }.resume()
+        
+        if let hdUrl = hdUrl {
+            group.enter()
+            URLSession.shared.dataTask(with: hdUrl) { data, _, _ in
+                defer { group.leave() }
+                if let data = data,
+                   let dict = try? JSONDecoder().decode([String: String].self, from: data) {
+                    var normalized: [String: String] = [:]
+                    for (k, v) in dict where v.hasPrefix("http") {
+                        normalized[k.uppercased()] = v
+                    }
+                    hdMap = normalized
+                }
+            }.resume()
+        }
+        
+        group.notify(queue: .main) { [weak self] in
+            self?.isLoading = false
+            if let error = fetchErr {
+                self?.errorMessage = "Yamalar yüklenemedi: \(error.localizedDescription)"
+                return
+            }
+            guard let text = fetchedText else {
+                self?.errorMessage = "Sunucudan geçersiz veri alındı."
+                return
+            }
+            self?.parseYamalar(text, hdCovers: hdMap)
+        }
     }
     
-    private func parseYamalar(_ data: String) {
+    private func parseYamalar(_ data: String, hdCovers: [String: String] = [:]) {
         var list = [Patch]()
         var index = 0
         let lines = data.components(separatedBy: .newlines)
@@ -156,6 +331,8 @@ public final class AppViewModel: ObservableObject {
                 var yapimci = "Bilinmiyor"
                 var version = "Belirtilmemiş"
                 var size = "Bilinmiyor"
+                var description = ""
+                var sha256 = ""
                 
                 if parts.count >= 3 { url = parts[2].trimmingCharacters(in: .whitespacesAndNewlines) }
                 
@@ -166,6 +343,17 @@ public final class AppViewModel: ObservableObject {
                     yapimci = p3.isEmpty ? "Bilinmiyor" : p3
                     version = p4.isEmpty ? "Belirtilmemiş" : p4
                     size = p5.isEmpty ? "Bilinmiyor" : p5
+                    if parts.count >= 7 {
+                        var tail = parts.dropFirst(6).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        if let lastRaw = tail.last {
+                            let cand = lastRaw.lowercased().hasPrefix("sha256:") ? String(lastRaw.dropFirst(7)).trimmingCharacters(in: .whitespacesAndNewlines) : lastRaw
+                            if cand.count == 64 && cand.unicodeScalars.allSatisfy({ ($0.value >= 48 && $0.value <= 57) || ($0.value >= 65 && $0.value <= 70) || ($0.value >= 97 && $0.value <= 102) }) {
+                                sha256 = cand.lowercased()
+                                tail.removeLast()
+                            }
+                        }
+                        description = tail.joined(separator: "|").trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
                 } else if parts.count == 5 {
                     let p3 = parts[3].trimmingCharacters(in: .whitespacesAndNewlines)
                     let p4 = parts[4].trimmingCharacters(in: .whitespacesAndNewlines)
@@ -204,6 +392,9 @@ public final class AppViewModel: ObservableObject {
                     yapimci: yapimci,
                     patchVersion: version,
                     size: size,
+                    description: description,
+                    hdCoverUrl: hdCovers[titleId],
+                    sha256: sha256,
                     originalIndex: index,
                     sizeBytes: sizeBytes,
                     isFavorited: favorites.contains(titleId),
@@ -215,6 +406,7 @@ public final class AppViewModel: ObservableObject {
         }
         
         self.allPatches = list
+        applyRatingsToPatches()
         refreshInstalledStatus()
     }
     
@@ -264,11 +456,16 @@ public final class AppViewModel: ObservableObject {
     // MARK: - Actions (Install, Uninstall, Favorites)
     
     public func refreshInstalledStatus() {
-        let installed = MeloNXManager.shared.getInstalledTitleIds()
-        self.installedTitleIds = installed
+        let rawInstalled = MeloNXManager.shared.getInstalledTitleIds()
+        if !allPatches.isEmpty {
+            let knownIds = Set(allPatches.map { $0.titleId })
+            self.installedTitleIds = rawInstalled.intersection(knownIds)
+        } else {
+            self.installedTitleIds = rawInstalled
+        }
         var updated = allPatches
         for i in 0..<updated.count {
-            updated[i].isInstalled = installed.contains(updated[i].titleId)
+            updated[i].isInstalled = installedTitleIds.contains(updated[i].titleId)
         }
         self.allPatches = updated
     }
@@ -317,7 +514,12 @@ public final class AppViewModel: ObservableObject {
         downloadingPatchId = patch.titleId
         downloadProgress = 0.0
         
-        MeloNXManager.shared.installPatch(titleId: patch.titleId, downloadURL: url) { [weak self] prog in
+        MeloNXManager.shared.installPatch(
+            titleId: patch.titleId,
+            downloadURL: url,
+            expectedSizeBytes: patch.sizeBytes,
+            expectedSha256: patch.sha256
+        ) { [weak self] prog in
             self?.downloadProgress = prog
         } completion: { [weak self] result in
             self?.downloadingPatchId = nil
@@ -330,6 +532,10 @@ public final class AppViewModel: ObservableObject {
                 self?.showToast("Hata: \(error.localizedDescription)")
             }
         }
+    }
+    
+    public func cancelInstall() {
+        MeloNXManager.shared.cancelCurrentInstall()
     }
     
     public func uninstall(patch: Patch) {

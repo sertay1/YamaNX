@@ -4,6 +4,7 @@ import zlib
 public enum ZipExtractorError: Error, LocalizedError {
     case invalidZipFile
     case fileNotFound
+    case cancelled
     case decompressionFailed(String)
     case writeFailed(String)
     
@@ -13,6 +14,8 @@ public enum ZipExtractorError: Error, LocalizedError {
             return "Geçersiz veya bozuk zip arşivi."
         case .fileNotFound:
             return "Arşiv dosyası bulunamadı."
+        case .cancelled:
+            return "Kurulum iptal edildi."
         case .decompressionFailed(let msg):
             return "Ayıklama hatası: \(msg)"
         case .writeFailed(let msg):
@@ -27,6 +30,7 @@ public struct ZipEntryInfo {
     public let path: String
     public let isDirectory: Bool
     public let compressionMethod: UInt16
+    public let crc32: UInt32
     public let compressedSize: UInt64
     public let uncompressedSize: UInt64
     public let localHeaderOffset: UInt64
@@ -78,6 +82,7 @@ public final class ZipExtractor {
         zipURL: URL,
         entries providedEntries: [ZipEntryInfo]? = nil,
         destinationFor: (ZipEntryInfo) -> URL?,
+        shouldCancel: (() -> Bool)? = nil,
         progressHandler: ((Double) -> Void)? = nil
     ) throws {
         guard FileManager.default.fileExists(atPath: zipURL.path) else {
@@ -113,13 +118,14 @@ public final class ZipExtractor {
         }
         
         for (index, job) in jobs.enumerated() {
+            if shouldCancel?() == true { throw ZipExtractorError.cancelled }
             let (entry, target) = job
             if entry.isDirectory {
                 try fm.createDirectory(at: target, withIntermediateDirectories: true)
                 continue
             }
             try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try extractEntry(entry, from: handle, to: target, onBytesWritten: report)
+            try extractEntry(entry, from: handle, to: target, shouldCancel: shouldCancel, onBytesWritten: report)
             
             if totalBytes == 0, let handler = progressHandler {
                 handler(Double(index + 1) / Double(jobs.count))
@@ -179,6 +185,7 @@ public final class ZipExtractor {
         while p + 46 <= cd.count, cd.u32(at: p) == 0x02014b50 {
             let flags = cd.u16(at: p + 8)
             let method = cd.u16(at: p + 10)
+            let entryCrc = cd.u32(at: p + 16)
             var compSize = UInt64(cd.u32(at: p + 20))
             var uncompSize = UInt64(cd.u32(at: p + 24))
             let nameLen = Int(cd.u16(at: p + 28))
@@ -229,6 +236,7 @@ public final class ZipExtractor {
                     path: normalized,
                     isDirectory: isDir,
                     compressionMethod: method,
+                    crc32: entryCrc,
                     compressedSize: compSize,
                     uncompressedSize: uncompSize,
                     localHeaderOffset: localOffset
@@ -261,6 +269,7 @@ public final class ZipExtractor {
         _ entry: ZipEntryInfo,
         from handle: FileHandle,
         to target: URL,
+        shouldCancel: (() -> Bool)? = nil,
         onBytesWritten: (UInt64) -> Void
     ) throws {
         // Local file header
@@ -282,15 +291,22 @@ public final class ZipExtractor {
         defer { try? writer.close() }
         
         var written: UInt64 = 0
+        var crc: uLong = zlib.crc32(0, nil, 0)
         
         switch entry.compressionMethod {
         case 0:
             // Stored
             var remaining = entry.compressedSize
             while remaining > 0 {
+                if shouldCancel?() == true { throw ZipExtractorError.cancelled }
                 let toRead = Int(min(remaining, UInt64(chunkSize)))
                 guard let chunk = try handle.read(upToCount: toRead), !chunk.isEmpty else {
                     throw ZipExtractorError.invalidZipFile
+                }
+                chunk.withUnsafeBytes { raw in
+                    if let base = raw.bindMemory(to: Bytef.self).baseAddress {
+                        crc = zlib.crc32(crc, base, uInt(chunk.count))
+                    }
                 }
                 try writer.write(contentsOf: chunk)
                 remaining -= UInt64(chunk.count)
@@ -299,8 +315,10 @@ public final class ZipExtractor {
             }
             
         case 8:
-            // Deflate (raw stream)
-            written = try inflateEntry(entry, from: handle, writer: writer, onBytesWritten: onBytesWritten)
+            // Deflate (raw stream + CRC32 verification #52)
+            let res = try inflateEntry(entry, from: handle, writer: writer, shouldCancel: shouldCancel, onBytesWritten: onBytesWritten)
+            written = res.written
+            crc = res.crc
             
         default:
             throw ZipExtractorError.decompressionFailed("Desteklenmeyen sıkıştırma yöntemi (\(entry.compressionMethod)): \(entry.path)")
@@ -309,14 +327,19 @@ public final class ZipExtractor {
         if entry.uncompressedSize > 0 && written != entry.uncompressedSize {
             throw ZipExtractorError.decompressionFailed("Eksik çıkartılan dosya: \(entry.path)")
         }
+        // CRC32 bütünlük kontrolü (#52)
+        if (entry.crc32 != 0 || written > 0) && UInt32(crc & 0xFFFF_FFFF) != entry.crc32 {
+            throw ZipExtractorError.decompressionFailed("Bozuk dosya (CRC32 uyuşmuyor): \(entry.path)")
+        }
     }
     
     private static func inflateEntry(
         _ entry: ZipEntryInfo,
         from handle: FileHandle,
         writer: FileHandle,
+        shouldCancel: (() -> Bool)? = nil,
         onBytesWritten: (UInt64) -> Void
-    ) throws -> UInt64 {
+    ) throws -> (written: UInt64, crc: uLong) {
         var stream = z_stream()
         let initStatus = inflateInit2_(&stream, -MAX_WBITS, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size))
         guard initStatus == Z_OK else {
@@ -327,9 +350,11 @@ public final class ZipExtractor {
         var outBuffer = [UInt8](repeating: 0, count: chunkSize)
         var remaining = entry.compressedSize
         var written: UInt64 = 0
+        var crc: uLong = zlib.crc32(0, nil, 0)
         var streamEnded = false
         
         while remaining > 0 && !streamEnded {
+            if shouldCancel?() == true { throw ZipExtractorError.cancelled }
             let toRead = Int(min(remaining, UInt64(chunkSize)))
             guard let chunk = try handle.read(upToCount: toRead), !chunk.isEmpty else {
                 throw ZipExtractorError.invalidZipFile
@@ -342,6 +367,7 @@ public final class ZipExtractor {
                 stream.avail_in = uInt(chunk.count)
                 
                 while true {
+                    if shouldCancel?() == true { throw ZipExtractorError.cancelled }
                     var status: Int32 = Z_OK
                     let produced: Int = outBuffer.withUnsafeMutableBytes { outRaw -> Int in
                         stream.next_out = outRaw.bindMemory(to: Bytef.self).baseAddress
@@ -357,6 +383,11 @@ public final class ZipExtractor {
                     }
                     
                     if produced > 0 {
+                        outBuffer.withUnsafeBytes { raw in
+                            if let base = raw.bindMemory(to: Bytef.self).baseAddress {
+                                crc = zlib.crc32(crc, base, uInt(produced))
+                            }
+                        }
                         try writer.write(contentsOf: Data(outBuffer[0..<produced]))
                         written += UInt64(produced)
                         onBytesWritten(UInt64(produced))
@@ -373,7 +404,7 @@ public final class ZipExtractor {
         if !streamEnded && entry.uncompressedSize > 0 && written < entry.uncompressedSize {
             throw ZipExtractorError.decompressionFailed("Deflate akışı eksik: \(entry.path)")
         }
-        return written
+        return (written, crc)
     }
     
     // MARK: - Helpers

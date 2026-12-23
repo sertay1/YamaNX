@@ -1,17 +1,30 @@
 import Foundation
+import CryptoKit
 
-public final class MeloNXManager: ObservableObject {
+public final class MeloNXManager: NSObject, ObservableObject, URLSessionDownloadDelegate {
     public static let shared = MeloNXManager()
     
     private let bookmarkKey = "MeloNXFolderBookmark"
     private let fallbackPathKey = "MeloNXFolderPath"
-    private var downloadObservation: NSKeyValueObservation?
+    private let linkedTitleIdsKey = "MeloNXLinkedTitleIds"
+    private var bgSession: URLSession!
+    private var activeDownloadTask: URLSessionDownloadTask?
+    private var activeTitleId: String?
+    private var activeExpectedSha256: String = ""
+    private var activeProgress: ((Double) -> Void)?
+    private var activeCompletion: ((Result<Void, Error>) -> Void)?
+    private var isCancelled: Bool = false
     
     @Published public var connectedFolderURL: URL?
     @Published public var isConnected: Bool = false
     @Published public var contentsDirectoryURL: URL?
     
-    private init() {
+    private override init() {
+        super.init()
+        let config = URLSessionConfiguration.background(withIdentifier: "com.sertay.yamanx.bgdownload")
+        config.isDiscretionary = false
+        config.sessionSendsLaunchEvents = true
+        self.bgSession = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         restoreBookmark()
     }
     
@@ -256,97 +269,145 @@ public final class MeloNXManager: ObservableObject {
     }
     
     private func hasActivePatchFiles(in titleDir: URL, fm: FileManager) -> Bool {
-        guard let children = try? fm.contentsOfDirectory(atPath: titleDir.path) else { return false }
-        let visibleChildren = children.filter { !$0.hasPrefix(".") }
-        if visibleChildren.isEmpty { return false }
-        
-        // Check Ryujinx/MeloNX mod structure (<title_id>/Turkce_Yama/romfs or any mod subfolder)
-        // as well as legacy direct (<title_id>/romfs) placement
-        for child in visibleChildren {
-            let childURL = titleDir.appendingPathComponent(child)
-            var isDir: ObjCBool = false
-            if fm.fileExists(atPath: childURL.path, isDirectory: &isDir), isDir.boolValue {
-                let lower = child.lowercased()
-                if lower == "romfs" || lower == "exefs" {
-                    return true
-                }
-                if let subItems = try? fm.contentsOfDirectory(atPath: childURL.path),
-                   subItems.contains(where: { !$0.hasPrefix(".") }) {
-                    return true
-                }
-            }
+        // Sadece YamaNX'in kendi Turkce_Yama klasörünü kontrol et (diğer modları yama sanma! #26)
+        let modDir = titleDir.appendingPathComponent("Turkce_Yama")
+        var isDir: ObjCBool = false
+        guard fm.fileExists(atPath: modDir.path, isDirectory: &isDir), isDir.boolValue else {
+            return false
         }
-        return false
+        return directoryContainsFiles(modDir, fm: fm)
+    }
+    
+    public func cancelCurrentInstall() {
+        isCancelled = true
+        activeDownloadTask?.cancel()
+    }
+    
+    private func computeFileSHA256(_ url: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while true {
+            let chunk = try handle.read(upToCount: 1 << 20)
+            guard let data = chunk, !data.isEmpty else { break }
+            hasher.update(data: data)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
     
     public func installPatch(
         titleId: String,
         downloadURL: URL,
+        expectedSizeBytes: Int64 = 0,
+        expectedSha256: String = "",
         progress: @escaping (Double) -> Void,
         completion: @escaping (Result<Void, Error>) -> Void
     ) {
-        guard let contentsURL = contentsDirectoryURL,
-              let rootURL = connectedFolderURL else {
+        guard contentsDirectoryURL != nil,
+              connectedFolderURL != nil else {
             completion(.failure(NSError(domain: "YamaNX", code: -1, userInfo: [NSLocalizedDescriptionKey: "MeloNX klasörü bağlı değil."])))
             return
         }
         
-        let tempZip = FileManager.default.temporaryDirectory.appendingPathComponent("\(titleId)_\(UUID().uuidString).zip")
+        // Boş alan kontrolü (#54)
+        let requiredBytes: Int64 = expectedSizeBytes > 0 ? (expectedSizeBytes * 2 + 32 * 1024 * 1024) : (48 * 1024 * 1024)
+        let homeURL = URL(fileURLWithPath: NSHomeDirectory())
+        if let vals = try? homeURL.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+           let avail = vals.volumeAvailableCapacityForImportantUsage,
+           avail > 0 && avail < requiredBytes {
+            let freeMB = avail / (1024 * 1024)
+            let needMB = (requiredBytes + 1_048_575) / (1024 * 1024)
+            completion(.failure(NSError(
+                domain: "YamaNX",
+                code: -4,
+                userInfo: [NSLocalizedDescriptionKey: "Depolamada yeterli boş alan yok (\(freeMB) MB boş, ~\(needMB) MB gerekli)."]
+            )))
+            return
+        }
         
-        let session = URLSession(configuration: .default)
-        downloadObservation?.invalidate()
-        downloadObservation = nil
+        isCancelled = false
+        activeTitleId = titleId
+        activeExpectedSha256 = expectedSha256.lowercased()
+        activeProgress = progress
+        activeCompletion = completion
         
-        let task = session.downloadTask(with: downloadURL) { [weak self] localURL, response, error in
-            DispatchQueue.main.async {
-                self?.downloadObservation?.invalidate()
-                self?.downloadObservation = nil
-            }
+        let task = bgSession.downloadTask(with: downloadURL)
+        activeDownloadTask = task
+        task.resume()
+    }
+    
+    // MARK: - URLSessionDownloadDelegate (Background-Safe Download #51)
+    
+    public func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didWriteData bytesWritten: Int64,
+        totalBytesWritten: Int64,
+        totalBytesExpectedToWrite: Int64
+    ) {
+        guard totalBytesExpectedToWrite > 0 else { return }
+        let frac = min(max(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite), 0.0), 1.0)
+        DispatchQueue.main.async { [weak self] in
+            self?.activeProgress?(frac * 0.75)
+        }
+    }
+    
+    public func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didFinishDownloadingTo location: URL
+    ) {
+        guard let titleId = activeTitleId,
+              let contentsURL = contentsDirectoryURL,
+              let rootURL = connectedFolderURL else {
+            finishActiveInstall(.failure(NSError(domain: "YamaNX", code: -1, userInfo: [NSLocalizedDescriptionKey: "MeloNX klasörü bağlı değil."])))
+            return
+        }
+        
+        if let httpResp = downloadTask.response as? HTTPURLResponse, !(200...299).contains(httpResp.statusCode) {
+            finishActiveInstall(.failure(NSError(
+                domain: "YamaNX",
+                code: httpResp.statusCode,
+                userInfo: [NSLocalizedDescriptionKey: "Sunucu indirme hatası (HTTP \(httpResp.statusCode))."]
+            )))
+            return
+        }
+        
+        let fm = FileManager.default
+        let tempZip = fm.temporaryDirectory.appendingPathComponent("\(titleId)_\(UUID().uuidString).zip")
+        do {
+            if fm.fileExists(atPath: tempZip.path) { try fm.removeItem(at: tempZip) }
+            try fm.moveItem(at: location, to: tempZip)
+        } catch {
+            finishActiveInstall(.failure(error))
+            return
+        }
+        
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            defer { try? fm.removeItem(at: tempZip) }
             
-            if let error = error {
-                DispatchQueue.main.async {
-                    completion(.failure(error))
+            var stageModDirs: [String: URL] = [:]
+            let cleanupStages: () -> Void = {
+                for (_, sd) in stageModDirs {
+                    try? fm.removeItem(at: sd)
                 }
-                return
-            }
-            
-            if let httpResp = response as? HTTPURLResponse, !(200...299).contains(httpResp.statusCode) {
-                DispatchQueue.main.async {
-                    completion(.failure(NSError(
-                        domain: "YamaNX",
-                        code: httpResp.statusCode,
-                        userInfo: [NSLocalizedDescriptionKey: "Sunucu indirme hatası (HTTP \(httpResp.statusCode))."]
-                    )))
-                }
-                return
-            }
-            
-            guard let localURL = localURL else {
-                DispatchQueue.main.async {
-                    completion(.failure(NSError(domain: "YamaNX", code: -2, userInfo: [NSLocalizedDescriptionKey: "İndirme dosyası bulunamadı."])))
-                }
-                return
             }
             
             do {
-                guard let self = self else { return }
-                let fm = FileManager.default
-                defer {
-                    try? fm.removeItem(at: tempZip)
+                if self.isCancelled { throw ZipExtractorError.cancelled }
+                
+                // Opsiyonel SHA-256 doğrulama (#35)
+                if !self.activeExpectedSha256.isEmpty {
+                    let gotHash = try self.computeFileSHA256(tempZip)
+                    if gotHash != self.activeExpectedSha256 {
+                        throw NSError(domain: "YamaNX", code: -5, userInfo: [NSLocalizedDescriptionKey: "Dosya bütünlüğü (SHA-256) doğrulanamadı!"])
+                    }
                 }
                 
-                if fm.fileExists(atPath: tempZip.path) {
-                    try fm.removeItem(at: tempZip)
-                }
-                try fm.moveItem(at: localURL, to: tempZip)
-                
-                // Inspect ZIP central directory without loading the archive into RAM
                 let entries = try ZipExtractor.listEntries(zipURL: tempZip)
-                guard !entries.isEmpty else {
-                    throw ZipExtractorError.invalidZipFile
-                }
+                guard !entries.isEmpty else { throw ZipExtractorError.invalidZipFile }
                 
-                // Access MeloNX contents (works both with and without security scope in LiveContainer)
                 let didStart = rootURL.startAccessingSecurityScopedResource()
                 defer { if didStart { rootURL.stopAccessingSecurityScopedResource() } }
                 
@@ -354,39 +415,7 @@ public final class MeloNXManager: ObservableObject {
                     try fm.createDirectory(at: contentsURL, withIntermediateDirectories: true)
                 }
                 
-                // Ryujinx/MeloNX Mod Manager structure:
-                // mods/contents/<lowercase_title_id>/Turkce_Yama/romfs (and/or exefs)
                 let lowerTitleId = titleId.lowercased()
-                let targetTitleDir = contentsURL.appendingPathComponent(lowerTitleId)
-                
-                // Normalize case if an existing uppercase directory exists
-                if let existingEntries = try? fm.contentsOfDirectory(atPath: contentsURL.path),
-                   let matched = existingEntries.first(where: { $0.caseInsensitiveCompare(lowerTitleId) == .orderedSame }),
-                   matched != lowerTitleId {
-                    let oldURL = contentsURL.appendingPathComponent(matched)
-                    let tmpRenameURL = contentsURL.appendingPathComponent("\(lowerTitleId)_tmp_\(UUID().uuidString)")
-                    try? fm.moveItem(at: oldURL, to: tmpRenameURL)
-                    try? fm.moveItem(at: tmpRenameURL, to: targetTitleDir)
-                }
-                
-                if !fm.fileExists(atPath: targetTitleDir.path) {
-                    try fm.createDirectory(at: targetTitleDir, withIntermediateDirectories: true)
-                }
-                
-                // Clean any legacy direct romfs/exefs inside <title_id> so MeloNX sees a clean mod folder
-                for legacyName in ["romfs", "exefs"] {
-                    let legacyURL = targetTitleDir.appendingPathComponent(legacyName)
-                    if fm.fileExists(atPath: legacyURL.path) {
-                        try? fm.removeItem(at: legacyURL)
-                    }
-                }
-                
-                let targetModDir = targetTitleDir.appendingPathComponent("Turkce_Yama")
-                if fm.fileExists(atPath: targetModDir.path) {
-                    try fm.removeItem(at: targetModDir)
-                }
-                try fm.createDirectory(at: targetModDir, withIntermediateDirectories: true)
-                
                 let hasPayloadDirs = entries.contains { entry in
                     entry.components.contains {
                         let lower = $0.lowercased()
@@ -395,28 +424,104 @@ public final class MeloNXManager: ObservableObject {
                 }
                 let fallbackStripCount = hasPayloadDirs ? 0 : self.computeFallbackStripCount(entries: entries, titleId: titleId)
                 
-                // Stream-extract directly into targetModDir (no duplicate multi-GB tempExtract folder)
+                var discoveredIds = Set<String>()
+                for entry in entries where !entry.isDirectory {
+                    if let tid = self.extractEntryTitleId(from: entry) {
+                        discoveredIds.insert(tid)
+                    }
+                }
+                let singleRemap = (discoveredIds.count == 1 && !discoveredIds.contains(lowerTitleId))
+                var allTargetIds = singleRemap ? Set([lowerTitleId]) : discoveredIds
+                allTargetIds.insert(lowerTitleId)
+                
+                var finalModDirs: [String: URL] = [:]
+                for tid in allTargetIds {
+                    let targetTitleDir = contentsURL.appendingPathComponent(tid)
+                    if let existingEntries = try? fm.contentsOfDirectory(atPath: contentsURL.path),
+                       let matched = existingEntries.first(where: { $0.caseInsensitiveCompare(tid) == .orderedSame }),
+                       matched != tid {
+                        let oldURL = contentsURL.appendingPathComponent(matched)
+                        let tmpRenameURL = contentsURL.appendingPathComponent("\(tid)_tmp_\(UUID().uuidString)")
+                        try? fm.moveItem(at: oldURL, to: tmpRenameURL)
+                        try? fm.moveItem(at: tmpRenameURL, to: targetTitleDir)
+                    }
+                    if !fm.fileExists(atPath: targetTitleDir.path) {
+                        try fm.createDirectory(at: targetTitleDir, withIntermediateDirectories: true)
+                    }
+                    
+                    // Elle konmuş romfs/exefs klasörlerini silmek yerine yedekle (#27)
+                    for legacyName in ["romfs", "exefs"] {
+                        let legacyURL = targetTitleDir.appendingPathComponent(legacyName)
+                        if fm.fileExists(atPath: legacyURL.path) {
+                            let stamp = Int(Date().timeIntervalSince1970)
+                            let backupURL = targetTitleDir.appendingPathComponent("\(legacyName)_YamaNX_Yedek_\(stamp)")
+                            try? fm.moveItem(at: legacyURL, to: backupURL)
+                        }
+                    }
+                    
+                    // Atomik kurulum: geçici stage klasörüne çıkart (#28)
+                    let stageDir = targetTitleDir.appendingPathComponent("Turkce_Yama.__yamanx_tmp__")
+                    if fm.fileExists(atPath: stageDir.path) { try? fm.removeItem(at: stageDir) }
+                    try fm.createDirectory(at: stageDir, withIntermediateDirectories: true)
+                    stageModDirs[tid] = stageDir
+                    finalModDirs[tid] = targetTitleDir.appendingPathComponent("Turkce_Yama")
+                }
+                
+                guard let primaryStageDir = stageModDirs[lowerTitleId] else {
+                    throw NSError(domain: "YamaNX", code: -3, userInfo: [NSLocalizedDescriptionKey: "Hedef klasör hazırlanamadı."])
+                }
+                
                 try ZipExtractor.extract(
                     zipURL: tempZip,
                     entries: entries,
                     destinationFor: { entry in
-                        self.resolveDestination(
+                        let entryTid = self.extractEntryTitleId(from: entry)
+                        let resolvedTid = (singleRemap || entryTid == nil) ? lowerTitleId : entryTid!
+                        let destStageDir = stageModDirs[resolvedTid] ?? primaryStageDir
+                        return self.resolveDestination(
                             for: entry,
                             hasPayloadDirs: hasPayloadDirs,
                             fallbackStripCount: fallbackStripCount,
-                            targetModDir: targetModDir
+                            targetModDir: destStageDir
                         )
                     },
-                    progressHandler: { p in
+                    shouldCancel: { [weak self] in self?.isCancelled ?? true },
+                    progressHandler: { [weak self] p in
                         DispatchQueue.main.async {
-                            progress(0.75 + p * 0.25)
+                            self?.activeProgress?(0.75 + p * 0.25)
                         }
                     }
                 )
                 
-                // Post-install verification: ensure actual files landed on disk in Turkce_Yama
-                guard self.directoryContainsFiles(targetModDir, fm: fm) else {
-                    try? fm.removeItem(at: targetModDir)
+                if self.isCancelled { throw ZipExtractorError.cancelled }
+                
+                // Geçici klasörleri doğrula ve atomik yer değiştir (#28)
+                var populatedIds: [String] = []
+                for (tid, stageDir) in stageModDirs {
+                    guard let finalDir = finalModDirs[tid] else { continue }
+                    if self.directoryContainsFiles(stageDir, fm: fm) {
+                        let oldBackup = finalDir.deletingLastPathComponent().appendingPathComponent("Turkce_Yama.__yamanx_old__")
+                        if fm.fileExists(atPath: oldBackup.path) { try? fm.removeItem(at: oldBackup) }
+                        let hadOld = fm.fileExists(atPath: finalDir.path)
+                        if hadOld {
+                            try fm.moveItem(at: finalDir, to: oldBackup)
+                        }
+                        do {
+                            try fm.moveItem(at: stageDir, to: finalDir)
+                            if hadOld { try? fm.removeItem(at: oldBackup) }
+                            populatedIds.append(tid)
+                        } catch {
+                            if hadOld && fm.fileExists(atPath: oldBackup.path) {
+                                try? fm.moveItem(at: oldBackup, to: finalDir)
+                            }
+                            throw error
+                        }
+                    } else {
+                        try? fm.removeItem(at: stageDir)
+                    }
+                }
+                
+                guard !populatedIds.isEmpty else {
                     throw NSError(
                         domain: "YamaNX",
                         code: -3,
@@ -424,22 +529,36 @@ public final class MeloNXManager: ObservableObject {
                     )
                 }
                 
-                DispatchQueue.main.async {
-                    completion(.success(()))
-                }
+                let extraIds = populatedIds.filter { $0 != lowerTitleId }
+                self.saveLinkedTitleIds(primaryTitleId: titleId, extraTitleIds: extraIds)
+                self.finishActiveInstall(.success(()))
             } catch {
-                DispatchQueue.main.async {
-                    completion(.failure(error))
-                }
+                cleanupStages()
+                self.finishActiveInstall(.failure(error))
             }
         }
-        
-        downloadObservation = task.progress.observe(\.fractionCompleted, options: [.new]) { prog, _ in
-            DispatchQueue.main.async {
-                progress(prog.fractionCompleted * 0.75)
-            }
+    }
+    
+    public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard let error = error else { return }
+        if (error as NSError).code == NSURLErrorCancelled {
+            finishActiveInstall(.failure(ZipExtractorError.cancelled))
+        } else {
+            finishActiveInstall(.failure(error))
         }
-        task.resume()
+    }
+    
+    private func finishActiveInstall(_ result: Result<Void, Error>) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            let cb = self.activeCompletion
+            self.activeDownloadTask = nil
+            self.activeTitleId = nil
+            self.activeExpectedSha256 = ""
+            self.activeProgress = nil
+            self.activeCompletion = nil
+            cb?(result)
+        }
     }
     
     private func resolveDestination(
@@ -524,6 +643,49 @@ public final class MeloNXManager: ObservableObject {
         return false
     }
     
+    private func isHex16(_ str: String) -> Bool {
+        guard str.count == 16 else { return false }
+        return str.unicodeScalars.allSatisfy { scalar in
+            (scalar.value >= 48 && scalar.value <= 57) ||
+            (scalar.value >= 65 && scalar.value <= 70) ||
+            (scalar.value >= 97 && scalar.value <= 102)
+        }
+    }
+    
+    private func extractEntryTitleId(from entry: ZipEntryInfo) -> String? {
+        let comps = entry.components
+        let dirComponents = entry.isDirectory ? comps : Array(comps.dropLast())
+        for seg in dirComponents {
+            let lower = seg.lowercased()
+            if lower == "romfs" || lower == "exefs" || lower == "exefs_patches" {
+                break
+            }
+            if isHex16(lower) {
+                return lower
+            }
+        }
+        return nil
+    }
+    
+    private func saveLinkedTitleIds(primaryTitleId: String, extraTitleIds: [String]) {
+        var map = (UserDefaults.standard.dictionary(forKey: linkedTitleIdsKey) as? [String: [String]]) ?? [:]
+        let key = primaryTitleId.uppercased()
+        if extraTitleIds.isEmpty {
+            map.removeValue(forKey: key)
+        } else {
+            map[key] = Array(Set(extraTitleIds.map { $0.lowercased() })).sorted()
+        }
+        UserDefaults.standard.set(map, forKey: linkedTitleIdsKey)
+    }
+    
+    private func popLinkedTitleIds(primaryTitleId: String) -> [String] {
+        var map = (UserDefaults.standard.dictionary(forKey: linkedTitleIdsKey) as? [String: [String]]) ?? [:]
+        let key = primaryTitleId.uppercased()
+        let extras = map.removeValue(forKey: key) ?? []
+        UserDefaults.standard.set(map, forKey: linkedTitleIdsKey)
+        return extras
+    }
+    
     public func uninstallPatch(titleId: String) throws {
         guard let contentsURL = contentsDirectoryURL,
               let rootURL = connectedFolderURL else {
@@ -536,7 +698,10 @@ public final class MeloNXManager: ObservableObject {
         let fm = FileManager.default
         guard let entries = try? fm.contentsOfDirectory(atPath: contentsURL.path) else { return }
         
-        for entry in entries where entry.caseInsensitiveCompare(titleId) == .orderedSame {
+        let extraIds = popLinkedTitleIds(primaryTitleId: titleId)
+        let targetIds = Set(([titleId] + extraIds).map { $0.lowercased() })
+        
+        for entry in entries where targetIds.contains(entry.lowercased()) {
             let titleDir = contentsURL.appendingPathComponent(entry)
             let modDir = titleDir.appendingPathComponent("Turkce_Yama")
             
@@ -547,9 +712,8 @@ public final class MeloNXManager: ObservableObject {
                 if remaining.isEmpty {
                     try? fm.removeItem(at: titleDir)
                 }
-            } else if fm.fileExists(atPath: titleDir.path) {
-                try fm.removeItem(at: titleDir)
             }
+            // Başka modlara dokunma: Turkce_Yama yoksa üst klasörü asla silme (#26)!
         }
     }
 }

@@ -64,7 +64,7 @@ public struct AboutView: View {
                         HStack(spacing: 8) {
                             SocialPill(icon: "camera.fill", label: "Instagram", user: "@cilsertay", color: Color(red: 225/255, green: 48/255, blue: 108/255))
                             SocialPill(icon: "play.rectangle.fill", label: "YouTube", user: "SertAy", color: Color(red: 255/255, green: 0, blue: 0))
-                            SocialPill(icon: "music.note", label: "TikTok", user: "@sertayintardis", color: Color(red: 0/255, green: 242/255, blue: 234/255))
+                            SocialPill(icon: "music.note", label: "TikTok", user: "@cilsertay", color: Color(red: 0/255, green: 242/255, blue: 234/255))
                         }
                         
                         Text("Desteklemek ve güncellemelerden haberdar olmak için BENİ TAKİP EDİN!")

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.StatFs
 import android.provider.Settings
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +19,7 @@ import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.example.yamanx.data.Patch
+import com.example.yamanx.data.PatchReview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -26,6 +28,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
+import java.security.MessageDigest
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
@@ -37,12 +40,13 @@ enum class SortMode(val label: String, val shortLabel: String) {
     NEWEST("Yeniden Eskiye", "Yeniden Eskiye"),
     OLDEST("Eskiden Yeniye", "Eskiden Yeniye"),
     SIZE_DESC("Boyut (Büyükten Küçüğe)", "Boyut (Büyük)"),
-    SIZE_ASC("Boyut (Küçükten Büyüğe)", "Boyut (Küçük)")
+    SIZE_ASC("Boyut (Küçükten Büyüğe)", "Boyut (Küçük)"),
+    RATING_DESC("Puan (Yüksekten Düşüğe)", "Puan")
 }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
-    val currentAppVersion = "2.2.0"
+    val currentAppVersion = "2.5.0"
 
     val allPatches = mutableStateListOf<Patch>()
     val isLoading = mutableStateOf(true)
@@ -121,7 +125,125 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         checkLoadFolderAccess()
         fetchPatches()
+        fetchCommunityData()
         checkForUpdates(isManual = false)
+    }
+
+    private val firebaseDbUrl = "https://yamanx-sertay-default-rtdb.europe-west1.firebasedatabase.app"
+    private val ratingsCache = java.util.concurrent.ConcurrentHashMap<String, Map<String, Int>>()
+    private val profilesCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Boolean>>()
+
+    fun fetchCommunityData() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val rReq = Request.Builder().url("$firebaseDbUrl/ratings.json").build()
+                client.newCall(rReq).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val raw = resp.body?.string()?.trim()
+                        if (!raw.isNullOrEmpty() && raw != "null") {
+                            val root = JSONObject(raw)
+                            val keys = root.keys()
+                            while (keys.hasNext()) {
+                                val tid = keys.next().uppercase(Locale.US)
+                                val byUser = root.optJSONObject(tid) ?: continue
+                                val m = HashMap<String, Int>()
+                                val uKeys = byUser.keys()
+                                while (uKeys.hasNext()) {
+                                    val uid = uKeys.next()
+                                    val v = byUser.optInt(uid, 0)
+                                    if (v in 1..5) m[uid] = v
+                                }
+                                ratingsCache[tid] = m
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+
+            try {
+                val pReq = Request.Builder().url("$firebaseDbUrl/profiles.json").build()
+                client.newCall(pReq).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val raw = resp.body?.string()?.trim()
+                        if (!raw.isNullOrEmpty() && raw != "null") {
+                            val root = JSONObject(raw)
+                            val keys = root.keys()
+                            while (keys.hasNext()) {
+                                val uid = keys.next()
+                                val obj = root.optJSONObject(uid) ?: continue
+                                val name = obj.optString("name", "").trim()
+                                val staff = obj.optBoolean("staff", false)
+                                if (name.isNotEmpty()) profilesCache[uid] = name to staff
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+
+            applyRatingsToPatches()
+        }
+    }
+
+    private suspend fun applyRatingsToPatches() {
+        val snap = allPatches.toList()
+        if (snap.isEmpty() || ratingsCache.isEmpty()) return
+        withContext(Dispatchers.Main) {
+            snap.forEach { patch ->
+                val map = ratingsCache[patch.titleId]
+                if (map != null && map.isNotEmpty()) {
+                    patch.ratingCount = map.size
+                    patch.ratingAvg = map.values.sum().toDouble() / map.size
+                } else {
+                    patch.ratingCount = 0
+                    patch.ratingAvg = 0.0
+                }
+            }
+        }
+    }
+
+    fun loadReviewsForPatch(titleId: String, onResult: (List<PatchReview>) -> Unit) {
+        val tid = titleId.uppercase(Locale.US)
+        viewModelScope.launch(Dispatchers.IO) {
+            val cmtsObj = try {
+                val req = Request.Builder().url("$firebaseDbUrl/comments/$tid.json").build()
+                client.newCall(req).execute().use { resp ->
+                    val raw = if (resp.isSuccessful) resp.body?.string()?.trim() else null
+                    if (!raw.isNullOrEmpty() && raw != "null") JSONObject(raw) else null
+                }
+            } catch (_: Exception) { null }
+
+            val ratingMap = ratingsCache[tid] ?: emptyMap()
+            val uids = LinkedHashSet<String>()
+            if (cmtsObj != null) {
+                val k = cmtsObj.keys()
+                while (k.hasNext()) {
+                    val u = k.next()
+                    val c = cmtsObj.optJSONObject(u)
+                    if (c != null && c.optString("text", "").isNotBlank()) uids.add(u)
+                }
+            }
+            uids.addAll(ratingMap.keys)
+
+            val list = uids.map { uid ->
+                val c = cmtsObj?.optJSONObject(uid)
+                val text = c?.optString("text", "")?.trim() ?: ""
+                val stars = ratingMap[uid] ?: 0
+                val prof = profilesCache[uid]
+                val isStaff = (prof?.second == true)
+                val name = c?.optString("name", "")?.trim()?.ifEmpty { null } ?: prof?.first ?: "Oyuncu"
+                val ts = c?.optLong("ts", 0L) ?: 0L
+                PatchReview(uid = uid, name = name, text = text, stars = stars, ts = ts, isStaff = isStaff)
+            }.sortedWith(
+                compareByDescending<PatchReview> { if (it.isStaff) 1 else 0 }
+                    .thenByDescending { if (it.text.isNotEmpty()) 1 else 0 }
+                    .thenByDescending { it.ts }
+                    .thenByDescending { it.stars }
+            )
+
+            withContext(Dispatchers.Main) {
+                onResult(list)
+            }
+        }
     }
 
     private val turkishCollator: Collator = Collator.getInstance(Locale.forLanguageTag("tr-TR"))
@@ -184,6 +306,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             )
             SortMode.SIZE_ASC -> list.sortedWith(
                 compareBy<Patch> { if (it.sizeBytes <= 0L) Long.MAX_VALUE else it.sizeBytes }
+                    .thenBy(turkishCollator) { it.name }
+            )
+            SortMode.RATING_DESC -> list.sortedWith(
+                compareByDescending<Patch> { it.ratingAvg }
+                    .thenByDescending { it.ratingCount }
                     .thenBy(turkishCollator) { it.name }
             )
         }
@@ -408,6 +535,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
+            val cacheFile = File(getApplication<Application>().filesDir, "yamalar_cache.txt")
             try {
                 withContext(Dispatchers.Main) {
                     isLoading.value = true
@@ -416,25 +544,68 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val request = Request.Builder()
                     .url("https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt")
                     .build()
-                val response = client.newCall(request).execute()
-                val body = response.body?.string() ?: ""
-                val parsedPatches = parseYamalar(body)
+                val body = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw Exception("Sunucu hatası (HTTP ${response.code})")
+                    val text = response.body?.string() ?: ""
+                    if (text.length < 50) throw Exception("Yama listesi boş döndü")
+                    text
+                }
+                try { cacheFile.writeText(body) } catch (_: Exception) {}
+                val hdCovers = fetchHdCovers()
+                val parsedPatches = parseYamalar(body, hdCovers)
                 withContext(Dispatchers.Main) {
                     allPatches.clear()
                     allPatches.addAll(parsedPatches)
                     isLoading.value = false
                 }
+                applyRatingsToPatches()
+                if (force) fetchCommunityData()
                 refreshInstalledStatus()
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    errorMessage.value = "Hata oluştu: ${e.message}"
-                    isLoading.value = false
+                // Sunucu/ağ hatasında çevrimdışı önbellekten yükle (#21)
+                val cached = try { if (cacheFile.exists() && cacheFile.length() > 50) cacheFile.readText() else null } catch (_: Exception) { null }
+                if (!cached.isNullOrEmpty()) {
+                    val parsedPatches = parseYamalar(cached, emptyMap())
+                    withContext(Dispatchers.Main) {
+                        allPatches.clear()
+                        allPatches.addAll(parsedPatches)
+                        isLoading.value = false
+                        updateToastMessage.value = "Çevrimdışı önbellek yüklendi (${e.message})"
+                    }
+                    refreshInstalledStatus()
+                } else {
+                    withContext(Dispatchers.Main) {
+                        errorMessage.value = "Hata oluştu: ${e.message}"
+                        isLoading.value = false
+                    }
                 }
             }
         }
     }
 
-    private fun parseYamalar(data: String): List<Patch> {
+    private fun fetchHdCovers(): Map<String, String> {
+        return try {
+            val req = Request.Builder()
+                .url("https://raw.githubusercontent.com/sertay1/YamaNX/main/docs/hd-covers.json")
+                .build()
+            val resp = client.newCall(req).execute()
+            if (!resp.isSuccessful) return emptyMap()
+            val raw = resp.body?.string() ?: return emptyMap()
+            val obj = JSONObject(raw)
+            val map = HashMap<String, String>(obj.length())
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optString(k, "")
+                if (v.startsWith("http")) map[k.uppercase(Locale.US)] = v
+            }
+            map
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun parseYamalar(data: String, hdCovers: Map<String, String> = emptyMap()): List<Patch> {
         val list = mutableListOf<Patch>()
         var index = 0
         for (lineRaw in data.split("\n")) {
@@ -449,12 +620,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 var yapimci = "Bilinmiyor"
                 var version = "Belirtilmemiş"
                 var size = "Bilinmiyor"
+                var description = ""
+                var sha256 = ""
                 if (parts.size >= 3) url = parts[2].trim()
 
                 if (parts.size >= 6) {
                     yapimci = parts[3].trim().ifEmpty { "Bilinmiyor" }
                     version = parts[4].trim().ifEmpty { "Belirtilmemiş" }
                     size = parts[5].trim().ifEmpty { "Bilinmiyor" }
+                    if (parts.size >= 7) {
+                        val tail = parts.drop(6).map { it.trim() }.toMutableList()
+                        val lastRaw = tail.lastOrNull() ?: ""
+                        val cand = if (lastRaw.startsWith("sha256:", ignoreCase = true)) lastRaw.substring(7).trim() else lastRaw
+                        if (Regex("^[0-9a-fA-F]{64}$").matches(cand)) {
+                            sha256 = cand.lowercase(Locale.US)
+                            tail.removeAt(tail.lastIndex)
+                        }
+                        description = tail.joinToString("|").trim()
+                    }
                 } else if (parts.size == 5) {
                     val p3 = parts[3].trim()
                     val p4 = parts[4].trim()
@@ -500,7 +683,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     patchVersion = version,
                     size = size,
                     originalIndex = index++,
-                    sizeBytes = parseSizeToBytes(size)
+                    sizeBytes = parseSizeToBytes(size),
+                    description = description,
+                    hdCoverUrl = hdCovers[titleId],
+                    sha256 = sha256
                 ).apply {
                     isFavorited = isFavorite(titleId)
                 }
@@ -543,7 +729,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val rootDir = yamaNxDir
             if (rootDir.exists()) {
                 rootDir.listFiles()?.forEach { gameDir ->
-                    if (gameDir.isDirectory) {
+                    if (gameDir.isDirectory && !gameDir.name.endsWith(".__yamanx_tmp__") && !gameDir.name.endsWith(".__yamanx_old__")) {
                         gameDir.listFiles()?.forEach { titleDir ->
                             if (titleDir.isDirectory) {
                                 installedSet.add(titleDir.name.uppercase(Locale.getDefault()))
@@ -563,21 +749,54 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun safeFolderName(name: String): String {
+        val cleaned = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().trimEnd('.')
+        return cleaned.ifEmpty { "Yama" }
+    }
+
+    private fun isSafeZipEntryPath(entryName: String): Boolean {
+        if (entryName.isEmpty() || entryName.startsWith("/") || entryName.startsWith("\\") || entryName.contains(":") || entryName.contains('\u0000')) {
+            return false
+        }
+        return entryName.replace("\\", "/").split("/").none { it == ".." }
+    }
+
     fun removePatch(patch: Patch) {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val gameDir = File(yamaNxDir, patch.name)
-                val patchDir = File(gameDir, patch.titleId)
-                if (patchDir.exists()) {
-                    patchDir.deleteRecursively()
+            val candidates = linkedSetOf(
+                File(yamaNxDir, safeFolderName(patch.name)),
+                File(yamaNxDir, patch.name)
+            )
+            var removeFailed = false
+            for (dir in candidates) {
+                if (dir.exists()) {
+                    try {
+                        val deleted = dir.deleteRecursively()
+                        if (!deleted || dir.exists()) removeFailed = true
+                    } catch (_: Exception) {
+                        removeFailed = true
+                    }
                 }
-                // Clean up game dir if empty
-                if (gameDir.exists() && gameDir.listFiles()?.isEmpty() == true) {
-                    gameDir.delete()
+            }
+            withContext(Dispatchers.Main) {
+                if (removeFailed) {
+                    updateToastMessage.value = "Yama silinemedi! Dosyalar başka bir uygulama tarafından kullanılıyor olabilir."
+                } else {
+                    patch.isInstalled = false
                 }
-            } catch (_: Exception) {}
-            withContext(Dispatchers.Main) { patch.isInstalled = false }
+            }
+            refreshInstalledStatus()
         }
+    }
+
+    private var downloadJob: kotlinx.coroutines.Job? = null
+    private val cancelRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var activeDownloadCall: okhttp3.Call? = null
+
+    fun cancelDownload() {
+        cancelRequested.set(true)
+        try { activeDownloadCall?.cancel() } catch (_: Exception) {}
+        downloadJob?.cancel()
     }
 
     fun dismissDownload() {
@@ -590,6 +809,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun downloadAndInstallPatch(patch: Patch) {
         if (isDownloading.value) return
+        cancelRequested.set(false)
         isDownloading.value = true
         downloadFinished.value = false
         downloadProgress.value = 0f
@@ -610,81 +830,143 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             app.startService(serviceIntent)
         }
 
-        viewModelScope.launch(Dispatchers.IO) {
+        downloadJob = viewModelScope.launch(Dispatchers.IO) {
+            var lastNotifPct = -1
             fun updateNotif(progress: Int, finished: Boolean = false, status: String = "") {
-                app.startService(Intent(app, DownloadService::class.java).apply {
-                    action = DownloadService.ACTION_UPDATE
-                    putExtra(DownloadService.EXTRA_TITLE, patch.name)
-                    putExtra(DownloadService.EXTRA_PROGRESS, progress)
-                    putExtra(DownloadService.EXTRA_FINISHED, finished)
-                    putExtra(DownloadService.EXTRA_STATUS, status)
-                })
+                if (!finished && progress == lastNotifPct) return
+                lastNotifPct = progress
+                try {
+                    app.startService(Intent(app, DownloadService::class.java).apply {
+                        action = DownloadService.ACTION_UPDATE
+                        putExtra(DownloadService.EXTRA_TITLE, patch.name)
+                        putExtra(DownloadService.EXTRA_PROGRESS, progress)
+                        putExtra(DownloadService.EXTRA_FINISHED, finished)
+                        putExtra(DownloadService.EXTRA_STATUS, status)
+                    })
+                } catch (_: Exception) {}
             }
 
+            val tempFile = File(app.cacheDir, "${patch.titleId}_temp.zip")
+            val tempExtractDir = File(app.cacheDir, "extract_${patch.titleId}")
+            val safeName = safeFolderName(patch.name)
+            val gameDir = File(yamaNxDir, safeName)
+            val stageDir = File(yamaNxDir, "${safeName}.__yamanx_tmp__")
+            val backupDir = File(yamaNxDir, "${safeName}.__yamanx_old__")
+
             try {
-                // Ensure root directory exists before downloading
-                if (!yamaNxDir.exists()) {
-                    yamaNxDir.mkdirs()
+                if (!yamaNxDir.exists()) yamaNxDir.mkdirs()
+
+                // Boş alan kontrolü (#54: Android'de ZIP + geçici çıkartma için ~2.2x alan gerekir)
+                val estNeed = if (patch.sizeBytes > 0L) (patch.sizeBytes * 2L + 32L * 1024 * 1024) else (48L * 1024 * 1024)
+                val cacheAvail = try { StatFs(app.cacheDir.absolutePath).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
+                val extAvail = try { StatFs(yamaNxDir.absolutePath).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
+                if (cacheAvail < estNeed || extAvail < estNeed) {
+                    val freeMb = minOf(cacheAvail, extAvail) / (1024 * 1024)
+                    val needMb = (estNeed + 1048575L) / (1024 * 1024)
+                    throw Exception("Depolamada yeterli boş alan yok (${freeMb} MB boş, ~${needMb} MB gerekli)")
                 }
 
-                // Download
-                val response = client.newCall(Request.Builder().url(patch.url).build()).execute()
-                if (!response.isSuccessful) throw Exception("İndirme başarısız (HTTP ${response.code})")
-                val body = response.body ?: throw Exception("Boş yanıt")
-                val totalBytes = body.contentLength()
-                val tempFile = File(app.cacheDir, "${patch.titleId}_temp.zip")
-                body.byteStream().use { inp ->
-                    tempFile.outputStream().use { out ->
-                        val buf = ByteArray(32 * 1024)
-                        var copied = 0L; var read: Int
-                        while (inp.read(buf).also { read = it } != -1) {
-                            out.write(buf, 0, read); copied += read
-                            if (totalBytes > 0) {
-                                val pct = (copied.toFloat() / totalBytes * 70f).toInt()
-                                withContext(Dispatchers.Main) {
-                                    downloadProgress.value = pct / 100f
-                                    downloadStatus.value = "${patch.name} indiriliyor..."
+                // Download (with cancellation & optional SHA-256 check)
+                val call = client.newCall(Request.Builder().url(patch.url).build())
+                activeDownloadCall = call
+                val digest = if (patch.sha256.isNotEmpty()) MessageDigest.getInstance("SHA-256") else null
+
+                call.execute().use { response ->
+                    if (!response.isSuccessful) throw Exception("İndirme başarısız (HTTP ${response.code})")
+                    val body = response.body ?: throw Exception("Boş yanıt")
+                    val totalBytes = body.contentLength()
+                    if (totalBytes > 0L) {
+                        val needActual = totalBytes * 2L + 24L * 1024 * 1024
+                        val availNow = try { StatFs(app.cacheDir.absolutePath).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
+                        if (availNow < needActual) throw Exception("Depolamada yeterli boş alan yok!")
+                    }
+                    var lastUiPct = -1
+                    body.byteStream().use { inp ->
+                        tempFile.outputStream().use { out ->
+                            val buf = ByteArray(32 * 1024)
+                            var copied = 0L
+                            var read: Int
+                            while (inp.read(buf).also { read = it } != -1) {
+                                if (cancelRequested.get()) throw kotlinx.coroutines.CancellationException("İptal edildi")
+                                out.write(buf, 0, read)
+                                digest?.update(buf, 0, read)
+                                copied += read
+                                if (totalBytes > 0) {
+                                    val pct = (copied.toFloat() / totalBytes * 70f).toInt().coerceIn(0, 70)
+                                    if (pct != lastUiPct) {
+                                        lastUiPct = pct
+                                        withContext(Dispatchers.Main) {
+                                            downloadProgress.value = pct / 100f
+                                            downloadStatus.value = "${patch.name} indiriliyor... %$pct"
+                                        }
+                                        updateNotif(pct)
+                                    }
                                 }
-                                updateNotif(pct)
                             }
                         }
+                    }
+                }
+                activeDownloadCall = null
+
+                if (cancelRequested.get()) throw kotlinx.coroutines.CancellationException("İptal edildi")
+
+                // Opsiyonel SHA-256 doğrulama (#35)
+                if (digest != null) {
+                    val gotHex = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (gotHex != patch.sha256) {
+                        throw Exception("Dosya bütünlüğü (SHA-256) doğrulanamadı!")
                     }
                 }
 
                 withContext(Dispatchers.Main) { downloadStatus.value = "ZIP çıkartılıyor..."; downloadProgress.value = 0.72f }
                 updateNotif(72)
 
-                val tempExtractDir = File(app.cacheDir, "extract_${patch.titleId}")
+                // Zip Slip güvenlik doğrulaması (#3)
+                val zf = ZipFile(tempFile)
+                for (hdr in zf.fileHeaders) {
+                    if (!isSafeZipEntryPath(hdr.fileName)) {
+                        throw Exception("Güvenlik hatası: Arşivde geçersiz dosya yolu tespit edildi!")
+                    }
+                }
+
                 tempExtractDir.deleteRecursively(); tempExtractDir.mkdirs()
-                ZipFile(tempFile).extractAll(tempExtractDir.absolutePath)
+                zf.extractAll(tempExtractDir.absolutePath)
                 tempFile.delete()
 
-                withContext(Dispatchers.Main) { downloadStatus.value = "Emülatöre kopyalanıyor..."; downloadProgress.value = 0.80f }
+                if (cancelRequested.get()) throw kotlinx.coroutines.CancellationException("İptal edildi")
+
+                withContext(Dispatchers.Main) { downloadStatus.value = "Yama hazırlanıyor..."; downloadProgress.value = 0.80f }
                 updateNotif(80)
 
-                val titleIdFolder = findTitleIdFolder(tempExtractDir, patch.titleId)
+                val titleIdFolders = findAllTitleIdFolders(tempExtractDir)
                 val exefsPatchesDirs = findFoldersByName(tempExtractDir, "exefs_patches")
 
-                if (titleIdFolder == null && exefsPatchesDirs.isEmpty()) {
+                if (titleIdFolders.isEmpty() && exefsPatchesDirs.isEmpty()) {
                     throw Exception("ZIP içinde '${patch.titleId}' veya 'exefs_patches' klasörü bulunamadı!")
                 }
 
-                // Install to YamaNX/[GameName]/[TitleId]/
-                val gameDir = File(yamaNxDir, patch.name)
-                val destDir = File(gameDir, patch.titleId)
-
-                destDir.deleteRecursively()
-                destDir.mkdirs()
-
-                if (!destDir.exists()) {
+                // Atomik kurulum: önce geçici stageDir içine hazırla, bitince yer değiştir (#19)
+                stageDir.deleteRecursively()
+                stageDir.mkdirs()
+                if (!stageDir.exists()) {
                     throw Exception("YamaNX klasörüne yazılamadı. Lütfen 'Ayarlar' menüsünden Tüm Dosyalara Erişim İznini kontrol edin.")
                 }
 
-                titleIdFolder?.copyRecursively(destDir, overwrite = true)
+                val primaryTidUpper = patch.titleId.uppercase(Locale.ROOT)
+                val singleRemap = titleIdFolders.size == 1 && !titleIdFolders[0].name.equals(primaryTidUpper, ignoreCase = true)
 
-                // Copy any files inside exefs_patches/... directly into destDir/exefs/<filename> for Eden emulator compatibility
+                titleIdFolders.forEach { folder ->
+                    if (cancelRequested.get()) throw kotlinx.coroutines.CancellationException("İptal edildi")
+                    val targetName = if (singleRemap) primaryTidUpper else folder.name.uppercase(Locale.ROOT)
+                    val targetDir = File(stageDir, targetName)
+                    targetDir.mkdirs()
+                    folder.copyRecursively(targetDir, overwrite = true)
+                    File(targetDir, "exefs_patches").deleteRecursively()
+                }
+
                 if (exefsPatchesDirs.isNotEmpty()) {
-                    val destExefsDir = File(destDir, "exefs")
+                    val primaryDestDir = File(stageDir, primaryTidUpper)
+                    val destExefsDir = File(primaryDestDir, "exefs")
                     destExefsDir.mkdirs()
                     exefsPatchesDirs.forEach { patchFolder ->
                         patchFolder.walkTopDown().forEach { f ->
@@ -693,11 +975,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             }
                         }
                     }
-                    // Remove raw exefs_patches folder if it was inside titleIdFolder
-                    File(destDir, "exefs_patches").deleteRecursively()
+                    File(primaryDestDir, "exefs_patches").deleteRecursively()
                 }
 
-                tempExtractDir.deleteRecursively()
+                if (cancelRequested.get()) throw kotlinx.coroutines.CancellationException("İptal edildi")
+
+                // Atomik swap: eski yama korunur, yeni eksiksizse değiştirilir
+                backupDir.deleteRecursively()
+                val hadOld = gameDir.exists()
+                if (hadOld && !gameDir.renameTo(backupDir)) {
+                    throw Exception("Eski yama klasörü güncellenemedi.")
+                }
+                if (!stageDir.renameTo(gameDir)) {
+                    if (hadOld && backupDir.exists()) backupDir.renameTo(gameDir)
+                    throw Exception("Yama hedef klasöre taşınamadı.")
+                }
+                if (backupDir.exists()) backupDir.deleteRecursively()
 
                 withContext(Dispatchers.Main) {
                     patch.isInstalled = true
@@ -708,30 +1001,50 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 updateNotif(100, finished = true, status = "✅ Kurulum tamamlandı!")
                 refreshInstalledStatus()
 
-            } catch (e: Exception) {
+            } catch (_: kotlinx.coroutines.CancellationException) {
                 withContext(Dispatchers.Main) {
-                    downloadStatus.value = "❌ Hata: ${e.message}"
+                    downloadStatus.value = "❌ Kurulum iptal edildi."
                     downloadFinished.value = true
                 }
-                updateNotif(0, finished = true, status = "❌ Hata: ${e.message}")
+                updateNotif(0, finished = true, status = "Kurulum iptal edildi.")
+            } catch (e: Exception) {
+                val msg = if (cancelRequested.get()) "Kurulum iptal edildi." else (e.message ?: "Bilinmeyen hata")
+                withContext(Dispatchers.Main) {
+                    downloadStatus.value = "❌ Hata: $msg"
+                    downloadFinished.value = true
+                }
+                updateNotif(0, finished = true, status = "❌ Hata: $msg")
+            } finally {
+                activeDownloadCall = null
+                try { tempFile.delete() } catch (_: Exception) {}
+                try { tempExtractDir.deleteRecursively() } catch (_: Exception) {}
+                try { stageDir.deleteRecursively() } catch (_: Exception) {}
             }
         }
     }
 
-    private fun findTitleIdFolder(root: File, titleId: String): File? {
-        val lower = titleId.lowercase(Locale.getDefault())
+    private fun findAllTitleIdFolders(root: File): List<File> {
+        val hex16 = Regex("^[0-9a-fA-F]{16}$")
+        val result = mutableListOf<File>()
         val queue = ArrayDeque<File>()
         queue.add(root)
         while (queue.isNotEmpty()) {
             val dir = queue.removeFirst()
             dir.listFiles()?.forEach { child ->
                 if (child.isDirectory) {
-                    if (child.name.lowercase(Locale.getDefault()) == lower) return child
-                    queue.add(child)
+                    val lower = child.name.lowercase(Locale.ROOT)
+                    if (lower == "__macosx" || lower == "romfs" || lower == "exefs" || lower == "exefs_patches") {
+                        return@forEach
+                    }
+                    if (hex16.matches(child.name)) {
+                        result.add(child)
+                    } else {
+                        queue.add(child)
+                    }
                 }
             }
         }
-        return null
+        return result
     }
 
     private fun findFoldersByName(root: File, folderName: String): List<File> {

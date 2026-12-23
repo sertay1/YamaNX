@@ -12,12 +12,26 @@ data class Patch(
     val patchVersion: String,
     var size: String,
     var originalIndex: Int = 0,
-    var sizeBytes: Long = 0L
+    var sizeBytes: Long = 0L,
+    val description: String = "",
+    val hdCoverUrl: String? = null,
+    val sha256: String = ""
 ) {
     var isInstalled by mutableStateOf(false)
     var gameInstalled by mutableStateOf(false)
     var isFavorited by mutableStateOf(false)
+    var ratingAvg by mutableStateOf(0.0)
+    var ratingCount by mutableStateOf(0)
 
     val normalizedName: String
         get() = name.lowercase()
 }
+
+data class PatchReview(
+    val uid: String,
+    val name: String,
+    val text: String,
+    val stars: Int,
+    val ts: Long,
+    val isStaff: Boolean
+)

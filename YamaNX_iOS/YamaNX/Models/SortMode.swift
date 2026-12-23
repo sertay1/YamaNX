@@ -7,6 +7,7 @@ public enum SortMode: String, CaseIterable, Identifiable {
     case oldest = "oldest"
     case sizeDesc = "size_desc"
     case sizeAsc = "size_asc"
+    case ratingDesc = "rating_desc"
     
     public var id: String { rawValue }
     
@@ -18,6 +19,7 @@ public enum SortMode: String, CaseIterable, Identifiable {
         case .oldest: return "Eskiden Yeniye"
         case .sizeDesc: return "Boyut (Büyükten Küçüğe)"
         case .sizeAsc: return "Boyut (Küçükten Büyüğe)"
+        case .ratingDesc: return "Puan (Yüksekten Düşüğe)"
         }
     }
     
@@ -29,6 +31,7 @@ public enum SortMode: String, CaseIterable, Identifiable {
         case .oldest: return "Eskiden Yeniye"
         case .sizeDesc: return "Boyut (Büyük)"
         case .sizeAsc: return "Boyut (Küçük)"
+        case .ratingDesc: return "Puan"
         }
     }
 }

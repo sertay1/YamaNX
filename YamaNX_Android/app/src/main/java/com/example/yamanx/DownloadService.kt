@@ -7,8 +7,10 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 
 class DownloadService : Service() {
 
@@ -22,16 +24,18 @@ class DownloadService : Service() {
         const val EXTRA_FINISHED = "extra_finished"
 
         fun createChannel(context: Context) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "YamaNX İndirme",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Yama indirme bildirimleri"
-                setSound(null, null)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "YamaNX İndirme",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Yama indirme bildirimleri"
+                    setSound(null, null)
+                }
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.createNotificationChannel(channel)
             }
-            val nm = context.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(channel)
         }
     }
 
@@ -50,11 +54,16 @@ class DownloadService : Service() {
             val finished = intent.getBooleanExtra(EXTRA_FINISHED, false)
             val status = intent.getStringExtra(EXTRA_STATUS) ?: ""
 
-            val nm = getSystemService(NotificationManager::class.java)
-            nm.notify(NOTIFICATION_ID, buildNotification(title, progress, finished, status))
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val notif = buildNotification(title, progress, finished, status)
 
             if (finished) {
+                // Bildirimi servisten ayır ki servis kapanınca kaybolmasın (#48)
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+                nm.notify(NOTIFICATION_ID, notif)
                 stopSelf()
+            } else {
+                nm.notify(NOTIFICATION_ID, notif)
             }
         }
         return START_NOT_STICKY

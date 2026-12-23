@@ -118,22 +118,12 @@ private struct InstalledRow: View {
     let onSelect: () -> Void
     let onUninstall: () -> Void
     
-    private var coverURL: URL? {
-        URL(string: "https://raw.githubusercontent.com/sertay1/YamaNX-Covers/main/\(patch.titleId).jpg")
-    }
-    
     var body: some View {
         HStack(spacing: 14) {
-            AsyncImage(url: coverURL) { phase in
-                switch phase {
-                case .success(let img):
-                    img.resizable().aspectRatio(16/9, contentMode: .fill)
-                default:
-                    Rectangle().fill(Theme.cardHover)
-                }
-            }
-            .frame(width: 80, height: 45)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            Color.white.opacity(0.05)
+                .frame(width: 80, height: 45)
+                .overlay(PatchCoverImage(patch: patch, iconSize: 18))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
             
             VStack(alignment: .leading, spacing: 4) {
                 Text(patch.name)

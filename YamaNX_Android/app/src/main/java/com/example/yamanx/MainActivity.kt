@@ -91,9 +91,11 @@ import androidx.navigation.compose.rememberNavController
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.yamanx.data.Patch
+import com.example.yamanx.data.PatchReview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Locale
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  DESIGN SYSTEM
@@ -871,18 +873,23 @@ fun SortPill(label: String, onClick: () -> Unit) {
 
 @Composable
 fun CoverImage(patch: Patch, imageLoader: coil.ImageLoader, modifier: Modifier = Modifier) {
+    val hd = patch.hdCoverUrl
+    var useFallback by remember(patch.titleId, hd) { mutableStateOf(hd.isNullOrBlank()) }
+    val dataUrl = if (useFallback) coverUrl(patch.titleId) else hd!!
+    val cacheKey = if (useFallback) "fb_${patch.titleId}" else "hd_${patch.titleId}"
     AsyncImage(
         model = ImageRequest.Builder(LocalContext.current)
-            .data(coverUrl(patch.titleId))
+            .data(dataUrl)
             .crossfade(250)
-            .diskCacheKey(patch.titleId)
-            .memoryCacheKey(patch.titleId)
+            .diskCacheKey(cacheKey)
+            .memoryCacheKey(cacheKey)
             .build(),
         imageLoader = imageLoader,
         contentDescription = patch.name,
         contentScale = ContentScale.Crop,
         placeholder = ColorPainter(Yx.Surface3),
         error = painterResource(R.drawable.splash),
+        onError = { if (!useFallback) useFallback = true },
         modifier = modifier.background(Yx.Surface3)
     )
 }
@@ -1035,6 +1042,27 @@ fun PatchCard(patch: Patch, imageLoader: coil.ImageLoader, onClick: () -> Unit) 
             patch.status()?.let {
                 Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { StatusBadge(it.label, it.color, it.icon) }
             }
+            if (patch.ratingCount > 0) {
+                Row(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.78f))
+                        .border(1.dp, Yx.Gold.copy(alpha = 0.45f), CircleShape)
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Star, null, tint = Yx.Gold, modifier = Modifier.size(11.dp))
+                    Spacer(Modifier.width(2.dp))
+                    Text(
+                        String.format(Locale.US, "%.1f", patch.ratingAvg),
+                        color = Yx.Gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
         }
         Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 9.dp, bottom = 6.dp)) {
             Text(
@@ -1128,6 +1156,27 @@ fun FeaturedCard(patch: Patch, imageLoader: coil.ImageLoader, width: Dp = 290.dp
         }
         patch.status()?.let {
             Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) { StatusBadge(it.label, it.color, it.icon) }
+        }
+        if (patch.ratingCount > 0) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.78f))
+                    .border(1.dp, Yx.Gold.copy(alpha = 0.5f), CircleShape)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.Star, null, tint = Yx.Gold, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(3.dp))
+                Text(
+                    String.format(Locale.US, "%.1f", patch.ratingAvg),
+                    color = Yx.Gold,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
             Text(
@@ -1475,10 +1524,11 @@ fun SortSheet(viewModel: AppViewModel, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(18.dp))
                 SortMode.entries.forEach { mode ->
                     val current = viewModel.currentSortMode.value == mode
-                    val icon = when (mode.ordinal) {
-                        0, 1 -> Icons.Rounded.SortByAlpha
-                        2 -> Icons.Rounded.NewReleases
-                        3 -> Icons.Rounded.History
+                    val icon = when (mode) {
+                        SortMode.NAME_ASC, SortMode.NAME_DESC -> Icons.Rounded.SortByAlpha
+                        SortMode.NEWEST -> Icons.Rounded.NewReleases
+                        SortMode.OLDEST -> Icons.Rounded.History
+                        SortMode.RATING_DESC -> Icons.Rounded.Star
                         else -> Icons.Rounded.Storage
                     }
                     Row(
@@ -1652,6 +1702,22 @@ fun PatchDetailSheet(patch: Patch, viewModel: AppViewModel, onDismiss: () -> Uni
                             )
                         }
 
+                        if (patch.description.isNotBlank()) {
+                            Spacer(Modifier.height(10.dp))
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0x1AF5B82E))
+                                    .border(1.dp, Color(0x55F5B82E), RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text("Not / Açıklama", color = Color(0xFFF5B82E), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(2.dp))
+                                Text(patch.description, color = Yx.Text, fontSize = 12.sp, lineHeight = 16.sp)
+                            }
+                        }
+
                         Spacer(Modifier.height(14.dp))
 
                         AnimatedContent(targetState = confirmRemove && patch.isInstalled, label = "actions_landscape") { confirming ->
@@ -1720,6 +1786,9 @@ fun PatchDetailSheet(patch: Patch, viewModel: AppViewModel, onDismiss: () -> Uni
                                 }
                             }
                         }
+
+                        Spacer(Modifier.height(14.dp))
+                        PatchReviewsSection(patch, viewModel)
                     }
                 }
             } else {
@@ -1782,6 +1851,22 @@ fun PatchDetailSheet(patch: Patch, viewModel: AppViewModel, onDismiss: () -> Uni
                     ) {
                         Text("Title ID", color = Yx.TextFaint, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         Text(patch.titleId, color = Yx.TextMuted, fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium)
+                    }
+
+                    if (patch.description.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0x1AF5B82E))
+                                .border(1.dp, Color(0x55F5B82E), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Text("Not / Açıklama", color = Color(0xFFF5B82E), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(3.dp))
+                            Text(patch.description, color = Yx.Text, fontSize = 13.sp, lineHeight = 18.sp)
+                        }
                     }
 
                     Spacer(Modifier.height(22.dp))
@@ -1847,6 +1932,164 @@ fun PatchDetailSheet(patch: Patch, viewModel: AppViewModel, onDismiss: () -> Uni
                                         enabled = !viewModel.isDownloading.value
                                     )
                                 }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(18.dp))
+                    PatchReviewsSection(patch, viewModel)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PatchReviewsSection(patch: Patch, viewModel: AppViewModel) {
+    val context = LocalContext.current
+    var reviews by remember(patch.titleId) { mutableStateOf<List<PatchReview>?>(null) }
+
+    LaunchedEffect(patch.titleId) {
+        viewModel.loadReviewsForPatch(patch.titleId) { list ->
+            reviews = list
+        }
+    }
+
+    fun formatAgo(ts: Long): String {
+        if (ts <= 0L) return ""
+        val diff = ((System.currentTimeMillis() - ts) / 1000L).coerceAtLeast(0L)
+        return when {
+            diff < 60 -> "az önce"
+            diff < 3600 -> "${diff / 60} dk önce"
+            diff < 86400 -> "${diff / 3600} sa önce"
+            diff < 2592000 -> "${diff / 86400} gün önce"
+            else -> java.text.SimpleDateFormat("dd.MM.yyyy", Locale.forLanguageTag("tr-TR")).format(java.util.Date(ts))
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Yx.Surface2)
+            .border(1.dp, Yx.Stroke, RoundedCornerShape(18.dp))
+            .padding(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.Star, null, tint = Yx.Gold, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (patch.ratingCount > 0) String.format(Locale.US, "%.1f / 5", patch.ratingAvg) else "Henüz puanlanmadı",
+                color = if (patch.ratingCount > 0) Yx.Gold else Yx.TextMuted,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            if (patch.ratingCount > 0) {
+                Spacer(Modifier.width(8.dp))
+                Text("${patch.ratingCount} değerlendirme", color = Yx.TextMuted, fontSize = 12.sp)
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Yx.Red.copy(alpha = 0.10f))
+                .border(1.dp, Yx.Red.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                .clickable {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://sertay1.github.io/YamaNX/")))
+                    } catch (_: Exception) {}
+                }
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Puan ve yorum yazmak için: sertay1.github.io/YamaNX",
+                color = Yx.Text,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, tint = Yx.RedBright, modifier = Modifier.size(15.dp))
+        }
+
+        Spacer(Modifier.height(10.dp))
+        val list = reviews
+        when {
+            list == null -> {
+                Text(
+                    "Yorumlar yükleniyor...",
+                    color = Yx.TextFaint,
+                    fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    textAlign = TextAlign.Center
+                )
+            }
+            list.isEmpty() -> {
+                Text(
+                    "Henüz yorum veya puan yok.",
+                    color = Yx.TextFaint,
+                    fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    textAlign = TextAlign.Center
+                )
+            }
+            else -> {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    list.forEach { rev ->
+                        val staffBorder = if (rev.isStaff) Color(0x7334D399) else Yx.Stroke
+                        val staffBg = if (rev.isStaff) Color(0x1A10B981) else Yx.Surface1
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(staffBg)
+                                .border(1.dp, staffBorder, RoundedCornerShape(13.dp))
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    rev.name,
+                                    color = if (rev.isStaff) Color(0xFF4ADE80) else Yx.Text,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (rev.isStaff) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        "✓ Geliştirici",
+                                        color = Color(0xFF4ADE80),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0x2E10B981))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                if (rev.stars in 1..5) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        "★".repeat(rev.stars),
+                                        color = Yx.Gold,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    if (rev.text.isNotEmpty()) formatAgo(rev.ts) else "Sadece puan verdi",
+                                    color = Yx.TextFaint,
+                                    fontSize = 10.5.sp
+                                )
+                            }
+                            if (rev.text.isNotEmpty()) {
+                                Spacer(Modifier.height(5.dp))
+                                Text(rev.text, color = Yx.TextMuted, fontSize = 12.5.sp, lineHeight = 17.sp)
                             }
                         }
                     }
@@ -2573,7 +2816,7 @@ Bana destek olmak için sosyal medya hesaplarımdan takip edebilirsiniz."""
                     modifier = Modifier.fillMaxWidth(0.72f)
                 )
                 Spacer(Modifier.height(16.dp))
-                MiniChip("v2.2.0", Yx.RedBright)
+                MiniChip("v2.5.0", Yx.RedBright)
             }
         }
 
@@ -2786,6 +3029,15 @@ fun DownloadDialog(viewModel: AppViewModel) {
             } else {
                 Spacer(Modifier.height(16.dp))
                 SmoothProgressBar(progress, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(16.dp))
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { viewModel.cancelDownload() },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Yx.StrokeHi)
+                ) {
+                    Text("İptal Et", color = Yx.RedBright, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
