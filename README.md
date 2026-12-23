@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://sertay1.github.io/YamaNX">
-    <img src="https://img.shields.io/badge/YamaNX_Web_Ar%C5%9Fivi-yamanx.pages.dev-E60012?style=for-the-badge" alt="YamaNX Web Arşivi"/>
+    <img src="https://img.shields.io/badge/YamaNX_Web_Ar%C5%9Fivi-sertay1.github.io/YamaNX-E60012?style=for-the-badge" alt="YamaNX Web Arşivi"/>
   </a>
 </p>
 
