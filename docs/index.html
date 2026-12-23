@@ -422,9 +422,13 @@
     .soc.full { grid-column: 1 / -1; justify-content: center; background: linear-gradient(135deg, rgba(230, 0, 18, 0.16), var(--surface-2)); border-color: rgba(255, 51, 71, 0.38); }
     .soc.full .arr { margin-left: 4px; }
 
-    /* ---------- FOOTER ---------- */
-    footer { margin-top: 90px; padding: 38px 0 52px; border-top: 1px solid var(--line); }
-    .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; align-items: center; }
+    /* ---------- TOPLULUK DİSCORD BAR & FOOTER ---------- */
+    .comm-bar {
+      margin-top: 22px; padding: 22px 26px; border-radius: 22px;
+      background: var(--surface); border: 1px solid var(--line);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; align-items: center;
+    }
+    footer { margin-top: 72px; padding: 28px 0 52px; border-top: 1px solid var(--line); }
     .credit { max-width: 480px; color: var(--muted); font-size: 14px; line-height: 1.6; }
     .credit strong { color: var(--text); }
     .foot-disc-wrap { display: flex; flex-direction: column; gap: 8px; }
@@ -443,7 +447,7 @@
     .disc-btn:hover svg, .disc-btn:hover small { color: #fff; }
 
     .legal {
-      margin-top: 30px; padding: 22px 24px; border-radius: 18px;
+      padding: 22px 24px; border-radius: 18px;
       background: var(--surface); border: 1px solid rgba(255, 51, 71, 0.25);
       border-left: 4px solid var(--red);
       font-size: 13.5px; color: var(--muted); line-height: 1.65;
@@ -539,20 +543,30 @@
     .cmt-list { display: grid; gap: 10px; margin-top: 14px; max-height: 340px; overflow-y: auto; padding-right: 2px; }
     .cmt-item { padding: 13px 15px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); transition: border-color .2s; }
     .cmt-item.mine { border-color: rgba(230, 0, 18, 0.32); }
-    .cmt-item.is-staff { background: linear-gradient(135deg, rgba(230, 0, 18, 0.08), var(--bg) 55%); border-color: rgba(245, 194, 90, 0.35); border-left: 3px solid var(--gold); }
+    @keyframes staffShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .cmt-item.is-staff { background: linear-gradient(135deg, rgba(16, 185, 129, 0.11), var(--bg) 56%); border-color: rgba(52, 211, 153, 0.38); border-left: 3px solid #22C55E; }
     .cmt-item.rate-only { padding: 10px 14px; background: rgba(255, 255, 255, 0.015); border-style: dashed; }
     [data-theme="light"] .cmt-item.rate-only { background: rgba(0, 0, 0, 0.02); }
     .cmt-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
     .cmt-item.rate-only .cmt-top { margin-bottom: 0; }
     .cmt-who { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-weight: 800; font-size: 13.5px; min-width: 0; }
     .cmt-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 800; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--soft); flex: none; }
-    .cmt-av.staff { background: linear-gradient(135deg, #E60012, #F59E0B); border-color: rgba(245, 194, 90, 0.6); color: #fff; box-shadow: 0 3px 10px rgba(230, 0, 18, 0.35); }
-    .cmt-name-staff { background: linear-gradient(90deg, #FFD27A, #FF5A67); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
+    .cmt-av.staff { background: linear-gradient(135deg, #059669, #34D399, #2DD4BF); background-size: 200% 200%; animation: staffShift 3.6s ease-in-out infinite; border-color: rgba(110, 231, 183, 0.7); color: #052E16; box-shadow: 0 3px 12px rgba(34, 197, 94, 0.42); }
+    .cmt-name-staff {
+      background: linear-gradient(90deg, #22C55E, #4ADE80, #2DD4BF, #86EFAC, #10B981, #22C55E);
+      background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+      font-weight: 800; animation: staffShift 3.2s ease-in-out infinite;
+    }
     .cmt-stars { color: var(--gold); font-size: 12px; letter-spacing: 1px; }
     .cmt-stars-off { color: var(--line-2); }
     .cmt-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 800; line-height: 1.3; background: var(--surface-2); color: var(--muted); }
     .cmt-tag.me { background: rgba(230, 0, 18, 0.14); color: var(--red-2); }
-    .cmt-tag.staff { background: linear-gradient(135deg, rgba(230, 0, 18, 0.22), rgba(245, 194, 90, 0.22)); border: 1px solid rgba(245, 194, 90, 0.4); color: var(--gold); }
+    .cmt-tag.staff { background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(45, 212, 191, 0.18)); border: 1px solid rgba(52, 211, 153, 0.48); color: #4ADE80; }
+    [data-theme="light"] .cmt-tag.staff { color: #047857; }
     .cmt-tag.ok { background: rgba(34, 197, 94, 0.14); color: #22C55E; }
     .cmt-tag.ban { background: rgba(255, 51, 71, 0.16); color: var(--red-2); }
     .cmt-tag.anon { background: rgba(148, 163, 184, 0.14); color: var(--faint); }
@@ -832,7 +846,6 @@
         <button class="btn-red" type="button" data-dl-chooser="1">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
           YamaNX'i Ücretsiz İndir
-          <span class="ver"></span>
         </button>
         <button class="btn-ghost" id="random"><span class="die">🎲</span>Rastgele Bir Oyun Keşfet</button>
       </div>
@@ -956,6 +969,27 @@
       </div>
     </section>
 
+    <div class="comm-bar">
+      <p class="credit"><strong>YamaNX</strong>, SertAy tarafından geliştirildi. Arşivdeki yamalar Swatalk, Soner Çakır ve tüm gönüllü çevirmenlerin emeğidir; her yamanın sahibi kendi yapımcısıdır.</p>
+      <div class="foot-disc-wrap">
+        <span class="foot-disc-lbl">Topluluk Discord Sunucuları</span>
+        <div class="foot-links">
+          <a class="disc-btn" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.26a18.27 18.27 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.26.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.89 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>
+            SertAy <small>Discord ↗</small>
+          </a>
+          <a class="disc-btn" href="https://discord.com/invite/xshWw2jBK6" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.26a18.27 18.27 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.26.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.89 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>
+            Swatalk <small>Discord ↗</small>
+          </a>
+          <a class="disc-btn" href="https://discord.com/invite/tB93ZUsRYE" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.26a18.27 18.27 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.26.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.89 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>
+            Soner Çakır <small>Discord ↗</small>
+          </a>
+        </div>
+      </div>
+    </div>
+
     <section class="faq" id="sss">
       <div class="sec-head">
         <div>
@@ -986,7 +1020,7 @@
         </details>
         <details>
           <summary>PC, Android ve iOS'ta hangi emülatörler destekleniyor?</summary>
-          <div class="ans">PC'de <strong>Ryujinx, Yuzu, Citron ve Eden</strong> (ek olarak özel mod klasörü seçimi); Android'de <strong>Eden</strong>; iOS'ta ise <strong>SideStore, AltStore, LiveContainer, Sideloadly ve TrollStore</strong> üzerinden kurulum desteklenir.</div>
+          <div class="ans">PC'de <strong>Ryujinx, Yuzu, Citron ve Eden</strong> (ek olarak özel mod klasörü seçimi); Android'de <strong>Eden</strong>; iOS'ta ise <strong>MeloNX</strong> desteklenir.</div>
         </details>
         <details>
           <summary>Aradığım oyun arşivde yok, nasıl yama isteyebilirim veya çevirimi ekletebilirim?</summary>
@@ -1006,27 +1040,6 @@
 
   <footer>
     <div class="wrap">
-      <div class="foot">
-        <p class="credit"><strong>YamaNX</strong>, SertAy tarafından geliştirildi. Arşivdeki yamalar Swatalk, Soner Çakır ve tüm gönüllü çevirmenlerin emeğidir; her yamanın sahibi kendi yapımcısıdır.</p>
-        <div class="foot-disc-wrap">
-          <span class="foot-disc-lbl">Topluluk Discord Sunucuları</span>
-          <div class="foot-links">
-            <a class="disc-btn" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.26a18.27 18.27 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.26.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.89 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>
-              SertAy <small>Discord ↗</small>
-            </a>
-            <a class="disc-btn" href="https://discord.com/invite/xshWw2jBK6" target="_blank" rel="noopener">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.26a18.27 18.27 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.26.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.89 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>
-              Swatalk <small>Discord ↗</small>
-            </a>
-            <a class="disc-btn" href="https://discord.com/invite/tB93ZUsRYE" target="_blank" rel="noopener">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.26a18.27 18.27 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.26.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.89 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>
-              Soner Çakır <small>Discord ↗</small>
-            </a>
-          </div>
-        </div>
-      </div>
-
       <div class="legal">
         <div class="legal-head">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
@@ -1307,12 +1320,13 @@
       syncBodyLock();
       if (dlgResolve) { const r = dlgResolve; dlgResolve = null; r(val); }
     }
-    function openDialog({ title, desc = "", input = false, value = "", placeholder = "", okText = "Onayla", chips = [] }) {
+    function openDialog({ title, desc = "", input = false, value = "", placeholder = "", okText = "Onayla", chips = [], hideCancel = false }) {
       return new Promise((resolve) => {
         dlgResolve = resolve;
         $("dlg-title").textContent = title;
         $("dlg-desc").textContent = desc;
         $("dlg-desc").style.display = desc ? "block" : "none";
+        $("dlg-cancel").style.display = hideCancel ? "none" : "inline-flex";
         const inp = $("dlg-input"), chipsEl = $("dlg-chips");
         inp.style.display = input ? "block" : "none";
         inp.value = value;
@@ -1451,15 +1465,34 @@
       myUserComments = {};
       if (user) {
         try {
-          const [adm, ban, prof] = await Promise.all([
+          const [adm, ban, prof, notices] = await Promise.all([
             fbReq(`/admins/${user.uid}.json`).catch(() => null),
             fbReq(`/banned/${user.uid}.json`).catch(() => null),
-            fbReq(`/profiles/${user.uid}.json`).catch(() => null)
+            fbReq(`/profiles/${user.uid}.json`).catch(() => null),
+            fbReq(`/notices/${user.uid}.json`).catch(() => null)
           ]);
           isAdmin = adm === true;
           isBanned = Boolean(ban);
           banInfo = (ban && typeof ban === "object") ? ban : null;
           userProfile = (prof && typeof prof === "object" && prof.name) ? prof : null;
+          // Admin profilinde staff: true yoksa otomatik yaz (harici kullanıcılar da rozeti görsün)
+          if (isAdmin && userProfile && !userProfile.staff) {
+            fbReq(`/profiles/${user.uid}.json`, "PATCH", { staff: true }).then(() => {
+              if (userProfile) { userProfile.staff = true; profilesDb[user.uid] = userProfile; updateAuthUI(); }
+            }).catch(() => {});
+          }
+          if (userProfile) profilesDb[user.uid] = userProfile;
+          // Silinen yorum sebebi gibi okunmamış moderatör bildirimi varsa göster
+          if (!isBanned && notices && typeof notices === "object") {
+            const listN = Object.values(notices).filter((n) => n && n.reason).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+            if (listN.length) {
+              setTimeout(async () => {
+                const text = listN.map((n) => `• ${n.game ? `${n.game} — ` : ""}${n.type === "comment_deleted" ? "Yorumun kaldırıldı" : "Bilgilendirme"}\n  Sebep: ${n.reason}`).join("\n\n");
+                await openDialog({ title: "⚠️ Moderatör Bildirimi", desc: text, okText: "Anladım", hideCancel: true });
+                fbReq(`/notices/${user.uid}.json`, "DELETE").catch(() => {});
+              }, 350);
+            }
+          }
         } catch {}
       }
       updateAuthUI();
@@ -1822,7 +1855,7 @@
         const staff = isStaffUid(uid, c);
         const name = c.name || displayNameForUid(uid, "Oyuncu");
         const init = (name[0] || "O").toUpperCase();
-        const liveStars = (ratingsDb[tid] && Number(ratingsDb[tid][uid])) || Number(c.stars) || 0;
+        const liveStars = (ratingsDb[tid] && Number(ratingsDb[tid][uid])) || 0;
         return `
           <div class="cmt-item ${staff ? "is-staff" : isMine ? "mine" : ""}">
             <div class="cmt-top">
@@ -1832,7 +1865,7 @@
                 ${staff ? '<span class="cmt-tag staff">✓ Geliştirici</span>' : ""}
                 ${isMine ? '<span class="cmt-tag me">Sen</span>' : ""}
                 ${c.edited ? '<span class="cmt-tag">düzenlendi</span>' : ""}
-                ${liveStars >= 1 && liveStars <= 5 ? `<span class="cmt-stars">${"★".repeat(liveStars)}</span>` : ""}
+                ${liveStars >= 1 && liveStars <= 5 ? `<span class="cmt-stars">${"★".repeat(liveStars)}<span class="cmt-stars-off">${"★".repeat(5 - liveStars)}</span></span>` : ""}
               </div>
               <span class="cmt-time">${esc(timeAgo(c.ts))}</span>
             </div>
@@ -1883,11 +1916,21 @@
       $("c-count").textContent = "";
       renderCommentFormState(tid);
       try {
-        const res = await fetch(`${FB_DB}/comments/${tid}.json?orderBy=%22ts%22&limitToLast=50`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        const [cRes, rRes] = await Promise.all([
+          fetch(`${FB_DB}/comments/${tid}.json?orderBy=%22ts%22&limitToLast=50`, { cache: "no-store" }),
+          fetch(`${FB_DB}/ratings/${tid}.json`, { cache: "no-store" }).catch(() => null)
+        ]);
+        if (!cRes.ok) throw new Error(`HTTP ${cRes.status}`);
+        const data = await cRes.json();
+        if (rRes && rRes.ok) {
+          const rData = await rRes.json().catch(() => null);
+          if (rData && typeof rData === "object") ratingsDb[tid] = rData;
+          else delete ratingsDb[tid];
+          refreshCard(tid);
+        }
         if (!active || active.titleId !== tid) return;
         currentComments = (data && typeof data === "object") ? data : {};
+        renderRatingUI(tid);
         renderCommentFormState(tid);
         renderCommentList(tid);
       } catch {
@@ -1910,7 +1953,18 @@
       await fbReq("/modLogs.json", "POST", entry).catch(() => {});
     }
 
-    async function deleteComment(tid, uid, targetName = "") {
+    async function sendUserNotice(uid, type, gameName, reason) {
+      const clean = String(reason || "").trim().slice(0, 140);
+      if (!clean || !isAdmin || !currentUser || uid === currentUser.uid) return;
+      await fbReq(`/notices/${uid}.json`, "POST", {
+        type,
+        game: String(gameName || "").slice(0, 80),
+        reason: clean,
+        ts: { ".sv": "timestamp" }
+      }).catch(() => {});
+    }
+
+    async function deleteComment(tid, uid, targetName = "", reason = "") {
       const patch = {
         [`comments/${tid}/${uid}`]: null,
         [`userComments/${uid}/${tid}`]: null
@@ -1918,7 +1972,10 @@
       await fbReq("/.json", "PATCH", patch);
       if (isAdmin && currentUser && uid !== currentUser.uid) {
         const game = byTid(tid);
-        await logModAction("delete_comment", uid, targetName || "Oyuncu", tid, game ? game.name : tid);
+        const gName = game ? game.name : tid;
+        const cleanReason = String(reason || "").trim();
+        await logModAction("delete_comment", uid, targetName || "Oyuncu", tid, cleanReason ? `${gName} — Sebep: ${cleanReason}` : gName);
+        if (cleanReason) await sendUserNotice(uid, "comment_deleted", gName, cleanReason);
       }
       if (currentUser && currentUser.uid === uid) delete myUserComments[tid];
       if (active && active.titleId === tid) {
@@ -1929,9 +1986,9 @@
       }
     }
 
-    async function banUser(uid, name, reason = "Kural ihlali") {
+    async function banUser(uid, name, reason = "") {
       const safeName = String(name || "Bilinmiyor").trim().slice(0, 24) || "Bilinmiyor";
-      const safeReason = String(reason || "Kural ihlali").trim().slice(0, 120) || "Kural ihlali";
+      const safeReason = String(reason || "").trim().slice(0, 120) || "Belirtilmedi";
       const [allCmts, allRates] = await Promise.all([
         fbReq("/comments.json").catch(() => ({})),
         fbReq("/ratings.json").catch(() => ({}))
@@ -1975,16 +2032,37 @@
       await logModAction("unban", uid, name || "Kullanıcı", "", "Ban kaldırıldı");
     }
 
-    async function deleteRatingAsAdmin(tid, uid, targetName = "") {
-      await fbReq(`/ratings/${tid}/${uid}.json`, "DELETE");
+    async function deleteRatingAsAdmin(tid, uid, targetName = "", alsoDeleteComment = false, reason = "") {
+      if (alsoDeleteComment) {
+        const patch = {
+          [`ratings/${tid}/${uid}`]: null,
+          [`comments/${tid}/${uid}`]: null,
+          [`userComments/${uid}/${tid}`]: null
+        };
+        await fbReq("/.json", "PATCH", patch);
+        if (currentUser && currentUser.uid === uid) delete myUserComments[tid];
+        if (active && active.titleId === tid) delete currentComments[uid];
+      } else {
+        await fbReq(`/ratings/${tid}/${uid}.json`, "DELETE");
+      }
       if (isAdmin && currentUser && uid !== currentUser.uid) {
         const game = byTid(tid);
-        await logModAction("delete_rating", uid, targetName || "Kullanıcı", tid, game ? game.name : tid);
+        const gName = game ? game.name : tid;
+        const cleanReason = String(reason || "").trim();
+        await logModAction(
+          "delete_rating",
+          uid,
+          targetName || "Kullanıcı",
+          tid,
+          `${gName}${alsoDeleteComment ? " (puan + yorum)" : ""}${cleanReason ? ` — Sebep: ${cleanReason}` : ""}`
+        );
+        if (alsoDeleteComment && cleanReason) await sendUserNotice(uid, "comment_deleted", gName, cleanReason);
       }
       if (ratingsDb[tid]) delete ratingsDb[tid][uid];
       refreshCard(tid);
       if (active && active.titleId === tid) {
         renderRatingUI(tid);
+        renderCommentFormState(tid);
         renderCommentList(tid);
       }
     }
@@ -2102,7 +2180,7 @@
           return;
         }
         box.innerHTML = myCmts.map((c) => {
-          const liveStars = (ratingsDb[c.tid] && Number(ratingsDb[c.tid][currentUser.uid])) || Number(c.stars) || 0;
+          const liveStars = (ratingsDb[c.tid] && Number(ratingsDb[c.tid][currentUser.uid])) || 0;
           return `
             <div class="cmt-item">
               <div class="cmt-top">
@@ -2168,6 +2246,16 @@
           banned: banned || {},
           logs: logs || {}
         };
+        ratingsDb = modCache.ratings;
+        profilesDb = modCache.profiles;
+        if (active) {
+          currentComments = (modCache.comments[active.titleId] && typeof modCache.comments[active.titleId] === "object") ? modCache.comments[active.titleId] : {};
+          renderRatingUI(active.titleId);
+          renderCommentFormState(active.titleId);
+          renderCommentList(active.titleId);
+        }
+        renderRail();
+        apply();
         let cCount = 0, rCount = 0;
         const uidSet = new Set(Object.keys(modCache.profiles));
         for (const byU of Object.values(modCache.comments)) {
@@ -2214,6 +2302,7 @@
           const game = byTid(c.tid);
           const isSelf = currentUser && currentUser.uid === c.uid;
           const staff = isStaffUid(c.uid, c);
+          const liveStars = (modCache.ratings[c.tid] && Number(modCache.ratings[c.tid][c.uid])) || 0;
           return `
             <div class="mod-row ${staff ? "is-staff" : ""}">
               <span class="mod-game" data-open-tid="${esc(c.tid)}">🎮 ${esc(game ? game.name : c.tid)}</span>
@@ -2221,7 +2310,7 @@
                 <div class="cmt-who">
                   <span class="${staff ? "cmt-name-staff" : ""}">${esc(c.name || "Oyuncu")}</span>
                   ${staff ? '<span class="cmt-tag staff">✓ Geliştirici</span>' : ""}
-                  ${c.stars >= 1 && c.stars <= 5 ? `<span class="cmt-stars">${"★".repeat(c.stars)}</span>` : ""}
+                  ${liveStars >= 1 && liveStars <= 5 ? `<span class="cmt-stars">${"★".repeat(liveStars)}<span class="cmt-stars-off">${"★".repeat(5 - liveStars)}</span></span>` : ""}
                 </div>
                 <span class="cmt-time">${esc(timeAgo(c.ts))}</span>
               </div>
@@ -2243,7 +2332,7 @@
             if (stars >= 1 && stars <= 5) {
               const p = modCache.profiles[uid];
               const cm = modCache.comments[tid] && modCache.comments[tid][uid];
-              flat.push({ tid, uid, stars, name: (p && p.name) || (cm && cm.name) || "Eski Anonim", hasProfile: Boolean(p && p.name) });
+              flat.push({ tid, uid, stars, name: (p && p.name) || (cm && cm.name) || "Eski Anonim", hasProfile: Boolean(p && p.name), hasComment: Boolean(cm && cm.text) });
             }
           }
         }
@@ -2268,11 +2357,13 @@
               <div class="cmt-who" style="margin-top:4px">
                 <span>${esc(r.name)}</span>
                 ${!r.hasProfile ? '<span class="cmt-tag anon">Eski Anonim</span>' : ""}
+                ${r.hasComment ? '<span class="cmt-tag">💬 Yorumu da var</span>' : ""}
               </div>
               <div class="mod-uid" data-copy-uid="${esc(r.uid)}" title="UID kopyala">UID: ${esc(r.uid)}</div>
               <div class="cmt-acts">
-                <button class="cmt-act danger" data-mact="del-rate" data-tid="${esc(r.tid)}" data-uid="${esc(r.uid)}" data-name="${esc(r.name)}">🗑 Puanı Sil</button>
-                ${!isSelf ? `<button class="cmt-act danger" data-mact="purge" data-uid="${esc(r.uid)}" data-name="${esc(r.name)}">🧹 Kullanıcının Tüm Verisini Sil</button>` : ""}
+                <button class="cmt-act danger" data-mact="del-rate" data-tid="${esc(r.tid)}" data-uid="${esc(r.uid)}" data-name="${esc(r.name)}">🗑 Sadece Puanı Sil</button>
+                ${r.hasComment ? `<button class="cmt-act danger" data-mact="del-both" data-tid="${esc(r.tid)}" data-uid="${esc(r.uid)}" data-name="${esc(r.name)}">🗑 Puan + Yorumu Sil</button>` : ""}
+                ${!isSelf ? `<button class="cmt-act danger" data-mact="purge" data-uid="${esc(r.uid)}" data-name="${esc(r.name)}">🧹 Tüm Verisini Sil</button>` : ""}
                 ${!isSelf && r.hasProfile ? `<button class="cmt-act danger" data-mact="ban" data-uid="${esc(r.uid)}" data-name="${esc(r.name)}">🚫 Banla</button>` : ""}
               </div>
             </div>`;
@@ -2428,7 +2519,7 @@
         ],
         tip: "<strong>İpucu:</strong> Albüm'den (Applet modu) açmak RAM kısıtı nedeniyle hata verebilir; R tuşu veya Ana Menü Kısayolu kullanın.",
         btns: [
-          { label: "YamaNX.nro İndir", href: "https://github.com/sertay1/YamaNX/releases/latest", primary: true },
+          { label: "YamaNX.nro İndir", href: "https://github.com/sertay1/YamaNX/releases/latest", primary: true, chooser: true },
           { label: "HB App Store", href: "https://hb-app.store/switch/YamaNXTurkishPatcher", primary: false }
         ]
       },
@@ -2471,9 +2562,9 @@
         </div>`).join("");
       $("how-tip").innerHTML = g.tip;
       $("how-btns").innerHTML = g.btns.map((b) =>
-        b.primary
+        b.chooser
           ? `<button class="btn-red" type="button" data-dl-chooser="1">${b.label}</button>`
-          : `<a class="btn-ghost" href="${b.href}" target="_blank" rel="noopener">${b.label}</a>`
+          : `<a class="${b.primary ? "btn-red" : "btn-ghost"}" href="${b.href}" target="_blank" rel="noopener">${b.label}</a>`
       ).join("");
     }
 
@@ -2713,15 +2804,40 @@
             await loadModData();
           }
         } else if (mact === "del") {
-          if (await uiConfirm("Yorumu Sil", `"${name}" kullanıcısının bu yorumu kalıcı olarak silinsin mi?`, "Sil")) {
-            await deleteComment(tid, uid, name);
-            showToast("Yorum silindi ✓", "ok");
+          const isOwn = currentUser && currentUser.uid === uid;
+          const reason = isOwn
+            ? ((await uiConfirm("Yorumu Sil", "Kendi yorumunu silmek istediğine emin misin?", "Sil")) ? "" : null)
+            : await uiPrompt({
+                title: "Yorumu Sil",
+                desc: `"${name}" kullanıcısının yorumu silinecek. İstersen kullanıcıya gösterilecek sebep yazabilirsin (boş bırakabilirsin):`,
+                value: "",
+                placeholder: "Sebep (isteğe bağlı — boş bırakılabilir)",
+                okText: "Yorumu Sil",
+                chips: ["Hakaret / Küfür", "Spam / Reklam", "Konu Dışı", "Yanlış Bilgi"]
+              });
+          if (reason !== null) {
+            await deleteComment(tid, uid, name, reason);
+            showToast(reason.trim() ? "Yorum silindi ve kullanıcıya sebep iletildi ✓" : "Yorum silindi ✓", "ok");
             await loadModData();
           }
         } else if (mact === "del-rate") {
-          if (await uiConfirm("Puanı Sil", `"${name}" kullanıcısının bu oyuna verdiği puan silinsin mi?`, "Puanı Sil")) {
-            await deleteRatingAsAdmin(tid, uid, name);
+          if (await uiConfirm("Sadece Puanı Sil", `"${name}" kullanıcısının bu oyuna verdiği puan silinsin mi?`, "Puanı Sil")) {
+            await deleteRatingAsAdmin(tid, uid, name, false);
             showToast("Puan silindi ✓", "ok");
+            await loadModData();
+          }
+        } else if (mact === "del-both") {
+          const reason = await uiPrompt({
+            title: "Puan ve Yorumu Sil",
+            desc: `"${name}" kullanıcısının bu oyundaki hem puanı hem yorumu silinecek. İstersen sebep yazabilirsin (boş bırakabilirsin):`,
+            value: "",
+            placeholder: "Sebep (isteğe bağlı — boş bırakılabilir)",
+            okText: "İkisini de Sil",
+            chips: ["Hakaret / Küfür", "Spam / Reklam", "Sahte Puan", "Konu Dışı"]
+          });
+          if (reason !== null) {
+            await deleteRatingAsAdmin(tid, uid, name, true, reason);
+            showToast("Puan ve yorum silindi ✓", "ok");
             await loadModData();
           }
         } else if (mact === "purge") {
@@ -2733,9 +2849,9 @@
         } else if (mact === "ban") {
           const reason = await uiPrompt({
             title: "Kullanıcıyı Kalıcı Banla",
-            desc: `"${name}" kalıcı olarak banlanacak ve TÜM oyunlardaki yorum ile puanları silinecek.`,
-            value: "Spam / Hakaret",
-            placeholder: "Ban sebebi yaz…",
+            desc: `"${name}" kalıcı olarak banlanacak ve TÜM oyunlardaki yorum ile puanları silinecek. İstersen sebep yazabilirsin:`,
+            value: "",
+            placeholder: "Sebep (isteğe bağlı — boş bırakılabilir)",
             okText: "Banla & Temizle",
             chips: ["Spam", "Hakaret / Küfür", "Sahte Puan", "Taklit"]
           });
@@ -2801,25 +2917,36 @@
         renderCommentFormState(active.titleId);
         $("c-text").focus();
       } else if (act === "del") {
-        if (await uiConfirm("Yorumu Sil", "Bu yorum kalıcı olarak silinsin mi?", "Sil")) {
+        const isOwn = currentUser && currentUser.uid === uid;
+        const reason = isOwn
+          ? ((await uiConfirm("Yorumu Sil", "Bu yorumu kalıcı olarak silmek istediğine emin misin?", "Sil")) ? "" : null)
+          : await uiPrompt({
+              title: "Yorumu Sil",
+              desc: `"${name}" kullanıcısının yorumu silinecek. İstersen kullanıcıya gösterilecek sebep yazabilirsin (boş bırakabilirsin):`,
+              value: "",
+              placeholder: "Sebep (isteğe bağlı — boş bırakılabilir)",
+              okText: "Yorumu Sil",
+              chips: ["Hakaret / Küfür", "Spam / Reklam", "Konu Dışı", "Yanlış Bilgi"]
+            });
+        if (reason !== null) {
           try {
-            await deleteComment(tid || active.titleId, uid, name);
-            showToast("Yorum silindi ✓", "ok");
+            await deleteComment(tid || active.titleId, uid, name, reason);
+            showToast(reason.trim() ? "Yorum silindi ve kullanıcıya sebep iletildi ✓" : "Yorum silindi ✓", "ok");
           } catch { showToast("Yorum silinemedi.", "err"); }
         }
       } else if (act === "del-rate") {
         if (await uiConfirm("Puanı Sil", `"${name}" kullanıcısının bu oyuna verdiği puan silinsin mi?`, "Puanı Sil")) {
           try {
             if (currentUser && currentUser.uid === uid) await deleteMyRating(tid || active.titleId);
-            else { await deleteRatingAsAdmin(tid || active.titleId, uid, name); showToast("Puan silindi ✓", "ok"); }
+            else { await deleteRatingAsAdmin(tid || active.titleId, uid, name, false); showToast("Puan silindi ✓", "ok"); }
           } catch { showToast("Puan silinemedi.", "err"); }
         }
       } else if (act === "ban" && isAdmin) {
         const reason = await uiPrompt({
           title: "Kullanıcıyı Kalıcı Banla",
-          desc: `"${name}" kalıcı olarak banlanıp TÜM oyunlardaki yorum ve puanları silinecek.`,
-          value: "Spam / Hakaret",
-          placeholder: "Ban sebebi yaz…",
+          desc: `"${name}" kalıcı olarak banlanıp TÜM oyunlardaki yorum ve puanları silinecek. İstersen sebep yazabilirsin:`,
+          value: "",
+          placeholder: "Sebep (isteğe bağlı — boş bırakılabilir)",
           okText: "Banla & Temizle",
           chips: ["Spam", "Hakaret / Küfür", "Sahte Puan", "Taklit"]
         });
