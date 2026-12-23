@@ -449,6 +449,52 @@
     .sheet-actions { display: flex; gap: 10px; margin-top: 22px; }
     .sheet-actions .btn-red { flex: 1; height: 50px; font-size: 15px; }
     .sheet-actions .mini { padding: 0 16px; }
+    .card-rate { color: var(--gold); font-weight: 800; flex: none; }
+
+    /* ---------- PUANLAMA & YORUMLAR (MODAL) ---------- */
+    .community { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .rate-box {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
+    }
+    .rate-summary { display: flex; align-items: baseline; gap: 8px; }
+    .rate-score { font-family: var(--display); font-size: 24px; font-weight: 800; color: var(--gold); line-height: 1; }
+    .rate-cnt { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+    .stars-pick { display: flex; gap: 2px; }
+    .star-btn { font-size: 24px; line-height: 1; padding: 4px; color: var(--line-2); transition: color .15s, transform .15s; }
+    .star-btn.lit, .star-btn.hov { color: var(--gold); }
+    .star-btn:hover { transform: scale(1.16); }
+    .rate-msg { width: 100%; font-size: 12px; color: var(--muted); display: none; }
+    .rate-msg.ok { color: #22C55E; display: block; }
+    .rate-msg.err { color: var(--red-2); display: block; }
+
+    .cmt-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 10px; }
+    .cmt-head h3 { font-size: 14px; font-weight: 800; letter-spacing: .02em; }
+    .cmt-head span { font-size: 12px; color: var(--faint); font-weight: 700; }
+    .cmt-form { display: grid; gap: 8px; }
+    .cmt-row { display: flex; gap: 8px; }
+    .cmt-in {
+      width: 100%; padding: 10px 12px; border-radius: 12px;
+      background: var(--bg); border: 1px solid var(--line-2);
+      color: var(--text); font: 600 14px "Manrope", sans-serif; outline: none;
+      transition: border-color .2s;
+    }
+    .cmt-in:focus { border-color: var(--red-2); }
+    .cmt-in::placeholder { color: var(--faint); font-weight: 500; }
+    textarea.cmt-in { resize: vertical; min-height: 68px; max-height: 150px; line-height: 1.45; }
+    .cmt-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .cmt-stat { font-size: 12px; color: var(--faint); }
+    .cmt-stat.err { color: var(--red-2); }
+    .cmt-stat.ok { color: #22C55E; }
+    .cmt-send { height: 38px; padding: 0 18px; font-size: 13.5px; }
+    .cmt-list { display: grid; gap: 8px; margin-top: 14px; max-height: 260px; overflow-y: auto; }
+    .cmt-item { padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+    .cmt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .cmt-who { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 13px; min-width: 0; }
+    .cmt-stars { color: var(--gold); font-size: 11.5px; letter-spacing: 1px; }
+    .cmt-time { font-size: 11.5px; color: var(--faint); flex: none; }
+    .cmt-txt { font-size: 13.5px; color: var(--soft); line-height: 1.5; word-break: break-word; white-space: pre-wrap; }
+    .cmt-empty { text-align: center; padding: 16px 10px; font-size: 13px; color: var(--faint); }
 
     @media (max-width: 860px) {
       .steps { grid-template-columns: 1fr; }
@@ -608,6 +654,7 @@
       <div class="seg" id="seg">
         <button class="on" data-sort="az">A–Z</button>
         <button data-sort="newest">En Yeni</button>
+        <button data-sort="rating">Puan</button>
         <button data-sort="size">Boyut</button>
       </div>
     </div>
@@ -794,6 +841,37 @@
           <a class="btn-red" href="https://github.com/sertay1/YamaNX/releases/latest" target="_blank" rel="noopener">YamaNX ile Kur</a>
         </div>
         <p class="sheet-disclaimer">Yalnızca Türkçe dil yamasıdır — oyun dosyası (ROM/NSP) içermez.</p>
+
+        <div class="community">
+          <div class="rate-box">
+            <div class="rate-summary">
+              <span class="rate-score" id="r-avg">—</span>
+              <span class="rate-cnt" id="r-cnt">Henüz puanlanmadı</span>
+            </div>
+            <div class="stars-pick" id="r-stars" role="radiogroup" aria-label="Yama puanı ver">
+              <button class="star-btn" data-star="1" aria-label="1 yıldız">★</button>
+              <button class="star-btn" data-star="2" aria-label="2 yıldız">★</button>
+              <button class="star-btn" data-star="3" aria-label="3 yıldız">★</button>
+              <button class="star-btn" data-star="4" aria-label="4 yıldız">★</button>
+              <button class="star-btn" data-star="5" aria-label="5 yıldız">★</button>
+            </div>
+            <div class="rate-msg" id="r-msg"></div>
+          </div>
+
+          <div class="cmt-head">
+            <h3>Yorumlar</h3>
+            <span id="c-count"></span>
+          </div>
+          <form class="cmt-form" id="c-form">
+            <input class="cmt-in" id="c-name" type="text" maxlength="24" placeholder="Takma adın (2–24 karakter)" autocomplete="nickname">
+            <textarea class="cmt-in" id="c-text" maxlength="280" placeholder="Yama kalitesi, uyumlu sürüm veya deneyimin hakkında kısa yorum yaz…"></textarea>
+            <div class="cmt-foot">
+              <span class="cmt-stat" id="c-stat">0 / 280</span>
+              <button class="btn-red cmt-send" id="c-send" type="submit">Gönder</button>
+            </div>
+          </form>
+          <div class="cmt-list" id="c-list"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -802,6 +880,7 @@
     const GIST_URL = "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt";
     const COVER = "https://raw.githubusercontent.com/sertay1/YamaNX-Covers/main/";
     const REPO_API = "https://api.github.com/repos/sertay1/YamaNX";
+    const FB_DB = "https://yamanx-sertay-default-rtdb.europe-west1.firebasedatabase.app";
     const INIT_PAGE = 20, MORE_PAGE = 40;
 
     const $ = (id) => document.getElementById(id);
@@ -811,6 +890,33 @@
     const modal = $("modal"), topBtn = $("top");
 
     let all = [], list = [], shown = 0, query = "", sort = "az", active = null, hdCovers = {};
+    let ratingsDb = {}, lastCmtAt = 0;
+
+    function getUid() {
+      try {
+        let id = localStorage.getItem("yamanx-uid");
+        if (id && /^[a-f0-9]{16,32}$/.test(id)) return id;
+        const arr = new Uint8Array(12);
+        crypto.getRandomValues(arr);
+        id = Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+        localStorage.setItem("yamanx-uid", id);
+        return id;
+      } catch {
+        return "0123456789abcdef01234567";
+      }
+    }
+    const CLIENT_UID = getUid();
+
+    function ratingStats(tid) {
+      const m = ratingsDb[tid];
+      if (!m || typeof m !== "object") return { avg: 0, count: 0, mine: 0 };
+      let sum = 0, cnt = 0;
+      for (const k in m) {
+        const v = Number(m[k]);
+        if (v >= 1 && v <= 5) { sum += v; cnt++; }
+      }
+      return { avg: cnt ? sum / cnt : 0, count: cnt, mine: Number(m[CLIENT_UID]) || 0 };
+    }
 
     function norm(s) {
       return String(s || "").replace(/[İIı]/g, "i").toLowerCase()
@@ -908,6 +1014,7 @@
     }
 
     function cardHtml(p) {
+      const st = ratingStats(p.titleId);
       return `
         <article class="card" data-tid="${p.titleId}">
           <div class="card-cover">
@@ -919,6 +1026,7 @@
           <div class="card-meta">
             <span>${esc(p.author)}</span>
             ${p.size !== "—" ? `<i class="dot"></i><span class="sz">${esc(p.size)}</span>` : ""}
+            ${st.count ? `<i class="dot"></i><span class="card-rate">★ ${st.avg.toFixed(1)}</span>` : ""}
           </div>
         </article>`;
     }
@@ -953,6 +1061,10 @@
       const byName = (a, b) => a.name.localeCompare(b.name, "tr");
       if (sort === "az") l.sort(byName);
       else if (sort === "newest") l.sort((a, b) => b.idx - a.idx);
+      else if (sort === "rating") l.sort((a, b) => {
+        const ra = ratingStats(a.titleId), rb = ratingStats(b.titleId);
+        return (rb.avg - ra.avg) || (rb.count - ra.count) || byName(a, b);
+      });
       else l.sort((a, b) => (b.bytes - a.bytes) || byName(a, b));
       list = l;
       fresh.hidden = Boolean(query) || !all.length;
@@ -980,8 +1092,93 @@
       $("m-note").style.display = p.note ? "block" : "none";
       $("m-note-text").textContent = p.note;
       resetMini($("m-copy"));
+      renderRatingUI(p.titleId);
+      loadComments(p.titleId);
       modal.classList.add("open");
       document.body.classList.add("locked");
+    }
+
+    function timeAgo(ts) {
+      const s = Math.max(0, Math.floor((Date.now() - Number(ts || 0)) / 1000));
+      if (s < 60) return "az önce";
+      if (s < 3600) return `${Math.floor(s / 60)} dk önce`;
+      if (s < 86400) return `${Math.floor(s / 3600)} sa önce`;
+      if (s < 2592000) return `${Math.floor(s / 86400)} gün önce`;
+      return new Date(ts).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
+    }
+
+    function paintStars(n) {
+      $("r-stars").querySelectorAll(".star-btn").forEach((b) => {
+        b.classList.toggle("lit", Number(b.dataset.star) <= n);
+      });
+    }
+
+    function renderRatingUI(tid) {
+      const st = ratingStats(tid);
+      $("r-avg").textContent = st.count ? `★ ${st.avg.toFixed(1)}` : "★ —";
+      $("r-cnt").textContent = st.count ? `${st.count} değerlendirme` : "Henüz puanlanmadı — ilk oyu sen ver";
+      paintStars(st.mine);
+      const msg = $("r-msg");
+      msg.className = "rate-msg";
+      msg.textContent = st.mine ? `Bu yamaya ${st.mine} yıldız verdin (değiştirmek için tekrar tıkla).` : "";
+      if (st.mine) msg.classList.add("ok");
+    }
+
+    async function submitRating(stars) {
+      if (!active) return;
+      const tid = active.titleId;
+      const msg = $("r-msg");
+      try {
+        const res = await fetch(`${FB_DB}/ratings/${tid}/${CLIENT_UID}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(stars)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!ratingsDb[tid]) ratingsDb[tid] = {};
+        ratingsDb[tid][CLIENT_UID] = stars;
+        renderRatingUI(tid);
+        msg.textContent = `Oyun kaydedildi (${stars} ★) — teşekkürler!`;
+        msg.className = "rate-msg ok";
+        // Karttaki puan rozetini canlı güncelle
+        const card = grid.querySelector(`.card[data-tid="${tid}"]`);
+        if (card) card.outerHTML = cardHtml(active);
+      } catch {
+        msg.textContent = "Puan gönderilemedi (bağlantı veya yetki hatası).";
+        msg.className = "rate-msg err";
+      }
+    }
+
+    async function loadComments(tid) {
+      const listEl = $("c-list"), cntEl = $("c-count");
+      listEl.innerHTML = `<div class="cmt-empty">Yorumlar yükleniyor…</div>`;
+      cntEl.textContent = "";
+      try {
+        const res = await fetch(`${FB_DB}/comments/${tid}.json?orderBy=%22ts%22&limitToLast=30`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!active || active.titleId !== tid) return;
+        const items = data ? Object.values(data).filter((x) => x && x.text).sort((a, b) => (b.ts || 0) - (a.ts || 0)) : [];
+        cntEl.textContent = items.length ? `${items.length} yorum` : "";
+        if (!items.length) {
+          listEl.innerHTML = `<div class="cmt-empty">Henüz yorum yok. Bu yamayı denediysen ilk yorumu sen bırak!</div>`;
+          return;
+        }
+        listEl.innerHTML = items.map((c) => `
+          <div class="cmt-item">
+            <div class="cmt-top">
+              <div class="cmt-who">
+                <span>${esc(c.name || "Oyuncu")}</span>
+                ${c.stars >= 1 && c.stars <= 5 ? `<span class="cmt-stars">${"★".repeat(c.stars)}</span>` : ""}
+              </div>
+              <span class="cmt-time">${esc(timeAgo(c.ts))}</span>
+            </div>
+            <div class="cmt-txt">${esc(c.text)}</div>
+          </div>`).join("");
+      } catch {
+        if (!active || active.titleId !== tid) return;
+        listEl.innerHTML = `<div class="cmt-empty">Yorumlar şu an yüklenemedi.</div>`;
+      }
     }
     function closeModal() {
       modal.classList.remove("open");
@@ -1133,6 +1330,79 @@
 
     moreBtn.addEventListener("click", () => renderMore(false));
 
+    // Puanlama & Yorum olayları
+    try {
+      const savedNick = localStorage.getItem("yamanx-nick");
+      if (savedNick) $("c-name").value = savedNick;
+    } catch {}
+
+    $("r-stars").addEventListener("mouseover", (e) => {
+      const b = e.target.closest("[data-star]");
+      if (!b) return;
+      const n = Number(b.dataset.star);
+      $("r-stars").querySelectorAll(".star-btn").forEach((x) => x.classList.toggle("hov", Number(x.dataset.star) <= n));
+    });
+    $("r-stars").addEventListener("mouseleave", () => {
+      $("r-stars").querySelectorAll(".star-btn").forEach((x) => x.classList.remove("hov"));
+    });
+    $("r-stars").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-star]");
+      if (b) submitRating(Number(b.dataset.star));
+    });
+
+    $("c-text").addEventListener("input", () => {
+      $("c-stat").className = "cmt-stat";
+      $("c-stat").textContent = `${$("c-text").value.length} / 280`;
+    });
+
+    $("c-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!active) return;
+      const stat = $("c-stat"), sendBtn = $("c-send");
+      const name = $("c-name").value.trim();
+      const text = $("c-text").value.trim();
+      if (name.length < 2 || name.length > 24) {
+        stat.className = "cmt-stat err";
+        stat.textContent = "Takma ad 2–24 karakter olmalı.";
+        return;
+      }
+      if (text.length < 3 || text.length > 280) {
+        stat.className = "cmt-stat err";
+        stat.textContent = "Yorum en az 3 karakter olmalı.";
+        return;
+      }
+      const wait = 25 - Math.floor((Date.now() - lastCmtAt) / 1000);
+      if (wait > 0) {
+        stat.className = "cmt-stat err";
+        stat.textContent = `Yeni yorum için ${wait} sn bekle.`;
+        return;
+      }
+      try { localStorage.setItem("yamanx-nick", name); } catch {}
+      sendBtn.disabled = true;
+      stat.className = "cmt-stat";
+      stat.textContent = "Gönderiliyor…";
+      const tid = active.titleId;
+      const myStars = ratingStats(tid).mine || 0;
+      try {
+        const res = await fetch(`${FB_DB}/comments/${tid}.json`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, text, stars: myStars, ts: { ".sv": "timestamp" } })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        lastCmtAt = Date.now();
+        $("c-text").value = "";
+        stat.className = "cmt-stat ok";
+        stat.textContent = "Yorumun eklendi ✓";
+        loadComments(tid);
+      } catch {
+        stat.className = "cmt-stat err";
+        stat.textContent = "Yorum gönderilemedi.";
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+
     // Son sürüm ve yıldız sayısı (GitHub API; başarısız olursa sessizce gizli kalır)
     fetch(`${REPO_API}/releases/latest`).then((r) => r.ok ? r.json() : null).then((d) => {
       if (!d || !d.tag_name) return;
@@ -1155,13 +1425,17 @@
 
     (async function init() {
       try {
-        const [res, hdRes] = await Promise.all([
+        const [res, hdRes, rateRes] = await Promise.all([
           fetch(GIST_URL, { cache: "no-store" }),
-          fetch("./hd-covers.json").catch(() => null)
+          fetch("./hd-covers.json").catch(() => null),
+          fetch(`${FB_DB}/ratings.json`).catch(() => null)
         ]);
         if (!res.ok) throw new Error("HTTP " + res.status);
         if (hdRes && hdRes.ok) {
           try { hdCovers = await hdRes.json(); } catch {}
+        }
+        if (rateRes && rateRes.ok) {
+          try { ratingsDb = (await rateRes.json()) || {}; } catch {}
         }
         all = parse(await res.text());
         qInput.placeholder = `${all.length} oyun arasında ara…`;
