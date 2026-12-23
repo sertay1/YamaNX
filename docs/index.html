@@ -592,9 +592,11 @@
     .rate-del { font-size: 11.5px; font-weight: 700; color: var(--faint); margin-left: 8px; text-decoration: underline; }
     .rate-del:hover { color: var(--red-2); }
     .nav-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; flex: none; }
+    .nav-auth-cta { background: var(--red); color: #fff !important; font-weight: 800; box-shadow: 0 4px 14px rgba(230, 0, 18, 0.36); }
+    .nav-auth-cta:hover { background: var(--red-2); box-shadow: 0 6px 18px rgba(230, 0, 18, 0.48); }
     .mod-pill { background: rgba(230, 0, 18, 0.14); color: var(--red-2); display: none; }
     .mod-pill:hover { background: rgba(230, 0, 18, 0.24); }
-    .notif-btn { position: relative; padding: 0 11px; }
+    .notif-btn { position: relative; padding: 0 11px; display: none; }
     .notif-badge {
       position: absolute; top: 4px; right: 4px; min-width: 17px; height: 17px; padding: 0 4px;
       border-radius: 999px; background: var(--red); color: #fff; font-size: 10.5px; font-weight: 800;
@@ -725,13 +727,18 @@
       .wrap { width: min(1240px, 100% - 28px); }
       .announce { font-size: 12px; padding: 8px 10px; gap: 6px; }
       .announce .txt-long { display: none; }
-      .nav { padding: 12px 0; }
-      .brand-logo { height: 42px; }
-      .nav-bar { padding: 4px; gap: 2px; }
-      .nav-item { padding: 0 10px; height: 36px; }
-      .theme-btn { width: 36px; padding: 0; }
+      .nav { padding: 10px 0; }
+      .brand-logo { height: 36px; }
+      .nav-bar { padding: 3px; gap: 2px; }
+      .nav-item { padding: 0 8px; height: 34px; }
+      .nav-item .stars { display: none !important; }
+      .nav-auth-cta { padding: 0 11px; }
+      .nav-auth-cta .lbl { display: inline !important; font-size: 12px; }
+      .theme-btn { width: 34px; padding: 0; }
+      .notif-btn { padding: 0 8px; }
+      .notif-badge { top: 2px; right: 2px; min-width: 15px; height: 15px; font-size: 9.5px; }
       .hero { min-height: 0; height: auto; }
-      .hero-inner { padding: 126px 0 88px; width: calc(100% - 28px); }
+      .hero-inner { padding: 120px 0 84px; width: calc(100% - 28px); }
       .live { font-size: 12.5px; padding: 6px 7px 6px 12px; margin-bottom: 18px; }
       .hero h1 { font-size: clamp(36px, 10.6vw, 52px); line-height: 0.98; }
       .hero p { margin-top: 20px; font-size: 15px; line-height: 1.55; }
@@ -743,7 +750,7 @@
       .dock-inner { width: calc(100% - 24px); flex-direction: column; align-items: stretch; padding: 6px; gap: 6px; border-radius: 18px; }
       .search { padding: 0 6px 0 10px; }
       .search input { height: 42px; font-size: 16px; }
-      .seg button { flex: 1; padding: 8px 10px; font-size: 12.5px; }
+      .seg button { flex: 1; padding: 8px 6px; font-size: 12px; white-space: nowrap; }
       .kbd { display: none; }
       main { padding-top: 40px; }
       .sec-head { margin-bottom: 14px; }
@@ -768,16 +775,27 @@
       .step { padding: 16px; border-radius: 14px; }
       .step-n { font-size: 28px; }
       .how-btns { width: 100%; }
-      .how-btns a { flex: 1; white-space: nowrap; padding: 0 14px; font-size: 13.5px; justify-content: center; }
-      .faq { margin-top: 56px; }
-      .faq summary { padding: 15px 16px; font-size: 14.5px; }
-      .faq .ans { padding: 0 16px 16px; font-size: 13.5px; }
-      .dev { margin-top: 56px; padding: 26px 18px; border-radius: 22px; }
+      .how-btns a, .how-btns button { flex: 1; white-space: nowrap; padding: 0 14px; height: 44px; font-size: 13.5px; justify-content: center; }
+      .dev { margin-top: 56px; padding: 24px 18px; border-radius: 22px; }
+      .dev-av { width: 54px; height: 54px; border-radius: 15px; }
+      .dev h2 { font-size: 26px; }
       .dev-bio { font-size: 14px; }
+      .dev-stats { gap: 6px; }
+      .dev-stat { font-size: 11.5px; padding: 5px 10px; }
       .dev-links { gap: 8px; }
       .soc { padding: 11px 12px; font-size: 13px; gap: 8px; }
-      footer { margin-top: 56px; padding: 28px 0 calc(36px + env(safe-area-inset-bottom)); }
-      .legal { padding: 14px 16px; font-size: 12.5px; }
+      .comm-bar { margin-top: 16px; padding: 18px 16px; border-radius: 18px; gap: 14px; }
+      .foot-disc-wrap { width: 100%; }
+      .foot-links { display: grid; grid-template-columns: 1fr; gap: 8px; }
+      .disc-btn { justify-content: center; padding: 11px 14px; font-size: 13.5px; }
+      .faq { margin-top: 52px; }
+      .faq summary { padding: 15px 16px; font-size: 14.5px; }
+      .faq .ans { padding: 0 16px 16px; font-size: 13.5px; }
+      footer { margin-top: 48px; padding: 24px 0 calc(36px + env(safe-area-inset-bottom)); }
+      .legal { padding: 16px; font-size: 12.5px; }
+      .legal-head { font-size: 14px; }
+      .legal-pills { gap: 6px; }
+      .legal-pill { font-size: 11px; padding: 4px 8px; }
       .to-top { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); width: 42px; height: 42px; }
       /* Mobilde alttan kayan yerel Bottom Sheet modal */
       .modal { align-items: end; padding: 0; }
@@ -793,13 +811,34 @@
       .tid { font-size: 13.5px; }
       .sheet-actions { margin-top: 16px; }
       .sheet-actions .btn-red { height: 48px; }
-      .mod-kpis { grid-template-columns: repeat(2, 1fr); }
-      .mod-sheet { width: 100%; height: 90dvh; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
-      .acc-sheet, .dl-sheet, .dlg-sheet { padding: 20px 16px calc(22px + env(safe-area-inset-bottom)); }
+      .rate-box { flex-direction: column; align-items: stretch; gap: 10px; padding: 13px 14px; }
+      .rate-pick-wrap { flex-direction: row; align-items: center; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line); }
+      .cmt-in, .mod-search { font-size: 16px; }
+      .cmt-item { padding: 11px 12px; }
+      .cmt-txt, .cmt-acts { padding-left: 0; }
+      .mod-head { margin-bottom: 12px; }
+      .mod-head h2 { font-size: 20px; }
+      .mod-kpis { grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+      .mod-kpi { padding: 9px 6px; text-align: center; border-radius: 11px; }
+      .mod-kpi b { font-size: 18px; }
+      .mod-kpi span { font-size: 10px; }
+      .mod-tools { gap: 8px; margin-bottom: 10px; }
+      .mod-tabs { flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+      .mod-tabs::-webkit-scrollbar { display: none; }
+      .mod-tab { flex: none; white-space: nowrap; padding: 7px 11px; font-size: 12px; }
+      .mod-sheet { width: 100%; height: 92dvh; max-height: 92dvh; padding: 24px 14px calc(18px + env(safe-area-inset-bottom)); }
+      .acc-sheet, .notif-sheet, .ann-popup-sheet, .dl-sheet, .dlg-sheet { padding: 24px 16px calc(22px + env(safe-area-inset-bottom)); }
+      .acc-nick-row { flex-direction: column; }
+      .acc-nick-row .btn-red { width: 100%; }
+      .ann-compose-acts { flex-direction: column; }
+      .ann-compose-acts .btn-red, .ann-compose-acts .mini { width: 100%; justify-content: center; }
+      .dlg-acts { flex-direction: column-reverse; }
+      .dlg-acts .btn-red, .dlg-acts .mini { width: 100%; justify-content: center; }
       .dl-grid { grid-template-columns: 1fr; }
       .mod-search { max-width: none; width: 100%; }
-      .rate-pick-wrap { align-items: flex-start; }
-      .cmt-txt, .cmt-acts { padding-left: 0; }
+      .ban-card { padding: 26px 20px; }
+      .ban-acts { flex-direction: column; }
+      .ban-acts .btn-red, .ban-acts .btn-ghost { width: 100%; justify-content: center; }
     }
     @media (max-width: 350px) {
       .dev-links { grid-template-columns: 1fr; }
@@ -835,13 +874,6 @@
             <span class="lbl">GitHub</span>
             <span class="stars" id="stars">★ <span id="stars-n"></span></span>
           </a>
-          <button class="nav-item mod-pill" id="mod-open" aria-label="Moderasyon Paneli">
-            <span>🛡️</span><span class="lbl">Mod</span>
-          </button>
-          <button class="nav-item" id="auth-btn" aria-label="Hesap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
-            <span class="lbl" id="auth-lbl">Giriş</span>
-          </button>
           <button class="nav-item notif-btn" id="notif-btn" aria-label="Bildirimler" title="Bildirimler">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
             <span class="notif-badge" id="notif-badge"></span>
@@ -849,6 +881,13 @@
           <button class="nav-item theme-btn" id="theme" aria-label="Aydınlık / karanlık mod">
             <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>
             <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+          </button>
+          <button class="nav-item mod-pill" id="mod-open" aria-label="Moderasyon Paneli">
+            <span>🛡️</span><span class="lbl">Mod</span>
+          </button>
+          <button class="nav-item nav-auth-cta" id="auth-btn" aria-label="Giriş Yap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+            <span class="lbl" id="auth-lbl">Giriş Yap</span>
           </button>
         </div>
       </div>
@@ -1143,7 +1182,12 @@
 
           <div class="auth-gate" id="c-auth-gate">
             <button class="google-btn" id="c-google-btn" type="button">
-              <svg viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12S6.7 21.6 12 21.6c6.9 0 9.6-4.9 9.6-7.4 0-.5-.1-.9-.1-1.3H12z"/></svg>
+              <svg viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+              </svg>
               Google ile Giriş Yap (Puanla &amp; Yorum Yaz)
             </button>
             <p class="kvkk">Google girişi yalnızca spam/bot önlemek içindir; e-posta adresiniz veritabanında saklanmaz veya paylaşılmaz. Puan ve yorumunuzu dilediğiniz zaman düzenleyebilir veya silebilirsiniz.</p>
@@ -1211,7 +1255,7 @@
       <div class="mod-head">
         <h2>🔔 Bildirimler</h2>
         <div class="mod-head-acts">
-          <button class="mini" id="notif-clear" type="button" style="display:none">Uyarıları Temizle</button>
+          <button class="mini" id="notif-clear" type="button" style="display:none">Tümünü Temizle</button>
         </div>
       </div>
       <div class="mod-list" id="notif-list"></div>
@@ -1495,17 +1539,21 @@
 
     function updateAuthUI() {
       applyBanWall();
-      const btn = $("auth-btn"), modBtn = $("mod-open");
+      const btn = $("auth-btn"), modBtn = $("mod-open"), notifBtn = $("notif-btn");
       if (currentUser) {
+        btn.classList.remove("nav-auth-cta");
         const label = (userProfile && userProfile.name) ? userProfile.name : "Hesabım";
         const shortLbl = label.length > 14 ? label.slice(0, 14) + "…" : label;
         btn.innerHTML = `<span class="nav-dot"></span><span class="lbl">${esc(shortLbl)}</span>`;
         btn.title = "Hesabım (kullanıcı adı, puanlarım, yorumlarım)";
       } else {
-        btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span class="lbl">Giriş</span>`;
+        btn.classList.add("nav-auth-cta");
+        btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span class="lbl">Giriş Yap</span>`;
         btn.title = "Google ile giriş yap";
       }
       modBtn.style.display = (isAdmin && !isBanned) ? "inline-flex" : "none";
+      if (notifBtn) notifBtn.style.display = (currentUser && !isBanned) ? "inline-flex" : "none";
+      if ((!currentUser || isBanned) && notifModal.classList.contains("open")) closeNotifModal();
       if (active) {
         renderRatingUI(active.titleId);
         renderCommentFormState(active.titleId);
@@ -1606,12 +1654,21 @@
       try { localStorage.setItem(key, String(val || 0)); } catch {}
     }
 
+    function getDismissedSet(key) {
+      try { return new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch { return new Set(); }
+    }
+    function saveDismissedSet(key, set) {
+      try { localStorage.setItem(key, JSON.stringify(Array.from(set).slice(-120))); } catch {}
+    }
+
     function updateNotifBadge() {
       const badge = $("notif-badge");
       if (!badge) return;
       const seenAnn = getSeenTs("yamanx-seen-ann-ts");
-      const unreadNotices = Object.values(myNoticesDb || {}).filter((n) => n && n.reason).length;
-      const unreadAnns = Object.values(announcementsDb || {}).filter((a) => a && a.text && Number(a.ts || 0) > seenAnn).length;
+      const disN = getDismissedSet("yamanx-dis-notices");
+      const disA = getDismissedSet("yamanx-dis-anns");
+      const unreadNotices = Object.entries(myNoticesDb || {}).filter(([id, n]) => n && n.reason && !disN.has(id)).length;
+      const unreadAnns = Object.entries(announcementsDb || {}).filter(([id, a]) => a && a.text && !disA.has(id) && Number(a.ts || 0) > seenAnn).length;
       const total = unreadNotices + unreadAnns;
       badge.textContent = total > 9 ? "9+" : String(total);
       badge.classList.toggle("show", total > 0);
@@ -1619,9 +1676,11 @@
 
     function renderNotifList() {
       const box = $("notif-list"), clearBtn = $("notif-clear");
-      const notices = Object.values(myNoticesDb || {}).filter((n) => n && n.reason).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      const anns = Object.entries(announcementsDb || {}).filter(([, a]) => a && a.text).map(([id, a]) => ({ ...a, id })).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      clearBtn.style.display = notices.length ? "inline-flex" : "none";
+      const disN = getDismissedSet("yamanx-dis-notices");
+      const disA = getDismissedSet("yamanx-dis-anns");
+      const notices = Object.entries(myNoticesDb || {}).filter(([id, n]) => n && n.reason && !disN.has(id)).map(([id, n]) => ({ ...n, id })).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      const anns = Object.entries(announcementsDb || {}).filter(([id, a]) => a && a.text && !disA.has(id)).map(([id, a]) => ({ ...a, id })).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      clearBtn.style.display = (notices.length || anns.length) ? "inline-flex" : "none";
       if (!notices.length && !anns.length) {
         box.innerHTML = `<div class="cmt-empty">Henüz bildirimin yok.</div>`;
         return;
@@ -1633,7 +1692,10 @@
               <span class="cmt-tag ban">⚠️ Moderatör Uyarısı</span>
               ${n.game ? `<span>${esc(n.game)}</span>` : ""}
             </div>
-            <span class="cmt-time">${n.ts ? esc(timeAgo(n.ts)) : ""}</span>
+            <div style="display:flex;align-items:center;gap:8px;flex:none">
+              <span class="cmt-time">${n.ts ? esc(timeAgo(n.ts)) : ""}</span>
+              <button class="cmt-act danger" type="button" data-ndel="notice" data-nid="${esc(n.id)}" title="Bildirimi sil">✕</button>
+            </div>
           </div>
           <div class="notif-body">Yorumun/değerlendirmen yönetici tarafından kaldırıldı.\n<strong>Sebep:</strong> ${esc(n.reason)}</div>
         </div>`).join("");
@@ -1644,7 +1706,10 @@
               <span class="cmt-tag ${a.popup ? "me" : "staff"}">${a.popup ? "📢 Önemli Duyuru" : "🔔 Duyuru"}</span>
               <span class="notif-title">${esc(a.title || "YamaNX Duyurusu")}</span>
             </div>
-            <span class="cmt-time">${a.ts ? esc(timeAgo(a.ts)) : ""}</span>
+            <div style="display:flex;align-items:center;gap:8px;flex:none">
+              <span class="cmt-time">${a.ts ? esc(timeAgo(a.ts)) : ""}</span>
+              <button class="cmt-act danger" type="button" data-ndel="ann" data-nid="${esc(a.id)}" title="Bildirimi sil">✕</button>
+            </div>
           </div>
           <div class="notif-body">${esc(a.text)}</div>
         </div>`).join("");
@@ -1652,7 +1717,7 @@
     }
 
     function openNotifModal() {
-      if (isBanned) return;
+      if (!currentUser || isBanned) return;
       const maxAnnTs = Math.max(0, ...Object.values(announcementsDb || {}).map((a) => Number((a && a.ts) || 0)));
       if (maxAnnTs > getSeenTs("yamanx-seen-ann-ts")) setSeenTs("yamanx-seen-ann-ts", maxAnnTs);
       updateNotifBadge();
@@ -1667,7 +1732,11 @@
 
     function checkPopupAnnouncement() {
       if (isBanned) return;
-      const popups = Object.values(announcementsDb || {}).filter((a) => a && a.popup && a.text).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      const nowMs = Date.now();
+      // 7 günden eski popup duyurular yeni ziyaretçilere otomatik patlamasın (çan listesinde kalır)
+      const popups = Object.values(announcementsDb || {})
+        .filter((a) => a && a.popup && a.text && (!a.ts || (nowMs - Number(a.ts)) <= 7 * 86400000))
+        .sort((a, b) => (b.ts || 0) - (a.ts || 0));
       if (!popups.length) return;
       const latest = popups[0];
       const ts = Number(latest.ts || 0);
@@ -2873,14 +2942,42 @@
     $("notif-close").addEventListener("click", closeNotifModal);
     notifModal.addEventListener("click", (e) => { if (e.target === notifModal) closeNotifModal(); });
     $("notif-clear").addEventListener("click", async () => {
-      if (!currentUser) return;
-      try {
-        await fbReq(`/notices/${currentUser.uid}.json`, "DELETE");
-        myNoticesDb = {};
-        updateNotifBadge();
-        renderNotifList();
-        showToast("Uyarılar temizlendi ✓", "ok");
-      } catch { showToast("Temizlenemedi.", "err"); }
+      const disA = getDismissedSet("yamanx-dis-anns");
+      for (const id of Object.keys(announcementsDb || {})) disA.add(id);
+      saveDismissedSet("yamanx-dis-anns", disA);
+      saveDismissedSet("yamanx-dis-notices", new Set());
+      if (currentUser && Object.keys(myNoticesDb || {}).length) {
+        try {
+          await fbReq(`/notices/${currentUser.uid}.json`, "DELETE");
+          myNoticesDb = {};
+        } catch {}
+      }
+      updateNotifBadge();
+      renderNotifList();
+      showToast("Tüm bildirimler temizlendi ✓", "ok");
+    });
+    $("notif-list").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-ndel]");
+      if (!btn) return;
+      const { ndel, nid } = btn.dataset;
+      if (ndel === "ann") {
+        const disA = getDismissedSet("yamanx-dis-anns");
+        disA.add(nid);
+        saveDismissedSet("yamanx-dis-anns", disA);
+      } else if (ndel === "notice") {
+        const disN = getDismissedSet("yamanx-dis-notices");
+        disN.add(nid);
+        const remaining = Object.keys(myNoticesDb || {}).filter((k) => !disN.has(k));
+        if (!remaining.length && currentUser) {
+          await fbReq(`/notices/${currentUser.uid}.json`, "DELETE").catch(() => {});
+          myNoticesDb = {};
+          saveDismissedSet("yamanx-dis-notices", new Set());
+        } else {
+          saveDismissedSet("yamanx-dis-notices", disN);
+        }
+      }
+      updateNotifBadge();
+      renderNotifList();
     });
     $("ann-p-close").addEventListener("click", closeAnnModal);
     $("ann-p-ok").addEventListener("click", closeAnnModal);
