@@ -311,6 +311,7 @@
     .card:hover .card-cover img { transform: scale(1.06); }
     .card:hover .card-cover::after { transform: translateX(130%); }
     .note-dot { position: absolute; top: 10px; right: 10px; padding: 3px 8px; border-radius: 7px; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(6px); color: #F5C25A; font-size: 11px; font-weight: 800; }
+    .rate-badge { position: absolute; bottom: 8px; left: 8px; z-index: 2; padding: 3px 8px; border-radius: 7px; background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(6px); color: var(--gold); font-size: 11.5px; font-weight: 800; letter-spacing: .01em; box-shadow: inset 0 0 0 1px rgba(245, 194, 90, 0.28); }
     .card-name { margin-top: 12px; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .card-meta { display: flex; gap: 8px; align-items: center; margin-top: 3px; font-size: 13px; color: var(--faint); min-width: 0; }
     .card-meta span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -457,14 +458,21 @@
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
       padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
     }
-    .rate-summary { display: flex; align-items: baseline; gap: 8px; }
-    .rate-score { font-family: var(--display); font-size: 24px; font-weight: 800; color: var(--gold); line-height: 1; }
-    .rate-cnt { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+    .rate-summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .rate-score { font-family: var(--display); font-size: 26px; font-weight: 800; color: var(--gold); line-height: 1; }
+    .rate-score small { font-size: 13px; color: var(--faint); font-weight: 700; }
+    .rate-avg-col { display: flex; flex-direction: column; gap: 2px; }
+    .avg-stars { position: relative; display: inline-block; font-size: 13.5px; letter-spacing: 1px; line-height: 1; color: var(--line-2); width: fit-content; }
+    .avg-stars-fill { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; color: var(--gold); }
+    .rate-cnt { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .rate-pick-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+    .rate-pick-lbl { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
     .stars-pick { display: flex; gap: 2px; }
-    .star-btn { font-size: 24px; line-height: 1; padding: 4px; color: var(--line-2); transition: color .15s, transform .15s; }
+    .star-btn { font-size: 24px; line-height: 1; padding: 3px 4px; color: var(--line-2); transition: color .15s, transform .15s; }
     .star-btn.lit, .star-btn.hov { color: var(--gold); }
     .star-btn:hover { transform: scale(1.16); }
     .rate-msg { width: 100%; font-size: 12px; color: var(--muted); display: none; }
+    .rate-msg.info { color: var(--faint); display: block; }
     .rate-msg.ok { color: #22C55E; display: block; }
     .rate-msg.err { color: var(--red-2); display: block; }
 
@@ -472,6 +480,10 @@
     .cmt-head h3 { font-size: 14px; font-weight: 800; letter-spacing: .02em; }
     .cmt-head span { font-size: 12px; color: var(--faint); font-weight: 700; }
     .cmt-form { display: grid; gap: 8px; }
+    .cmt-as { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+    .cmt-as strong { color: var(--text); }
+    .cmt-as button { font-size: 12px; font-weight: 700; color: var(--red-2); }
+    .cmt-as button:hover { text-decoration: underline; }
     .cmt-row { display: flex; gap: 8px; }
     .cmt-in {
       width: 100%; padding: 10px 12px; border-radius: 12px;
@@ -495,6 +507,9 @@
     .cmt-stars { color: var(--gold); font-size: 11.5px; letter-spacing: 1px; }
     .cmt-tag { padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 800; background: var(--surface-2); color: var(--muted); }
     .cmt-tag.me { background: rgba(230, 0, 18, 0.14); color: var(--red-2); }
+    .cmt-tag.dev { background: rgba(245, 194, 90, 0.16); color: var(--gold); }
+    .cmt-tag.ok { background: rgba(34, 197, 94, 0.14); color: #22C55E; }
+    .cmt-tag.ban { background: rgba(255, 51, 71, 0.16); color: var(--red-2); }
     .cmt-time { font-size: 11.5px; color: var(--faint); flex: none; }
     .cmt-txt { font-size: 13.5px; color: var(--soft); line-height: 1.5; word-break: break-word; white-space: pre-wrap; }
     .cmt-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -518,16 +533,59 @@
     .nav-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; flex: none; }
     .mod-pill { background: rgba(230, 0, 18, 0.14); color: var(--red-2); display: none; }
     .mod-pill:hover { background: rgba(230, 0, 18, 0.24); }
-    .mod-sheet { padding: 24px 26px 26px; }
-    .mod-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding-right: 40px; }
+
+    /* ---------- HESABIM & PRO MOD PANEL ---------- */
+    .mod-sheet { padding: 24px 26px 26px; width: min(860px, 100%); }
+    .acc-sheet { padding: 24px 26px 26px; width: min(600px, 100%); }
+    .mod-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding-right: 44px; flex-wrap: wrap; }
     .mod-head h2 { font-family: var(--display); font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
-    .mod-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
-    .mod-tab { padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 800; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+    .mod-head-acts { display: flex; gap: 8px; align-items: center; }
+    .mod-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+    .mod-kpi { padding: 12px 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+    .mod-kpi b { display: block; font-family: var(--display); font-size: 22px; font-weight: 800; line-height: 1.1; }
+    .mod-kpi span { font-size: 11.5px; font-weight: 700; color: var(--faint); }
+    .mod-kpi.red b { color: var(--red-2); }
+    .mod-kpi.gold b { color: var(--gold); }
+    .mod-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .mod-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mod-tab { padding: 7px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 800; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
     .mod-tab.on { background: var(--red); border-color: var(--red); color: #fff; }
-    .mod-list { display: grid; gap: 10px; max-height: 55vh; overflow-y: auto; }
+    .mod-search { flex: 1; min-width: 190px; max-width: 280px; padding: 8px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line-2); color: var(--text); font: 600 13px "Manrope", sans-serif; outline: none; }
+    .mod-search:focus { border-color: var(--red-2); }
+    .mod-list { display: grid; gap: 10px; max-height: 52vh; overflow-y: auto; }
     .mod-game { font-size: 12px; font-weight: 800; color: var(--red-2); cursor: pointer; margin-bottom: 4px; display: inline-block; }
     .mod-game:hover { text-decoration: underline; }
-    .mod-uid { font: 600 11.5px "JetBrains Mono", monospace; color: var(--faint); word-break: break-all; }
+    .mod-uid { font: 600 11px "JetBrains Mono", monospace; color: var(--faint); word-break: break-all; cursor: pointer; }
+    .mod-uid:hover { color: var(--text); }
+    .acc-profile { padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); margin-bottom: 16px; }
+    .acc-profile-lbl { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin-bottom: 8px; }
+    .acc-nick-row { display: flex; gap: 8px; }
+    .acc-nick-row .btn-red { height: 42px; padding: 0 18px; font-size: 13.5px; flex: none; }
+    .acc-hint { margin-top: 7px; font-size: 12px; color: var(--faint); }
+    .acc-hint.ok { color: #22C55E; }
+    .acc-hint.err { color: var(--red-2); }
+
+    /* ---------- BAN EKRANI ---------- */
+    body.banned-lock .top, body.banned-lock header.hero, body.banned-lock .dock,
+    body.banned-lock main, body.banned-lock footer, body.banned-lock .to-top,
+    body.banned-lock .modal { display: none !important; }
+    .ban-wall {
+      position: fixed; inset: 0; z-index: 9999; display: none; place-items: center; padding: 24px;
+      background: radial-gradient(circle at 50% 25%, rgba(230, 0, 18, 0.22), var(--bg) 62%);
+    }
+    .ban-wall.show { display: grid; }
+    .ban-card {
+      width: min(480px, 100%); padding: 34px 28px; border-radius: 26px; text-align: center;
+      background: var(--surface); border: 1px solid rgba(255, 51, 71, 0.4);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.55);
+    }
+    .ban-ico { width: 62px; height: 62px; margin: 0 auto 16px; border-radius: 18px; display: grid; place-items: center; font-size: 30px; background: rgba(230, 0, 18, 0.14); border: 1px solid rgba(255, 51, 71, 0.35); }
+    .ban-card h1 { font-family: var(--display); font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+    .ban-card p { margin-top: 10px; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+    .ban-meta { margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); text-align: left; font-size: 13px; color: var(--soft); display: grid; gap: 4px; }
+    .ban-meta b { color: var(--text); }
+    .ban-acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 20px; }
+    .ban-acts .btn-red, .ban-acts .btn-ghost { height: 44px; padding: 0 18px; font-size: 14px; }
 
     @media (max-width: 860px) {
       .steps { grid-template-columns: 1fr; }
@@ -608,6 +666,10 @@
       .tid { font-size: 13.5px; }
       .sheet-actions { margin-top: 16px; }
       .sheet-actions .btn-red { height: 48px; }
+      .mod-kpis { grid-template-columns: repeat(2, 1fr); }
+      .mod-sheet, .acc-sheet { padding: 20px 16px calc(22px + env(safe-area-inset-bottom)); }
+      .mod-search { max-width: none; width: 100%; }
+      .rate-pick-wrap { align-items: flex-start; }
     }
     @media (max-width: 350px) {
       .dev-links { grid-template-columns: 1fr; }
@@ -885,15 +947,21 @@
         <div class="community">
           <div class="rate-box">
             <div class="rate-summary">
-              <span class="rate-score" id="r-avg">—</span>
-              <span class="rate-cnt" id="r-cnt">Henüz puanlanmadı</span>
+              <div class="rate-score" id="r-avg">—</div>
+              <div class="rate-avg-col">
+                <div class="avg-stars" aria-hidden="true">★★★★★<span class="avg-stars-fill" id="r-avg-fill" style="width:0%">★★★★★</span></div>
+                <span class="rate-cnt" id="r-cnt">Henüz puanlanmadı</span>
+              </div>
             </div>
-            <div class="stars-pick" id="r-stars" role="radiogroup" aria-label="Yama puanı ver">
-              <button class="star-btn" data-star="1" aria-label="1 yıldız">★</button>
-              <button class="star-btn" data-star="2" aria-label="2 yıldız">★</button>
-              <button class="star-btn" data-star="3" aria-label="3 yıldız">★</button>
-              <button class="star-btn" data-star="4" aria-label="4 yıldız">★</button>
-              <button class="star-btn" data-star="5" aria-label="5 yıldız">★</button>
+            <div class="rate-pick-wrap">
+              <span class="rate-pick-lbl">Puanın</span>
+              <div class="stars-pick" id="r-stars" role="radiogroup" aria-label="Yama puanı ver">
+                <button class="star-btn" data-star="1" aria-label="1 yıldız">★</button>
+                <button class="star-btn" data-star="2" aria-label="2 yıldız">★</button>
+                <button class="star-btn" data-star="3" aria-label="3 yıldız">★</button>
+                <button class="star-btn" data-star="4" aria-label="4 yıldız">★</button>
+                <button class="star-btn" data-star="5" aria-label="5 yıldız">★</button>
+              </div>
             </div>
             <div class="rate-msg" id="r-msg"></div>
           </div>
@@ -911,12 +979,20 @@
             <p class="kvkk">Google girişi yalnızca spam/bot önlemek içindir; e-posta adresiniz veritabanında saklanmaz veya paylaşılmaz. Puan ve yorumunuzu dilediğiniz zaman düzenleyebilir veya silebilirsiniz.</p>
           </div>
 
-          <div class="auth-gate" id="c-banned-box" style="display:none">
-            <p style="color:var(--red-2);font-weight:700;font-size:13.5px">Hesabın yönetici tarafından kısıtlandığı için puan veya yorum gönderemezsin.</p>
+          <div class="auth-gate" id="c-nick-gate" style="display:none">
+            <p style="font-size:13px;font-weight:700;margin-bottom:10px">Yorum yazmak için tek seferlik kullanıcı adını belirle:</p>
+            <div class="acc-nick-row">
+              <input class="cmt-in" id="c-nick-in" type="text" maxlength="24" placeholder="Kullanıcı adın (2–24 karakter)" autocomplete="nickname">
+              <button class="btn-red" id="c-nick-save" type="button">Kaydet</button>
+            </div>
+            <p class="acc-hint err" id="c-nick-err"></p>
           </div>
 
           <form class="cmt-form" id="c-form" style="display:none">
-            <input class="cmt-in" id="c-name" type="text" maxlength="24" placeholder="Takma adın (2–24 karakter)" autocomplete="nickname">
+            <div class="cmt-as">
+              <span><strong id="c-as-name"></strong> olarak yorum yazıyorsun</span>
+              <button id="c-as-change" type="button">Değiştir</button>
+            </div>
             <textarea class="cmt-in" id="c-text" maxlength="280" placeholder="Yama kalitesi, uyumlu sürüm veya deneyimin hakkında kısa yorum yaz…"></textarea>
             <div class="cmt-foot">
               <span class="cmt-stat" id="c-stat">0 / 280</span>
@@ -932,18 +1008,76 @@
     </div>
   </div>
 
-  <!-- Yönetici Moderasyon Paneli (Yalnızca Firebase /admins/<uid> == true için çalışır) -->
+  <!-- Hesabım Modalı (Kullanıcı Adı + Tüm Puanlarım & Yorumlarım) -->
+  <div class="modal" id="acc-modal" role="dialog" aria-modal="true" aria-label="Hesabım">
+    <div class="sheet acc-sheet">
+      <button class="x" id="acc-close" aria-label="Kapat">✕</button>
+      <div class="mod-head">
+        <h2>Hesabım</h2>
+        <div class="mod-head-acts">
+          <button class="mini" id="acc-logout" type="button">Çıkış Yap</button>
+        </div>
+      </div>
+      <div class="acc-profile">
+        <div class="acc-profile-lbl">Kullanıcı Adın (tüm yorumlarında otomatik kullanılır)</div>
+        <div class="acc-nick-row">
+          <input class="cmt-in" id="acc-nick-in" type="text" maxlength="24" placeholder="Kullanıcı adını belirle (2–24 karakter)" autocomplete="nickname">
+          <button class="btn-red" id="acc-nick-save" type="button">Kaydet</button>
+        </div>
+        <div class="acc-hint" id="acc-nick-hint">Bir kez kaydetmen yeterli; her cihazda otomatik hatırlanır.</div>
+      </div>
+      <div class="mod-tabs" id="acc-tabs" style="margin-bottom:12px">
+        <button class="mod-tab on" data-atab="ratings">★ Puanlarım (<span id="acc-tab-r-cnt">0</span>)</button>
+        <button class="mod-tab" data-atab="comments">💬 Yorumlarım (<span id="acc-tab-c-cnt">0</span>)</button>
+      </div>
+      <div class="mod-list" id="acc-list"></div>
+    </div>
+  </div>
+
+  <!-- Yönetici Moderasyon Paneli (Firebase /admins/<uid> == true; APK/EXE ile ortak şema) -->
   <div class="modal" id="mod-modal" role="dialog" aria-modal="true" aria-label="Moderasyon Paneli">
     <div class="sheet mod-sheet">
       <button class="x" id="mod-close" aria-label="Kapat">✕</button>
       <div class="mod-head">
-        <h2>🛡️ Moderasyon</h2>
+        <h2>🛡️ YamaNX Moderasyon</h2>
+        <div class="mod-head-acts">
+          <button class="mini" id="mod-refresh" type="button">↻ Yenile</button>
+        </div>
       </div>
-      <div class="mod-tabs" id="mod-tabs">
-        <button class="mod-tab on" data-mtab="comments">Son Yorumlar</button>
-        <button class="mod-tab" data-mtab="banned">Banlı Hesaplar</button>
+      <div class="mod-kpis">
+        <div class="mod-kpi"><b id="mod-kpi-cmts">—</b><span>Toplam Yorum</span></div>
+        <div class="mod-kpi gold"><b id="mod-kpi-rates">—</b><span>Toplam Puan</span></div>
+        <div class="mod-kpi"><b id="mod-kpi-users">—</b><span>Kullanıcı</span></div>
+        <div class="mod-kpi red"><b id="mod-kpi-bans">—</b><span>Banlı Hesap</span></div>
+      </div>
+      <div class="mod-tools">
+        <div class="mod-tabs" id="mod-tabs">
+          <button class="mod-tab on" data-mtab="comments">💬 Yorumlar</button>
+          <button class="mod-tab" data-mtab="users">👥 Kullanıcılar</button>
+          <button class="mod-tab" data-mtab="banned">🚫 Banlılar</button>
+          <button class="mod-tab" data-mtab="logs">📋 İşlem Kaydı</button>
+        </div>
+        <input class="mod-search" id="mod-search" type="text" placeholder="Kullanıcı, oyun, yorum veya UID ara…" autocomplete="off">
       </div>
       <div class="mod-list" id="mod-list"></div>
+    </div>
+  </div>
+
+  <!-- Banlı Kullanıcı Erişim Engeli -->
+  <div class="ban-wall" id="ban-wall" role="alertdialog" aria-modal="true" aria-label="Erişim Kısıtlandı">
+    <div class="ban-card">
+      <div class="ban-ico">🚫</div>
+      <h1>Erişimin Kısıtlandı</h1>
+      <p>Bu Google hesabı topluluk kurallarını ihlal ettiği için YamaNX üzerinden kalıcı olarak uzaklaştırıldı.</p>
+      <div class="ban-meta">
+        <div><b>Sebep:</b> <span id="ban-reason">Kural ihlali</span></div>
+        <div><b>Tarih:</b> <span id="ban-date">—</span></div>
+        <div><b>Hesap Kodu:</b> <span class="mod-uid" id="ban-uid"></span></div>
+      </div>
+      <div class="ban-acts">
+        <a class="btn-ghost" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">Discord İtiraz</a>
+        <button class="btn-red" id="ban-logout" type="button">Hesaptan Çıkış Yap</button>
+      </div>
     </div>
   </div>
 
@@ -975,11 +1109,19 @@
     const qInput = $("q"), clearBtn = $("clear"), seg = $("seg");
     const grid = $("grid"), rail = $("rail"), fresh = $("fresh"), count = $("count"), gridTitle = $("grid-title");
     const moreWrap = $("more-wrap"), moreBtn = $("more-btn");
-    const modal = $("modal"), modModal = $("mod-modal"), topBtn = $("top");
+    const modal = $("modal"), accModal = $("acc-modal"), modModal = $("mod-modal"), topBtn = $("top");
 
     let all = [], list = [], shown = 0, query = "", sort = "az", active = null, hdCovers = {};
-    let ratingsDb = {}, currentComments = {}, currentUser = null, isAdmin = false, isBanned = false;
-    let isEditingMine = false, activeModTab = "comments";
+    let ratingsDb = {}, currentComments = {}, currentUser = null, isAdmin = false, isBanned = false, banInfo = null;
+    let userProfile = null, myUserComments = {}, lastCommentAt = 0;
+    let isEditingMine = false, activeAccTab = "ratings", activeModTab = "comments", modQuery = "", modCache = null;
+
+    const RESERVED_WORDS = ["sertay", "yamanx", "admin", "moderat", "yonetici", "yönetici"];
+    function isReservedNick(name) {
+      if (isAdmin) return false;
+      const low = String(name || "").toLowerCase();
+      return RESERVED_WORDS.some((w) => low.includes(w));
+    }
 
     async function fbToken() {
       return currentUser ? await currentUser.getIdToken() : null;
@@ -999,6 +1141,31 @@
       return method === "DELETE" ? null : res.json();
     }
 
+    function applyBanWall() {
+      if (isBanned) {
+        $("ban-reason").textContent = (banInfo && banInfo.reason) || "Topluluk kuralları ihlali";
+        $("ban-date").textContent = (banInfo && banInfo.ts) ? new Date(banInfo.ts).toLocaleString("tr-TR") : "—";
+        $("ban-uid").textContent = currentUser ? currentUser.uid : "";
+        document.body.classList.add("banned-lock");
+        $("ban-wall").classList.add("show");
+      } else {
+        document.body.classList.remove("banned-lock");
+        $("ban-wall").classList.remove("show");
+      }
+    }
+
+    async function recheckBan() {
+      if (!currentUser) return false;
+      const ban = await fbReq(`/banned/${currentUser.uid}.json`).catch(() => null);
+      if (ban) {
+        isBanned = true;
+        banInfo = ban;
+        applyBanWall();
+        return true;
+      }
+      return false;
+    }
+
     async function doGoogleSignIn() {
       try {
         await signInWithPopup(fbAuth, googleProvider);
@@ -1012,16 +1179,36 @@
       }
     }
 
+    async function saveNickname(rawName) {
+      if (!currentUser || isBanned) throw new Error("Giriş gerekli.");
+      const name = String(rawName || "").trim();
+      if (name.length < 2 || name.length > 24) throw new Error("Kullanıcı adı 2–24 karakter olmalı.");
+      if (isReservedNick(name)) throw new Error("Bu kullanıcı adı yöneticiye ayrılmıştır.");
+      const uid = currentUser.uid;
+      if (userProfile && userProfile.createdAt) {
+        if (!isAdmin) throw new Error("Kullanıcı adı yalnızca bir kez belirlenebilir.");
+        await renameUser(uid, userProfile.name, name);
+        return name;
+      }
+      await fbReq(`/profiles/${uid}.json`, "PUT", { name, createdAt: { ".sv": "timestamp" } });
+      userProfile = { name, createdAt: Date.now() };
+      updateAuthUI();
+      return name;
+    }
+
     function updateAuthUI() {
+      applyBanWall();
       const btn = $("auth-btn"), modBtn = $("mod-open");
       if (currentUser) {
-        btn.innerHTML = `<span class="nav-dot"></span><span class="lbl">Çıkış</span>`;
-        btn.title = "Google hesabından çıkış yap";
+        const label = (userProfile && userProfile.name) ? userProfile.name : "Hesabım";
+        const shortLbl = label.length > 14 ? label.slice(0, 14) + "…" : label;
+        btn.innerHTML = `<span class="nav-dot"></span><span class="lbl">${esc(shortLbl)}</span>`;
+        btn.title = "Hesabım (kullanıcı adı, puanlarım, yorumlarım)";
       } else {
         btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span class="lbl">Giriş</span>`;
         btn.title = "Google ile giriş yap";
       }
-      modBtn.style.display = isAdmin ? "inline-flex" : "none";
+      modBtn.style.display = (isAdmin && !isBanned) ? "inline-flex" : "none";
       if (active) {
         renderRatingUI(active.titleId);
         renderCommentFormState(active.titleId);
@@ -1030,20 +1217,31 @@
     }
 
     onAuthStateChanged(fbAuth, async (user) => {
+      const wasLoggedOut = !currentUser;
       currentUser = user;
       isAdmin = false;
       isBanned = false;
+      banInfo = null;
+      userProfile = null;
+      myUserComments = {};
       if (user) {
         try {
-          const [adm, ban] = await Promise.all([
+          const [adm, ban, prof] = await Promise.all([
             fbReq(`/admins/${user.uid}.json`).catch(() => null),
-            fbReq(`/banned/${user.uid}.json`).catch(() => null)
+            fbReq(`/banned/${user.uid}.json`).catch(() => null),
+            fbReq(`/profiles/${user.uid}.json`).catch(() => null)
           ]);
           isAdmin = adm === true;
           isBanned = Boolean(ban);
+          banInfo = (ban && typeof ban === "object") ? ban : null;
+          userProfile = (prof && typeof prof === "object" && prof.name) ? prof : null;
         } catch {}
       }
       updateAuthUI();
+      // İlk kez giriş yapan ve kullanıcı adı olmayan kişiye 1 kez profil kurulumu aç
+      if (user && !isBanned && !userProfile && wasLoggedOut && !active) {
+        openAccModal(true);
+      }
     });
 
     function ratingStats(tid) {
@@ -1127,15 +1325,18 @@
 
     function renderRail() {
       const latest = all.slice(-15).reverse();
-      rail.innerHTML = latest.map((p) => `
+      rail.innerHTML = latest.map((p) => {
+        const st = ratingStats(p.titleId);
+        return `
         <div class="poster" data-tid="${p.titleId}">
           ${coverImg(p)}
           <span class="tag-new">YENİ</span>
           <div class="poster-info">
             <div class="poster-name">${esc(p.name)}</div>
-            <div class="poster-meta">${esc(p.author)}${p.size !== "—" ? " · " + esc(p.size) : ""}</div>
+            <div class="poster-meta">${esc(p.author)}${p.size !== "—" ? " · " + esc(p.size) : ""}${st.count ? ` · ★ ${st.avg.toFixed(1)}` : ""}</div>
           </div>
-        </div>`).join("");
+        </div>`;
+      }).join("");
       const hot = latest.slice(0, 6);
       if (hot.length) {
         let hi = 0;
@@ -1161,12 +1362,13 @@
             <div class="ph">${esc(p.name)}</div>
             ${coverImg(p)}
             ${p.note ? '<span class="note-dot">NOT</span>' : ""}
+            ${st.count ? `<span class="rate-badge">★ ${st.avg.toFixed(1)}</span>` : ""}
           </div>
           <div class="card-name" title="${esc(p.name)}">${esc(p.name)}</div>
           <div class="card-meta">
             <span>${esc(p.author)}</span>
             ${p.size !== "—" ? `<i class="dot"></i><span class="sz">${esc(p.size)}</span>` : ""}
-            ${st.count ? `<i class="dot"></i><span class="card-rate">★ ${st.avg.toFixed(1)}</span>` : ""}
+            ${st.count ? `<i class="dot"></i><span class="card-rate">★ ${st.avg.toFixed(1)} (${st.count})</span>` : ""}
           </div>
         </article>`;
     }
@@ -1255,7 +1457,8 @@
 
     function renderRatingUI(tid) {
       const st = ratingStats(tid);
-      $("r-avg").textContent = st.count ? `★ ${st.avg.toFixed(1)}` : "★ —";
+      $("r-avg").innerHTML = st.count ? `${st.avg.toFixed(1)} <small>/ 5</small>` : "—";
+      $("r-avg-fill").style.width = `${st.count ? (st.avg / 5) * 100 : 0}%`;
       $("r-cnt").textContent = st.count ? `${st.count} değerlendirme` : "Henüz puanlanmadı";
       paintStars(st.mine);
       const msg = $("r-msg");
@@ -1263,7 +1466,7 @@
       msg.style.display = "";
       if (!currentUser) {
         msg.textContent = "Puan vermek için Google ile giriş yap.";
-        msg.style.display = "block";
+        msg.classList.add("info");
       } else if (isBanned) {
         msg.textContent = "Hesabın kısıtlı.";
         msg.classList.add("err");
@@ -1271,7 +1474,8 @@
         msg.innerHTML = `Bu yamaya ${st.mine} ★ verdin. <button class="rate-del" id="r-del" type="button">Puanı Sil</button>`;
         msg.classList.add("ok");
       } else {
-        msg.textContent = "";
+        msg.textContent = "Yorum yazmadan doğrudan yıldızlara tıklayarak puan verebilirsin.";
+        msg.classList.add("info");
       }
     }
 
@@ -1292,40 +1496,53 @@
         if (!ratingsDb[tid]) ratingsDb[tid] = {};
         ratingsDb[tid][currentUser.uid] = stars;
         renderRatingUI(tid);
+        renderCommentList(tid);
         refreshCard(tid);
       } catch {
+        if (await recheckBan()) return;
         msg.textContent = "Puan kaydedilemedi (yetki veya bağlantı hatası).";
         msg.className = "rate-msg err";
       }
     }
 
-    async function deleteMyRating() {
-      if (!active || !currentUser) return;
-      const tid = active.titleId;
+    async function deleteMyRating(targetTid) {
+      const tid = targetTid || (active && active.titleId);
+      if (!tid || !currentUser) return;
       try {
         await fbReq(`/ratings/${tid}/${currentUser.uid}.json`, "DELETE");
         if (ratingsDb[tid]) delete ratingsDb[tid][currentUser.uid];
-        renderRatingUI(tid);
+        if (active && active.titleId === tid) {
+          renderRatingUI(tid);
+          renderCommentList(tid);
+        }
         refreshCard(tid);
+        if (accModal.classList.contains("open")) renderAccPanel();
       } catch {}
     }
 
     function renderCommentFormState(tid) {
-      const gate = $("c-auth-gate"), bannedBox = $("c-banned-box"), form = $("c-form"), cancelBtn = $("c-cancel-edit");
+      const gate = $("c-auth-gate"), nickGate = $("c-nick-gate"), form = $("c-form"), cancelBtn = $("c-cancel-edit");
       if (!currentUser) {
         gate.style.display = "block";
-        bannedBox.style.display = "none";
+        nickGate.style.display = "none";
         form.style.display = "none";
         return;
       }
       gate.style.display = "none";
       if (isBanned) {
-        bannedBox.style.display = "block";
+        nickGate.style.display = "none";
         form.style.display = "none";
         return;
       }
-      bannedBox.style.display = "none";
       const mine = currentComments[currentUser.uid];
+      if (!userProfile || !userProfile.name) {
+        nickGate.style.display = "block";
+        form.style.display = "none";
+        return;
+      }
+      nickGate.style.display = "none";
+      $("c-as-name").textContent = userProfile.name;
+      $("c-as-change").style.display = isAdmin ? "inline" : "none";
       if (mine && !isEditingMine) {
         form.style.display = "none";
       } else {
@@ -1348,14 +1565,16 @@
       listEl.innerHTML = entries.map(([uid, c]) => {
         const isMine = currentUser && currentUser.uid === uid;
         const canAdmin = isAdmin && !isMine;
+        const liveStars = (ratingsDb[tid] && Number(ratingsDb[tid][uid])) || Number(c.stars) || 0;
         return `
           <div class="cmt-item ${isMine ? "mine" : ""}">
             <div class="cmt-top">
               <div class="cmt-who">
                 <span>${esc(c.name || "Oyuncu")}</span>
+                ${c.dev ? '<span class="cmt-tag dev">Geliştirici</span>' : ""}
                 ${isMine ? '<span class="cmt-tag me">Sen</span>' : ""}
                 ${c.edited ? '<span class="cmt-tag">düzenlendi</span>' : ""}
-                ${c.stars >= 1 && c.stars <= 5 ? `<span class="cmt-stars">${"★".repeat(c.stars)}</span>` : ""}
+                ${liveStars >= 1 && liveStars <= 5 ? `<span class="cmt-stars">${"★".repeat(liveStars)}</span>` : ""}
               </div>
               <span class="cmt-time">${esc(timeAgo(c.ts))}</span>
             </div>
@@ -1363,7 +1582,7 @@
             ${(isMine || canAdmin) ? `
               <div class="cmt-acts">
                 ${isMine ? `<button class="cmt-act" data-act="edit" data-uid="${esc(uid)}">✎ Düzenle</button>` : ""}
-                <button class="cmt-act danger" data-act="del" data-uid="${esc(uid)}" data-tid="${esc(tid)}">🗑 Sil</button>
+                <button class="cmt-act danger" data-act="del" data-uid="${esc(uid)}" data-tid="${esc(tid)}" data-name="${esc(c.name || "Oyuncu")}">🗑 Sil</button>
                 ${canAdmin ? `<button class="cmt-act danger" data-act="ban" data-uid="${esc(uid)}" data-tid="${esc(tid)}" data-name="${esc(c.name || "Oyuncu")}">🚫 Banla</button>` : ""}
               </div>` : ""}
           </div>`;
@@ -1390,8 +1609,31 @@
       }
     }
 
-    async function deleteComment(tid, uid) {
-      await fbReq(`/comments/${tid}/${uid}.json`, "DELETE");
+    async function logModAction(action, targetUid, targetName, tid = "", detail = "") {
+      if (!isAdmin || !currentUser) return;
+      const entry = {
+        action,
+        targetUid: String(targetUid || "").slice(0, 128),
+        targetName: String(targetName || "Bilinmiyor").slice(0, 40),
+        by: currentUser.uid,
+        ts: { ".sv": "timestamp" }
+      };
+      if (tid && /^[0-9A-F]{16}$/.test(tid)) entry.tid = tid;
+      if (detail) entry.detail = String(detail).slice(0, 160);
+      await fbReq("/modLogs.json", "POST", entry).catch(() => {});
+    }
+
+    async function deleteComment(tid, uid, targetName = "") {
+      const patch = {
+        [`comments/${tid}/${uid}`]: null,
+        [`userComments/${uid}/${tid}`]: null
+      };
+      await fbReq("/.json", "PATCH", patch);
+      if (isAdmin && currentUser && uid !== currentUser.uid) {
+        const game = byTid(tid);
+        await logModAction("delete_comment", uid, targetName || "Oyuncu", tid, game ? game.name : tid);
+      }
+      if (currentUser && currentUser.uid === uid) delete myUserComments[tid];
       if (active && active.titleId === tid) {
         delete currentComments[uid];
         if (currentUser && currentUser.uid === uid) isEditingMine = false;
@@ -1400,96 +1642,381 @@
       }
     }
 
-    async function banUser(uid, name, tid) {
-      await fbReq(`/banned/${uid}.json`, "PUT", { name: name || "Bilinmiyor", ts: Date.now() });
-      if (tid) {
-        await fbReq(`/comments/${tid}/${uid}.json`, "DELETE").catch(() => {});
-        await fbReq(`/ratings/${tid}/${uid}.json`, "DELETE").catch(() => {});
-        if (ratingsDb[tid]) delete ratingsDb[tid][uid];
-        refreshCard(tid);
-        if (active && active.titleId === tid) {
-          delete currentComments[uid];
-          renderRatingUI(tid);
-          renderCommentList(tid);
+    async function banUser(uid, name, reason = "Kural ihlali") {
+      const safeName = String(name || "Bilinmiyor").trim().slice(0, 24) || "Bilinmiyor";
+      const safeReason = String(reason || "Kural ihlali").trim().slice(0, 120) || "Kural ihlali";
+      const [allCmts, allRates] = await Promise.all([
+        fbReq("/comments.json").catch(() => ({})),
+        fbReq("/ratings.json").catch(() => ({}))
+      ]);
+      const patch = {
+        [`banned/${uid}`]: { name: safeName, reason: safeReason, ts: { ".sv": "timestamp" }, by: currentUser.uid },
+        [`userComments/${uid}`]: null
+      };
+      let delCmts = 0, delRates = 0;
+      const touchedTids = new Set();
+      for (const [t, byU] of Object.entries(allCmts || {})) {
+        if (byU && byU[uid] !== undefined) {
+          patch[`comments/${t}/${uid}`] = null;
+          delCmts++;
+          touchedTids.add(t);
         }
+      }
+      for (const [t, byU] of Object.entries(allRates || {})) {
+        if (byU && byU[uid] !== undefined) {
+          patch[`ratings/${t}/${uid}`] = null;
+          delRates++;
+          touchedTids.add(t);
+        }
+      }
+      await fbReq("/.json", "PATCH", patch);
+      await logModAction("ban", uid, safeName, "", `${safeReason} (${delCmts} yorum, ${delRates} puan temizlendi)`);
+      for (const t of touchedTids) {
+        if (ratingsDb[t]) delete ratingsDb[t][uid];
+        refreshCard(t);
+        if (active && active.titleId === t) {
+          delete currentComments[uid];
+          renderRatingUI(t);
+          renderCommentList(t);
+        }
+      }
+      return { delCmts, delRates };
+    }
+
+    async function unbanUser(uid, name = "") {
+      await fbReq(`/banned/${uid}.json`, "DELETE");
+      await logModAction("unban", uid, name || "Kullanıcı", "", "Ban kaldırıldı");
+    }
+
+    async function renameUser(uid, oldName, rawNewName) {
+      if (!isAdmin || !currentUser) throw new Error("Admin yetkisi gerekli.");
+      const newName = String(rawNewName || "").trim();
+      if (newName.length < 2 || newName.length > 24) throw new Error("Kullanıcı adı 2–24 karakter olmalı.");
+      const [allCmts, existingProf] = await Promise.all([
+        fbReq("/comments.json").catch(() => ({})),
+        fbReq(`/profiles/${uid}.json`).catch(() => null)
+      ]);
+      const patch = {};
+      if (existingProf && existingProf.createdAt) {
+        patch[`profiles/${uid}/name`] = newName;
+      } else {
+        patch[`profiles/${uid}`] = { name: newName, createdAt: { ".sv": "timestamp" } };
+      }
+      let updatedCmts = 0;
+      for (const [t, byU] of Object.entries(allCmts || {})) {
+        if (byU && byU[uid] && byU[uid].text) {
+          patch[`comments/${t}/${uid}/name`] = newName;
+          updatedCmts++;
+        }
+      }
+      await fbReq("/.json", "PATCH", patch);
+      await logModAction("rename", uid, newName, "", `"${oldName || "İsimsiz"}" → "${newName}" (${updatedCmts} yorum güncellendi)`);
+      if (currentUser.uid === uid) {
+        userProfile = { name: newName, createdAt: (existingProf && existingProf.createdAt) || Date.now() };
+        updateAuthUI();
+      }
+      if (active && currentComments[uid]) {
+        currentComments[uid] = { ...currentComments[uid], name: newName };
+        renderCommentList(active.titleId);
+      }
+      return updatedCmts;
+    }
+
+    // ---- HESABIM MODALI ----
+    function getMyRatingsList() {
+      if (!currentUser) return [];
+      const uid = currentUser.uid, out = [];
+      for (const [tid, byU] of Object.entries(ratingsDb || {})) {
+        const s = byU && Number(byU[uid]);
+        if (s >= 1 && s <= 5) out.push({ tid, stars: s, game: byTid(tid) });
+      }
+      out.sort((a, b) => (b.stars - a.stars) || (a.game ? a.game.name : a.tid).localeCompare(b.game ? b.game.name : b.tid, "tr"));
+      return out;
+    }
+
+    function renderAccPanel() {
+      const box = $("acc-list");
+      const myRates = getMyRatingsList();
+      const myCmts = Object.entries(myUserComments || {})
+        .filter(([, c]) => c && c.text)
+        .map(([tid, c]) => ({ ...c, tid, game: byTid(tid) }))
+        .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      $("acc-tab-r-cnt").textContent = myRates.length;
+      $("acc-tab-c-cnt").textContent = myCmts.length;
+      if (activeAccTab === "ratings") {
+        if (!myRates.length) {
+          box.innerHTML = `<div class="cmt-empty">Henüz hiçbir yamaya puan vermedin.</div>`;
+          return;
+        }
+        box.innerHTML = myRates.map((r) => `
+          <div class="cmt-item">
+            <div class="cmt-top">
+              <span class="mod-game" style="margin:0" data-acc-open="${esc(r.tid)}">🎮 ${esc(r.game ? r.game.name : r.tid)}</span>
+              <span class="cmt-stars">${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}</span>
+            </div>
+            <div class="cmt-acts">
+              <button class="cmt-act" data-acc-open="${esc(r.tid)}">Oyuna Git</button>
+              <button class="cmt-act danger" data-acc-del-rate="${esc(r.tid)}">🗑 Puanı Sil</button>
+            </div>
+          </div>`).join("");
+      } else {
+        if (!myCmts.length) {
+          box.innerHTML = `<div class="cmt-empty">Henüz hiç yorum yazmadın.</div>`;
+          return;
+        }
+        box.innerHTML = myCmts.map((c) => {
+          const liveStars = (ratingsDb[c.tid] && Number(ratingsDb[c.tid][currentUser.uid])) || Number(c.stars) || 0;
+          return `
+            <div class="cmt-item">
+              <div class="cmt-top">
+                <span class="mod-game" style="margin:0" data-acc-open="${esc(c.tid)}">🎮 ${esc(c.game ? c.game.name : c.tid)}</span>
+                <span class="cmt-time">${esc(timeAgo(c.ts))}</span>
+              </div>
+              ${liveStars >= 1 && liveStars <= 5 ? `<div class="cmt-stars" style="margin:3px 0">${"★".repeat(liveStars)}</div>` : ""}
+              <div class="cmt-txt">${esc(c.text)}</div>
+              <div class="cmt-acts">
+                <button class="cmt-act" data-acc-open="${esc(c.tid)}">Oyunda Gör / Düzenle</button>
+                <button class="cmt-act danger" data-acc-del-cmt="${esc(c.tid)}">🗑 Yorumu Sil</button>
+              </div>
+            </div>`;
+        }).join("");
       }
     }
 
-    async function renderModPanel() {
-      const box = $("mod-list");
-      box.innerHTML = `<div class="cmt-empty">Yükleniyor…</div>`;
+    async function openAccModal(focusNick = false) {
+      if (!currentUser || isBanned) return;
+      const nickIn = $("acc-nick-in"), nickBtn = $("acc-nick-save"), hint = $("acc-nick-hint");
+      const locked = Boolean(userProfile && userProfile.name && !isAdmin);
+      nickIn.value = (userProfile && userProfile.name) || "";
+      nickIn.disabled = locked;
+      nickBtn.style.display = locked ? "none" : "inline-flex";
+      hint.className = "acc-hint";
+      hint.textContent = locked
+        ? "Kullanıcı adı tek seferliktir; değişiklik talebi için Discord'dan yöneticiye ulaşabilirsin."
+        : userProfile
+          ? "Yönetici olarak adını değiştirdiğinde tüm eski yorumların da otomatik güncellenir."
+          : "Hoş geldin! Yorumların için tek seferlik kullanıcı adını belirle (daha sonra değiştirilemez).";
+      accModal.classList.add("open");
+      document.body.classList.add("locked");
+      if (focusNick && !locked) setTimeout(() => nickIn.focus(), 120);
+      $("acc-list").innerHTML = `<div class="cmt-empty">Yükleniyor…</div>`;
       try {
-        if (activeModTab === "comments") {
-          const allCmts = (await fbReq(`/comments.json`)) || {};
-          const flat = [];
-          for (const [tid, byUser] of Object.entries(allCmts)) {
-            if (!byUser || typeof byUser !== "object") continue;
-            for (const [uid, c] of Object.entries(byUser)) {
-              if (c && c.text) flat.push({ tid, uid, ...c });
-            }
-          }
-          flat.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-          if (!flat.length) {
-            box.innerHTML = `<div class="cmt-empty">Henüz hiç yorum yok.</div>`;
-            return;
-          }
-          box.innerHTML = flat.slice(0, 60).map((c) => {
-            const game = byTid(c.tid);
-            return `
-              <div class="cmt-item">
-                <span class="mod-game" data-open-tid="${esc(c.tid)}">🎮 ${esc(game ? game.name : c.tid)}</span>
-                <div class="cmt-top">
-                  <div class="cmt-who">
-                    <span>${esc(c.name || "Oyuncu")}</span>
-                    ${c.stars >= 1 && c.stars <= 5 ? `<span class="cmt-stars">${"★".repeat(c.stars)}</span>` : ""}
-                  </div>
-                  <span class="cmt-time">${esc(timeAgo(c.ts))}</span>
-                </div>
-                <div class="cmt-txt">${esc(c.text)}</div>
-                <div class="mod-uid" style="margin-top:6px">UID: ${esc(c.uid)}</div>
-                <div class="cmt-acts">
-                  <button class="cmt-act danger" data-mact="del" data-tid="${esc(c.tid)}" data-uid="${esc(c.uid)}">🗑 Sil</button>
-                  <button class="cmt-act danger" data-mact="ban" data-tid="${esc(c.tid)}" data-uid="${esc(c.uid)}" data-name="${esc(c.name || "Oyuncu")}">🚫 Banla &amp; Sil</button>
-                </div>
-              </div>`;
-          }).join("");
-        } else {
-          const banned = (await fbReq(`/banned.json`)) || {};
-          const rows = Object.entries(banned).filter(([, v]) => Boolean(v));
-          if (!rows.length) {
-            box.innerHTML = `<div class="cmt-empty">Banlı hesap yok.</div>`;
-            return;
-          }
-          box.innerHTML = rows.map(([uid, info]) => `
-            <div class="cmt-item">
-              <div class="cmt-top">
-                <span style="font-weight:800;font-size:13.5px">${esc((info && info.name) || "Banlı Kullanıcı")}</span>
-                <span class="cmt-time">${info && info.ts ? esc(timeAgo(info.ts)) : ""}</span>
-              </div>
-              <div class="mod-uid">UID: ${esc(uid)}</div>
-              <div class="cmt-acts">
-                <button class="cmt-act" data-mact="unban" data-uid="${esc(uid)}">✓ Banı Kaldır</button>
-              </div>
-            </div>`).join("");
+        myUserComments = (await fbReq(`/userComments/${currentUser.uid}.json`)) || {};
+      } catch {
+        myUserComments = {};
+      }
+      renderAccPanel();
+    }
+    function closeAccModal() {
+      accModal.classList.remove("open");
+      if (!modal.classList.contains("open") && !modModal.classList.contains("open")) document.body.classList.remove("locked");
+    }
+
+    // ---- PRO MODERASYON PANELİ (APK/EXE ile ortak Firebase şeması) ----
+    async function loadModData() {
+      const box = $("mod-list");
+      box.innerHTML = `<div class="cmt-empty">Veriler yükleniyor…</div>`;
+      try {
+        const [comments, ratings, profiles, banned, logs] = await Promise.all([
+          fbReq("/comments.json").catch(() => ({})),
+          fbReq("/ratings.json").catch(() => ({})),
+          fbReq("/profiles.json").catch(() => ({})),
+          fbReq("/banned.json").catch(() => ({})),
+          fbReq('/modLogs.json?orderBy="ts"&limitToLast=80').catch(() => ({}))
+        ]);
+        modCache = {
+          comments: comments || {},
+          ratings: ratings || {},
+          profiles: profiles || {},
+          banned: banned || {},
+          logs: logs || {}
+        };
+        let cCount = 0, rCount = 0;
+        const uidSet = new Set(Object.keys(modCache.profiles));
+        for (const byU of Object.values(modCache.comments)) {
+          if (!byU || typeof byU !== "object") continue;
+          for (const [u, c] of Object.entries(byU)) { if (c && c.text) { cCount++; uidSet.add(u); } }
         }
+        for (const byU of Object.values(modCache.ratings)) {
+          if (!byU || typeof byU !== "object") continue;
+          for (const [u, v] of Object.entries(byU)) { if (v >= 1 && v <= 5) { rCount++; uidSet.add(u); } }
+        }
+        const bCount = Object.values(modCache.banned).filter(Boolean).length;
+        $("mod-kpi-cmts").textContent = cCount;
+        $("mod-kpi-rates").textContent = rCount;
+        $("mod-kpi-users").textContent = uidSet.size;
+        $("mod-kpi-bans").textContent = bCount;
+        renderModTab();
       } catch {
         box.innerHTML = `<div class="cmt-empty">Moderasyon verisi yüklenemedi (admin yetkisi gerekli).</div>`;
       }
     }
 
+    function renderModTab() {
+      if (!modCache) return;
+      const box = $("mod-list");
+      const q = norm(modQuery);
+      if (activeModTab === "comments") {
+        const flat = [];
+        for (const [tid, byUser] of Object.entries(modCache.comments)) {
+          if (!byUser || typeof byUser !== "object") continue;
+          for (const [uid, c] of Object.entries(byUser)) {
+            if (c && c.text) flat.push({ ...c, tid, uid });
+          }
+        }
+        flat.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        const filtered = q ? flat.filter((c) => {
+          const g = byTid(c.tid);
+          return norm(`${c.name} ${c.text} ${c.uid} ${c.tid} ${g ? g.name : ""}`).includes(q);
+        }) : flat;
+        if (!filtered.length) {
+          box.innerHTML = `<div class="cmt-empty">${q ? "Aramayla eşleşen yorum yok." : "Henüz hiç yorum yok."}</div>`;
+          return;
+        }
+        box.innerHTML = filtered.slice(0, 80).map((c) => {
+          const game = byTid(c.tid);
+          const isSelf = currentUser && currentUser.uid === c.uid;
+          return `
+            <div class="cmt-item">
+              <span class="mod-game" data-open-tid="${esc(c.tid)}">🎮 ${esc(game ? game.name : c.tid)}</span>
+              <div class="cmt-top">
+                <div class="cmt-who">
+                  <span>${esc(c.name || "Oyuncu")}</span>
+                  ${c.dev ? '<span class="cmt-tag dev">Geliştirici</span>' : ""}
+                  ${c.stars >= 1 && c.stars <= 5 ? `<span class="cmt-stars">${"★".repeat(c.stars)}</span>` : ""}
+                </div>
+                <span class="cmt-time">${esc(timeAgo(c.ts))}</span>
+              </div>
+              <div class="cmt-txt">${esc(c.text)}</div>
+              <div class="mod-uid" style="margin-top:6px" data-copy-uid="${esc(c.uid)}" title="UID kopyala">UID: ${esc(c.uid)}</div>
+              <div class="cmt-acts">
+                <button class="cmt-act" data-mact="rename" data-uid="${esc(c.uid)}" data-name="${esc(c.name || "Oyuncu")}">✎ Ad Değiştir</button>
+                <button class="cmt-act danger" data-mact="del" data-tid="${esc(c.tid)}" data-uid="${esc(c.uid)}" data-name="${esc(c.name || "Oyuncu")}">🗑 Sil</button>
+                ${!isSelf ? `<button class="cmt-act danger" data-mact="ban" data-tid="${esc(c.tid)}" data-uid="${esc(c.uid)}" data-name="${esc(c.name || "Oyuncu")}">🚫 Banla &amp; Tümünü Sil</button>` : ""}
+              </div>
+            </div>`;
+        }).join("");
+      } else if (activeModTab === "users") {
+        const map = new Map();
+        const touch = (uid) => {
+          if (!map.has(uid)) map.set(uid, { uid, name: "", cmts: 0, rates: 0, createdAt: 0 });
+          return map.get(uid);
+        };
+        for (const [uid, p] of Object.entries(modCache.profiles)) {
+          if (!p) continue;
+          const u = touch(uid);
+          if (p.name) u.name = p.name;
+          if (p.createdAt) u.createdAt = p.createdAt;
+        }
+        for (const byU of Object.values(modCache.comments)) {
+          if (!byU || typeof byU !== "object") continue;
+          for (const [uid, c] of Object.entries(byU)) {
+            if (!c || !c.text) continue;
+            const u = touch(uid);
+            u.cmts++;
+            if (!u.name && c.name) u.name = c.name;
+          }
+        }
+        for (const byU of Object.values(modCache.ratings)) {
+          if (!byU || typeof byU !== "object") continue;
+          for (const [uid, v] of Object.entries(byU)) {
+            if (v >= 1 && v <= 5) touch(uid).rates++;
+          }
+        }
+        for (const [uid, b] of Object.entries(modCache.banned)) {
+          if (!b) continue;
+          const u = touch(uid);
+          if (!u.name && b.name) u.name = b.name;
+        }
+        let users = Array.from(map.values()).sort((a, b) => (b.cmts + b.rates) - (a.cmts + a.rates));
+        if (q) users = users.filter((u) => norm(`${u.name} ${u.uid}`).includes(q));
+        if (!users.length) {
+          box.innerHTML = `<div class="cmt-empty">Kullanıcı bulunamadı.</div>`;
+          return;
+        }
+        box.innerHTML = users.slice(0, 100).map((u) => {
+          const banned = Boolean(modCache.banned[u.uid]);
+          const isSelf = currentUser && currentUser.uid === u.uid;
+          return `
+            <div class="cmt-item">
+              <div class="cmt-top">
+                <div class="cmt-who">
+                  <span>${esc(u.name || "İsimsiz Kullanıcı")}</span>
+                  ${isSelf ? '<span class="cmt-tag dev">Admin</span>' : banned ? '<span class="cmt-tag ban">Banlı</span>' : '<span class="cmt-tag ok">Aktif</span>'}
+                </div>
+                <span class="cmt-time">${u.cmts} yorum · ${u.rates} puan</span>
+              </div>
+              <div class="mod-uid" data-copy-uid="${esc(u.uid)}" title="UID kopyala">UID: ${esc(u.uid)}</div>
+              <div class="cmt-acts">
+                <button class="cmt-act" data-mact="rename" data-uid="${esc(u.uid)}" data-name="${esc(u.name || "")}">✎ Ad Değiştir</button>
+                ${!isSelf ? (banned
+                  ? `<button class="cmt-act" data-mact="unban" data-uid="${esc(u.uid)}" data-name="${esc(u.name || "Kullanıcı")}">✓ Banı Kaldır</button>`
+                  : `<button class="cmt-act danger" data-mact="ban" data-uid="${esc(u.uid)}" data-name="${esc(u.name || "Kullanıcı")}">🚫 Banla &amp; Tümünü Sil</button>`) : ""}
+              </div>
+            </div>`;
+        }).join("");
+      } else if (activeModTab === "banned") {
+        let rows = Object.entries(modCache.banned).filter(([, v]) => Boolean(v));
+        if (q) rows = rows.filter(([uid, info]) => norm(`${info?.name} ${info?.reason} ${uid}`).includes(q));
+        rows.sort((a, b) => ((b[1] && b[1].ts) || 0) - ((a[1] && a[1].ts) || 0));
+        if (!rows.length) {
+          box.innerHTML = `<div class="cmt-empty">${q ? "Eşleşen ban kaydı yok." : "Banlı hesap yok."}</div>`;
+          return;
+        }
+        box.innerHTML = rows.map(([uid, info]) => `
+          <div class="cmt-item">
+            <div class="cmt-top">
+              <span style="font-weight:800;font-size:13.5px">${esc((info && info.name) || "Banlı Kullanıcı")}</span>
+              <span class="cmt-time">${info && info.ts ? esc(timeAgo(info.ts)) : ""}</span>
+            </div>
+            <div class="cmt-txt" style="margin-bottom:6px"><strong>Sebep:</strong> ${esc((info && info.reason) || "Kural ihlali")}</div>
+            <div class="mod-uid" data-copy-uid="${esc(uid)}" title="UID kopyala">UID: ${esc(uid)}</div>
+            <div class="cmt-acts">
+              <button class="cmt-act" data-mact="unban" data-uid="${esc(uid)}" data-name="${esc((info && info.name) || "Kullanıcı")}">✓ Banı Kaldır</button>
+            </div>
+          </div>`).join("");
+      } else {
+        let logs = Object.values(modCache.logs || {}).filter((x) => x && x.action);
+        if (q) logs = logs.filter((l) => norm(`${l.action} ${l.targetName} ${l.targetUid} ${l.detail}`).includes(q));
+        logs.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        if (!logs.length) {
+          box.innerHTML = `<div class="cmt-empty">Henüz moderasyon işlem kaydı yok.</div>`;
+          return;
+        }
+        const badge = {
+          ban: '<span class="cmt-tag ban">🚫 Banlandı</span>',
+          unban: '<span class="cmt-tag ok">✓ Ban Kaldırıldı</span>',
+          delete_comment: '<span class="cmt-tag">🗑 Yorum Silindi</span>',
+          rename: '<span class="cmt-tag dev">✎ Ad Değiştirildi</span>'
+        };
+        box.innerHTML = logs.map((l) => `
+          <div class="cmt-item">
+            <div class="cmt-top">
+              <div class="cmt-who">
+                ${badge[l.action] || esc(l.action)}
+                <span>${esc(l.targetName || "Kullanıcı")}</span>
+              </div>
+              <span class="cmt-time">${l.ts ? esc(timeAgo(l.ts)) : ""}</span>
+            </div>
+            ${l.detail ? `<div class="cmt-txt">${esc(l.detail)}</div>` : ""}
+            <div class="mod-uid" style="margin-top:4px" data-copy-uid="${esc(l.targetUid)}" title="UID kopyala">UID: ${esc(l.targetUid)}</div>
+          </div>`).join("");
+      }
+    }
+
     function openModModal() {
-      if (!isAdmin) return;
+      if (!isAdmin || isBanned) return;
       modModal.classList.add("open");
       document.body.classList.add("locked");
-      renderModPanel();
+      loadModData();
     }
     function closeModModal() {
       modModal.classList.remove("open");
-      if (!modal.classList.contains("open")) document.body.classList.remove("locked");
+      if (!modal.classList.contains("open") && !accModal.classList.contains("open")) document.body.classList.remove("locked");
     }
     function closeModal() {
       modal.classList.remove("open");
-      document.body.classList.remove("locked");
+      if (!accModal.classList.contains("open") && !modModal.classList.contains("open")) document.body.classList.remove("locked");
     }
     function resetMini(btn) { btn.textContent = "Kopyala"; btn.classList.remove("ok"); }
     function copy(btn, text) {
@@ -1627,7 +2154,7 @@
       try { localStorage.setItem("yamanx-theme", next); } catch {}
     });
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { closeModal(); closeModModal(); }
+      if (e.key === "Escape") { closeModal(); closeAccModal(); closeModModal(); }
       else if ((e.ctrlKey && e.key.toLowerCase() === "k") || (e.key === "/" && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName))) {
         e.preventDefault(); qInput.focus();
       }
@@ -1637,23 +2164,102 @@
 
     moreBtn.addEventListener("click", () => renderMore(false));
 
-    // Auth & Moderasyon olayları
+    // Auth, Hesabım, Ban Ekranı & Pro Moderasyon olayları
     $("auth-btn").addEventListener("click", () => {
-      if (currentUser) signOut(fbAuth);
+      if (currentUser) openAccModal(false);
       else doGoogleSignIn();
     });
     $("c-google-btn").addEventListener("click", doGoogleSignIn);
+    $("ban-logout").addEventListener("click", () => signOut(fbAuth));
+    $("acc-close").addEventListener("click", closeAccModal);
+    accModal.addEventListener("click", (e) => { if (e.target === accModal) closeAccModal(); });
+    $("acc-logout").addEventListener("click", async () => { closeAccModal(); await signOut(fbAuth); });
+    $("acc-nick-save").addEventListener("click", async () => {
+      const btn = $("acc-nick-save"), hint = $("acc-nick-hint");
+      btn.disabled = true;
+      try {
+        await saveNickname($("acc-nick-in").value);
+        hint.className = "acc-hint ok";
+        hint.textContent = isAdmin ? "Kullanıcı adın ve tüm geçmiş yorumların güncellendi ✓" : "Kullanıcı adın kalıcı olarak kaydedildi ✓";
+        if (!isAdmin) {
+          $("acc-nick-in").disabled = true;
+          btn.style.display = "none";
+        }
+      } catch (err) {
+        if (await recheckBan()) return;
+        hint.className = "acc-hint err";
+        hint.textContent = err.message || "Kaydedilemedi.";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    $("c-nick-save").addEventListener("click", async () => {
+      const btn = $("c-nick-save"), errEl = $("c-nick-err");
+      errEl.textContent = "";
+      btn.disabled = true;
+      try {
+        await saveNickname($("c-nick-in").value);
+      } catch (err) {
+        if (await recheckBan()) return;
+        errEl.textContent = err.message || "Kaydedilemedi.";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    $("c-as-change").addEventListener("click", () => openAccModal(true));
+    $("acc-tabs").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-atab]");
+      if (!b) return;
+      activeAccTab = b.dataset.atab;
+      $("acc-tabs").querySelectorAll(".mod-tab").forEach((x) => x.classList.toggle("on", x === b));
+      renderAccPanel();
+    });
+    $("acc-list").addEventListener("click", async (e) => {
+      const openEl = e.target.closest("[data-acc-open]");
+      if (openEl) {
+        const p = byTid(openEl.dataset.accOpen);
+        closeAccModal();
+        if (p) openModal(p);
+        return;
+      }
+      const delRate = e.target.closest("[data-acc-del-rate]");
+      if (delRate) {
+        if (confirm("Bu yamaya verdiğin puan silinsin mi?")) await deleteMyRating(delRate.dataset.accDelRate);
+        return;
+      }
+      const delCmt = e.target.closest("[data-acc-del-cmt]");
+      if (delCmt) {
+        if (confirm("Bu yorumun silinsin mi?")) {
+          await deleteComment(delCmt.dataset.accDelCmt, currentUser.uid).catch(() => alert("Silinemedi."));
+          renderAccPanel();
+        }
+      }
+    });
+
     $("mod-open").addEventListener("click", openModModal);
     $("mod-close").addEventListener("click", closeModModal);
+    $("mod-refresh").addEventListener("click", loadModData);
     modModal.addEventListener("click", (e) => { if (e.target === modModal) closeModModal(); });
+    $("mod-search").addEventListener("input", (e) => {
+      modQuery = e.target.value.trim();
+      renderModTab();
+    });
     $("mod-tabs").addEventListener("click", (e) => {
       const b = e.target.closest("[data-mtab]");
       if (!b) return;
       activeModTab = b.dataset.mtab;
       $("mod-tabs").querySelectorAll(".mod-tab").forEach((x) => x.classList.toggle("on", x === b));
-      renderModPanel();
+      renderModTab();
     });
     $("mod-list").addEventListener("click", async (e) => {
+      const uidEl = e.target.closest("[data-copy-uid]");
+      if (uidEl) {
+        navigator.clipboard?.writeText(uidEl.dataset.copyUid)?.catch(() => {});
+        const orig = uidEl.textContent;
+        uidEl.textContent = "UID Kopyalandı ✓";
+        setTimeout(() => { uidEl.textContent = orig; }, 1200);
+        return;
+      }
       const openEl = e.target.closest("[data-open-tid]");
       if (openEl) {
         const p = byTid(openEl.dataset.openTid);
@@ -1666,31 +2272,39 @@
       const { mact, tid, uid, name } = btn.dataset;
       btn.disabled = true;
       try {
-        if (mact === "del") {
-          await deleteComment(tid, uid);
-          renderModPanel();
+        if (mact === "rename") {
+          const nextName = prompt(`"${name || "Kullanıcı"}" için yeni kullanıcı adı (2–24 karakter).\nTüm geçmiş yorumları da otomatik güncellenecek:`, name || "");
+          if (nextName !== null && nextName.trim()) {
+            const cnt = await renameUser(uid, name, nextName);
+            alert(`Ad güncellendi ✓ (${cnt} yorum güncellendi)`);
+            await loadModData();
+          }
+        } else if (mact === "del") {
+          if (confirm(`"${name}" kullanıcısının bu yorumu silinsin mi?`)) {
+            await deleteComment(tid, uid, name);
+            await loadModData();
+          }
         } else if (mact === "ban") {
-          if (confirm(`"${name}" kullanıcısı kalıcı olarak banlanıp yorumu silinsin mi?`)) {
-            await banUser(uid, name, tid);
-            renderModPanel();
+          const reason = prompt(`"${name}" kullanıcısı kalıcı olarak banlanıp TÜM oyunlardaki yorum ve puanları silinecek.\nBan sebebi:`, "Spam / Hakaret");
+          if (reason !== null) {
+            const res = await banUser(uid, name, reason);
+            alert(`Banlandı ✓ (${res.delCmts} yorum, ${res.delRates} puan temizlendi)`);
+            await loadModData();
           }
         } else if (mact === "unban") {
-          await fbReq(`/banned/${uid}.json`, "DELETE");
-          renderModPanel();
+          if (confirm(`"${name}" kullanıcısının banı kaldırılsın mı?`)) {
+            await unbanUser(uid, name);
+            await loadModData();
+          }
         }
-      } catch {
-        alert("İşlem başarısız oldu.");
+      } catch (err) {
+        alert(err && err.message ? err.message : "İşlem başarısız oldu.");
       } finally {
         btn.disabled = false;
       }
     });
 
     // Puanlama & Yorum olayları
-    try {
-      const savedNick = localStorage.getItem("yamanx-nick");
-      if (savedNick) $("c-name").value = savedNick;
-    } catch {}
-
     $("r-msg").addEventListener("click", (e) => {
       if (e.target.closest("#r-del")) deleteMyRating();
     });
@@ -1727,7 +2341,6 @@
         const mine = currentComments[uid];
         if (!mine) return;
         isEditingMine = true;
-        $("c-name").value = mine.name || "";
         $("c-text").value = mine.text || "";
         $("c-stat").className = "cmt-stat";
         $("c-stat").textContent = `${$("c-text").value.length} / 280`;
@@ -1735,50 +2348,63 @@
         $("c-text").focus();
       } else if (act === "del") {
         if (confirm("Bu yorum silinsin mi?")) {
-          await deleteComment(tid || active.titleId, uid).catch(() => alert("Silinemedi."));
+          await deleteComment(tid || active.titleId, uid, name).catch(() => alert("Silinemedi."));
         }
       } else if (act === "ban" && isAdmin) {
-        if (confirm(`"${name}" kullanıcısı kalıcı olarak banlanıp yorumu ve puanı silinsin mi?`)) {
-          await banUser(uid, name, tid || active.titleId).catch(() => alert("Banlanamadı."));
+        const reason = prompt(`"${name}" kalıcı olarak banlanıp TÜM oyunlardaki yorum ve puanları silinecek.\nBan sebebi:`, "Spam / Hakaret");
+        if (reason !== null) {
+          await banUser(uid, name, reason).catch(() => alert("Banlanamadı."));
         }
       }
     });
 
     $("c-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!active || !currentUser || isBanned) return;
+      if (!active || !currentUser || isBanned || !userProfile?.name) return;
       const stat = $("c-stat"), sendBtn = $("c-send");
-      const name = $("c-name").value.trim();
+      const name = userProfile.name.trim();
       const text = $("c-text").value.trim();
-      if (name.length < 2 || name.length > 24) {
-        stat.className = "cmt-stat err";
-        stat.textContent = "Takma ad 2–24 karakter olmalı.";
-        return;
-      }
       if (text.length < 3 || text.length > 280) {
         stat.className = "cmt-stat err";
         stat.textContent = "Yorum en az 3 karakter olmalı.";
         return;
       }
-      try { localStorage.setItem("yamanx-nick", name); } catch {}
+      if (!isAdmin && lastCommentAt && (Date.now() - lastCommentAt) < 30000) {
+        const left = Math.ceil((30000 - (Date.now() - lastCommentAt)) / 1000);
+        stat.className = "cmt-stat err";
+        stat.textContent = `Spam koruması: yeni yorum için ${left} sn bekle.`;
+        return;
+      }
       sendBtn.disabled = true;
       stat.className = "cmt-stat";
       stat.textContent = "Kaydediliyor…";
       const tid = active.titleId;
+      const uid = currentUser.uid;
       const myStars = ratingStats(tid).mine || 0;
-      const wasExisting = Boolean(currentComments[currentUser.uid]);
+      const wasExisting = Boolean(currentComments[uid]);
       try {
-        const payload = { name, text, stars: myStars, ts: { ".sv": "timestamp" } };
-        if (wasExisting) payload.edited = true;
-        await fbReq(`/comments/${tid}/${currentUser.uid}.json`, "PUT", payload);
+        const cObj = { name, text, stars: myStars, ts: { ".sv": "timestamp" } };
+        if (wasExisting) cObj.edited = true;
+        if (isAdmin) cObj.dev = true;
+        const ucObj = { text, stars: myStars, ts: { ".sv": "timestamp" } };
+        if (wasExisting) ucObj.edited = true;
+        const patch = {
+          [`comments/${tid}/${uid}`]: cObj,
+          [`userComments/${uid}/${tid}`]: ucObj,
+          [`cooldowns/${uid}`]: { ".sv": "timestamp" }
+        };
+        await fbReq("/.json", "PATCH", patch);
+        lastCommentAt = Date.now();
+        myUserComments[tid] = { ...ucObj, ts: Date.now() };
         isEditingMine = false;
         $("c-text").value = "";
         stat.className = "cmt-stat ok";
         stat.textContent = wasExisting ? "Yorumun güncellendi ✓" : "Yorumun eklendi ✓";
         await loadComments(tid);
       } catch {
+        if (await recheckBan()) return;
         stat.className = "cmt-stat err";
-        stat.textContent = "Yorum gönderilemedi.";
+        stat.textContent = "Gönderilemedi (30 sn bekleme süresi veya bağlantı hatası).";
       } finally {
         sendBtn.disabled = false;
       }
