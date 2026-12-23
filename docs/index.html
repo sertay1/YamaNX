@@ -2153,10 +2153,13 @@
         msg.textContent = "Hesabın kısıtlı.";
         msg.classList.add("err");
       } else if (st.mine) {
-        msg.innerHTML = `Bu yamaya ${st.mine} ★ verdin. <button class="rate-del" id="r-del" type="button">Puanı Sil</button>`;
+        const hasMyCmt = Boolean((active && active.titleId === tid && currentComments[currentUser.uid]) || myUserComments[tid]);
+        msg.innerHTML = hasMyCmt
+          ? `Bu yamaya ${st.mine} ★ verdin (yıldızlara tıklayıp değiştirebilirsin).`
+          : `Bu yamaya ${st.mine} ★ verdin. <button class="rate-del" id="r-del" type="button">Puanı Sil</button>`;
         msg.classList.add("ok");
       } else {
-        msg.textContent = "Yorum yazmadan doğrudan yıldızlara tıklayarak puan verebilirsin.";
+        msg.textContent = "Yorum yazmadan puan verebilirsin; yorum yazmak için 1–5 yıldız seçmelisin.";
         msg.classList.add("info");
       }
     }
@@ -2185,6 +2188,10 @@
         renderRatingUI(tid);
         renderCommentList(tid);
         refreshCard(tid);
+        if ($("c-stat").classList.contains("err")) {
+          $("c-stat").className = "cmt-stat";
+          $("c-stat").textContent = "";
+        }
         showToast(`${stars} ★ puanın kaydedildi`, "ok");
       } catch {
         if (await recheckBan()) return;
@@ -2196,6 +2203,11 @@
     async function deleteMyRating(targetTid) {
       const tid = targetTid || (active && active.titleId);
       if (!tid || !currentUser) return;
+      const hasMyCmt = Boolean((active && active.titleId === tid && currentComments[currentUser.uid]) || myUserComments[tid]);
+      if (hasMyCmt) {
+        showToast("Yorumun varken sadece puanı silemezsin; yıldızını değiştirebilir veya yorumunu silebilirsin.", "err");
+        return;
+      }
       try {
         await fbReq(`/ratings/${tid}/${currentUser.uid}.json`, "DELETE");
         if (ratingsDb[tid]) delete ratingsDb[tid][currentUser.uid];
@@ -3360,12 +3372,18 @@
         stat.textContent = `Spam koruması: yeni yorum için ${left} sn bekle.`;
         return;
       }
-      sendBtn.disabled = true;
-      stat.className = "cmt-stat";
-      stat.textContent = "Kaydediliyor…";
       const tid = active.titleId;
       const uid = currentUser.uid;
       const myStars = ratingStats(tid).mine || 0;
+      if (myStars < 1 || myStars > 5) {
+        stat.className = "cmt-stat err";
+        stat.textContent = "Yorum yazabilmek için önce yukarıdan 1–5 yıldız puan ver.";
+        $("r-stars").scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      sendBtn.disabled = true;
+      stat.className = "cmt-stat";
+      stat.textContent = "Kaydediliyor…";
       const wasExisting = Boolean(currentComments[uid]);
       try {
         const cObj = { name, text, stars: myStars, ts: { ".sv": "timestamp" } };
@@ -3382,6 +3400,7 @@
         lastCommentAt = Date.now();
         myUserComments[tid] = { ...ucObj, ts: Date.now() };
         isEditingMine = false;
+        renderRatingUI(tid);
         $("c-text").value = "";
         stat.className = "cmt-stat ok";
         stat.textContent = wasExisting ? "Yorumun güncellendi ✓" : "Yorumun eklendi ✓";
