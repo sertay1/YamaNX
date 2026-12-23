@@ -372,53 +372,90 @@
 
     /* ---------- GELİŞTİRİCİ (SERTAY) ---------- */
     .dev {
-      margin-top: 84px; padding: 44px; border-radius: 28px;
-      background: var(--surface); border: 1px solid var(--line);
-      display: grid; grid-template-columns: 1.15fr 1fr; gap: 36px; align-items: center;
+      margin-top: 84px; padding: 48px; border-radius: 30px;
+      background: linear-gradient(135deg, rgba(230, 0, 18, 0.09) 0%, var(--surface) 44%, rgba(88, 101, 242, 0.08) 100%);
+      border: 1px solid rgba(255, 51, 71, 0.28);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      display: grid; grid-template-columns: 1.15fr 1fr; gap: 38px; align-items: center;
       position: relative; overflow: hidden; scroll-margin-top: 110px;
     }
     .dev::before {
-      content: ""; position: absolute; width: 420px; height: 420px; left: -160px; bottom: -200px;
-      background: radial-gradient(circle, rgba(230, 0, 18, 0.16), transparent 65%);
+      content: ""; position: absolute; width: 480px; height: 480px; left: -170px; bottom: -220px;
+      background: radial-gradient(circle, rgba(230, 0, 18, 0.26), transparent 64%);
       pointer-events: none;
     }
-    .dev-badge { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line-2); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--red-2); }
-    .dev-head { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
-    .dev-av { width: 58px; height: 58px; border-radius: 16px; background: var(--bg); border: 1px solid var(--line-2); padding: 7px; object-fit: contain; flex: none; }
-    .dev h2 { font-family: var(--display); font-size: clamp(28px, 3.4vw, 38px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
-    .dev-role { color: var(--faint); font-size: 14px; font-weight: 600; margin-top: 2px; }
-    .dev-bio { margin-top: 16px; color: var(--muted); font-size: 15px; line-height: 1.68; position: relative; z-index: 1; }
+    .dev::after {
+      content: ""; position: absolute; width: 380px; height: 380px; right: -140px; top: -180px;
+      background: radial-gradient(circle, rgba(88, 101, 242, 0.2), transparent 65%);
+      pointer-events: none;
+    }
+    .dev-badge { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 999px; background: rgba(230, 0, 18, 0.14); border: 1px solid rgba(255, 51, 71, 0.35); font-size: 11.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--red-2); }
+    .dev-head { display: flex; align-items: center; gap: 18px; margin-top: 16px; position: relative; z-index: 1; }
+    .dev-av { width: 68px; height: 68px; border-radius: 20px; background: var(--bg); border: 2px solid rgba(255, 51, 71, 0.45); padding: 8px; object-fit: contain; flex: none; box-shadow: 0 12px 30px rgba(230, 0, 18, 0.26); }
+    .dev h2 { font-family: var(--display); font-size: clamp(30px, 3.6vw, 42px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; display: inline-flex; align-items: center; gap: 10px; }
+    .dev-verify { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, #E60012, #FF4D5E); color: #fff; font-size: 13px; box-shadow: 0 4px 14px rgba(230, 0, 18, 0.45); }
+    .dev-role { color: var(--muted); font-size: 14px; font-weight: 600; margin-top: 4px; }
+    .dev-bio { margin-top: 16px; color: var(--soft); font-size: 15px; line-height: 1.68; position: relative; z-index: 1; }
+    .dev-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; position: relative; z-index: 1; }
+    .dev-stat { padding: 6px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line-2); font-size: 12.5px; font-weight: 700; color: var(--muted); }
+    .dev-stat b { color: var(--text); }
     .dev-links { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; position: relative; z-index: 1; }
     .soc {
       display: flex; align-items: center; gap: 11px;
-      padding: 13px 16px; border-radius: 14px;
-      background: var(--bg); border: 1px solid var(--line);
+      padding: 14px 16px; border-radius: 15px;
+      background: var(--bg); border: 1px solid var(--line-2);
       font-weight: 700; font-size: 14px; color: var(--text);
-      transition: border-color .2s, transform .2s, background .2s;
+      transition: border-color .2s, transform .2s, background .2s, box-shadow .2s;
     }
     .soc svg { width: 19px; height: 19px; color: var(--muted); transition: color .2s; }
     .soc .arr { margin-left: auto; color: var(--faint); font-size: 13px; }
-    .soc:hover { border-color: var(--red); transform: translateY(-2px); }
+    .soc:hover { border-color: var(--red); transform: translateY(-2px); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25); }
     .soc:hover svg, .soc:hover .arr { color: var(--red-2); }
-    .soc.full { grid-column: 1 / -1; justify-content: center; background: var(--surface-2); border-color: var(--line-2); }
+    .soc.s-dc:hover { border-color: #5865F2; box-shadow: 0 10px 26px rgba(88, 101, 242, 0.25); }
+    .soc.s-dc:hover svg, .soc.s-dc:hover .arr { color: #7983F5; }
+    .soc.s-yt:hover { border-color: #FF0000; box-shadow: 0 10px 26px rgba(255, 0, 0, 0.22); }
+    .soc.s-yt:hover svg, .soc.s-yt:hover .arr { color: #FF3333; }
+    .soc.s-ig:hover { border-color: #E1306C; box-shadow: 0 10px 26px rgba(225, 48, 108, 0.22); }
+    .soc.s-ig:hover svg, .soc.s-ig:hover .arr { color: #F56040; }
+    .soc.s-tt:hover { border-color: #25F4EE; box-shadow: 0 10px 26px rgba(37, 244, 238, 0.18); }
+    .soc.s-tt:hover svg, .soc.s-tt:hover .arr { color: #25F4EE; }
+    .soc.full { grid-column: 1 / -1; justify-content: center; background: linear-gradient(135deg, rgba(230, 0, 18, 0.16), var(--surface-2)); border-color: rgba(255, 51, 71, 0.38); }
     .soc.full .arr { margin-left: 4px; }
 
     /* ---------- FOOTER ---------- */
-    footer { margin-top: 90px; padding: 36px 0 48px; border-top: 1px solid var(--line); }
-    .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; align-items: flex-start; }
-    .credit { max-width: 520px; color: var(--muted); font-size: 14px; }
+    footer { margin-top: 90px; padding: 38px 0 52px; border-top: 1px solid var(--line); }
+    .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; align-items: center; }
+    .credit { max-width: 480px; color: var(--muted); font-size: 14px; line-height: 1.6; }
     .credit strong { color: var(--text); }
-    .foot-links { display: flex; flex-wrap: wrap; gap: 8px; }
-    .foot-links a { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 13px; font-weight: 600; color: var(--muted); transition: color .2s, border-color .2s; }
-    .foot-links a:hover { color: var(--text); border-color: var(--red); }
-    .legal {
-      margin-top: 28px; padding: 18px 20px; border-radius: 16px;
-      background: var(--surface); border: 1px solid var(--line);
-      font-size: 13px; color: var(--muted); line-height: 1.65;
+    .foot-disc-wrap { display: flex; flex-direction: column; gap: 8px; }
+    .foot-disc-lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8B95FF; }
+    .foot-links { display: flex; flex-wrap: wrap; gap: 10px; }
+    .disc-btn {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 10px 16px; border-radius: 13px;
+      background: rgba(88, 101, 242, 0.13); border: 1px solid rgba(88, 101, 242, 0.4);
+      font-size: 13.5px; font-weight: 800; color: var(--text);
+      transition: transform .2s, background .2s, border-color .2s, box-shadow .2s;
     }
-    .legal-head { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--text); font-size: 13.5px; margin-bottom: 6px; }
-    .legal-head svg { width: 16px; height: 16px; color: var(--red-2); }
-    .legal-en { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); }
+    .disc-btn svg { width: 17px; height: 17px; color: #7983F5; flex: none; }
+    .disc-btn small { font-size: 11px; font-weight: 700; color: #9BA3FF; }
+    .disc-btn:hover { background: #5865F2; border-color: #5865F2; color: #fff; transform: translateY(-2px); box-shadow: 0 10px 26px rgba(88, 101, 242, 0.35); }
+    .disc-btn:hover svg, .disc-btn:hover small { color: #fff; }
+
+    .legal {
+      margin-top: 30px; padding: 22px 24px; border-radius: 18px;
+      background: var(--surface); border: 1px solid rgba(255, 51, 71, 0.25);
+      border-left: 4px solid var(--red);
+      font-size: 13.5px; color: var(--muted); line-height: 1.65;
+    }
+    .legal-head { display: flex; align-items: center; gap: 9px; font-weight: 800; color: var(--text); font-size: 15px; margin-bottom: 10px; }
+    .legal-head svg { width: 19px; height: 19px; color: var(--red-2); flex: none; }
+    .legal-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .legal-pill { padding: 5px 11px; border-radius: 8px; font-size: 12px; font-weight: 800; background: var(--bg); border: 1px solid var(--line-2); color: var(--soft); }
+    .legal-pill.no { border-color: rgba(255, 51, 71, 0.35); color: var(--red-2); }
+    .legal-pill.yes { border-color: rgba(34, 197, 94, 0.35); color: #22C55E; }
+    .legal-en { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--faint); }
+    .legal-en a { color: var(--soft); text-decoration: underline; }
     .sheet-disclaimer { margin-top: 12px; text-align: center; font-size: 12px; color: var(--faint); }
 
     .to-top { position: fixed; right: 22px; bottom: 22px; z-index: 40; width: 46px; height: 46px; border-radius: 50%; background: var(--red); color: #fff; font-size: 20px; box-shadow: 0 10px 28px rgba(230, 0, 18, 0.4); opacity: 0; transform: translateY(12px); pointer-events: none; transition: .25s; }
@@ -499,24 +536,34 @@
     .cmt-stat.err { color: var(--red-2); }
     .cmt-stat.ok { color: #22C55E; }
     .cmt-send { height: 38px; padding: 0 18px; font-size: 13.5px; }
-    .cmt-list { display: grid; gap: 8px; margin-top: 14px; max-height: 280px; overflow-y: auto; }
-    .cmt-item { padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
-    .cmt-item.mine { border-color: rgba(230, 0, 18, 0.35); }
-    .cmt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
-    .cmt-who { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-weight: 800; font-size: 13px; min-width: 0; }
-    .cmt-stars { color: var(--gold); font-size: 11.5px; letter-spacing: 1px; }
-    .cmt-tag { padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 800; background: var(--surface-2); color: var(--muted); }
+    .cmt-list { display: grid; gap: 10px; margin-top: 14px; max-height: 340px; overflow-y: auto; padding-right: 2px; }
+    .cmt-item { padding: 13px 15px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); transition: border-color .2s; }
+    .cmt-item.mine { border-color: rgba(230, 0, 18, 0.32); }
+    .cmt-item.is-staff { background: linear-gradient(135deg, rgba(230, 0, 18, 0.08), var(--bg) 55%); border-color: rgba(245, 194, 90, 0.35); border-left: 3px solid var(--gold); }
+    .cmt-item.rate-only { padding: 10px 14px; background: rgba(255, 255, 255, 0.015); border-style: dashed; }
+    [data-theme="light"] .cmt-item.rate-only { background: rgba(0, 0, 0, 0.02); }
+    .cmt-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    .cmt-item.rate-only .cmt-top { margin-bottom: 0; }
+    .cmt-who { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-weight: 800; font-size: 13.5px; min-width: 0; }
+    .cmt-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 800; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--soft); flex: none; }
+    .cmt-av.staff { background: linear-gradient(135deg, #E60012, #F59E0B); border-color: rgba(245, 194, 90, 0.6); color: #fff; box-shadow: 0 3px 10px rgba(230, 0, 18, 0.35); }
+    .cmt-name-staff { background: linear-gradient(90deg, #FFD27A, #FF5A67); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
+    .cmt-stars { color: var(--gold); font-size: 12px; letter-spacing: 1px; }
+    .cmt-stars-off { color: var(--line-2); }
+    .cmt-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 800; line-height: 1.3; background: var(--surface-2); color: var(--muted); }
     .cmt-tag.me { background: rgba(230, 0, 18, 0.14); color: var(--red-2); }
-    .cmt-tag.dev { background: rgba(245, 194, 90, 0.16); color: var(--gold); }
+    .cmt-tag.staff { background: linear-gradient(135deg, rgba(230, 0, 18, 0.22), rgba(245, 194, 90, 0.22)); border: 1px solid rgba(245, 194, 90, 0.4); color: var(--gold); }
     .cmt-tag.ok { background: rgba(34, 197, 94, 0.14); color: #22C55E; }
     .cmt-tag.ban { background: rgba(255, 51, 71, 0.16); color: var(--red-2); }
+    .cmt-tag.anon { background: rgba(148, 163, 184, 0.14); color: var(--faint); }
     .cmt-time { font-size: 11.5px; color: var(--faint); flex: none; }
-    .cmt-txt { font-size: 13.5px; color: var(--soft); line-height: 1.5; word-break: break-word; white-space: pre-wrap; }
-    .cmt-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .cmt-act { padding: 4px 9px; border-radius: 8px; font-size: 11.5px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); transition: color .15s, border-color .15s; }
+    .cmt-txt { font-size: 13.5px; color: var(--soft); line-height: 1.55; word-break: break-word; white-space: pre-wrap; padding-left: 33px; }
+    .cmt-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; padding-left: 33px; }
+    .cmt-item.rate-only .cmt-acts { margin-top: 7px; }
+    .cmt-act { padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); transition: color .15s, border-color .15s, background .15s; }
     .cmt-act:hover { color: var(--text); border-color: var(--line-2); }
-    .cmt-act.danger:hover { color: var(--red-2); border-color: rgba(255, 51, 71, 0.45); }
-    .cmt-empty { text-align: center; padding: 16px 10px; font-size: 13px; color: var(--faint); }
+    .cmt-act.danger:hover { color: var(--red-2); border-color: rgba(255, 51, 71, 0.45); background: rgba(230, 0, 18, 0.08); }
+    .cmt-empty { text-align: center; padding: 24px 12px; font-size: 13px; color: var(--faint); }
     .auth-gate { padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); text-align: center; }
     .google-btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 10px;
@@ -534,28 +581,35 @@
     .mod-pill { background: rgba(230, 0, 18, 0.14); color: var(--red-2); display: none; }
     .mod-pill:hover { background: rgba(230, 0, 18, 0.24); }
 
-    /* ---------- HESABIM & PRO MOD PANEL ---------- */
-    .mod-sheet { padding: 24px 26px 26px; width: min(860px, 100%); }
-    .acc-sheet { padding: 24px 26px 26px; width: min(600px, 100%); }
-    .mod-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding-right: 44px; flex-wrap: wrap; }
+    /* ---------- HESABIM & PRO MOD PANEL (SABİT BOYUT) ---------- */
+    .mod-sheet {
+      padding: 24px 26px; width: min(1040px, 96vw); height: min(760px, 90vh); max-height: 90vh;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .acc-sheet { padding: 24px 26px 26px; width: min(620px, 100%); }
+    .mod-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding-right: 44px; flex-wrap: wrap; flex: none; }
     .mod-head h2 { font-family: var(--display); font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
     .mod-head-acts { display: flex; gap: 8px; align-items: center; }
-    .mod-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
-    .mod-kpi { padding: 12px 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
-    .mod-kpi b { display: block; font-family: var(--display); font-size: 22px; font-weight: 800; line-height: 1.1; }
+    .mod-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; flex: none; }
+    .mod-kpi { padding: 13px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+    .mod-kpi b { display: block; font-family: var(--display); font-size: 24px; font-weight: 800; line-height: 1.1; }
     .mod-kpi span { font-size: 11.5px; font-weight: 700; color: var(--faint); }
     .mod-kpi.red b { color: var(--red-2); }
     .mod-kpi.gold b { color: var(--gold); }
-    .mod-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .mod-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; flex: none; }
     .mod-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-    .mod-tab { padding: 7px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 800; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+    .mod-tab { padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 800; background: var(--bg); border: 1px solid var(--line); color: var(--muted); transition: background .15s, color .15s, border-color .15s; }
+    .mod-tab:hover { color: var(--text); border-color: var(--line-2); }
     .mod-tab.on { background: var(--red); border-color: var(--red); color: #fff; }
-    .mod-search { flex: 1; min-width: 190px; max-width: 280px; padding: 8px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line-2); color: var(--text); font: 600 13px "Manrope", sans-serif; outline: none; }
+    .mod-search { flex: 1; min-width: 210px; max-width: 320px; padding: 9px 13px; border-radius: 11px; background: var(--bg); border: 1px solid var(--line-2); color: var(--text); font: 600 13px "Manrope", sans-serif; outline: none; }
     .mod-search:focus { border-color: var(--red-2); }
-    .mod-list { display: grid; gap: 10px; max-height: 52vh; overflow-y: auto; }
-    .mod-game { font-size: 12px; font-weight: 800; color: var(--red-2); cursor: pointer; margin-bottom: 4px; display: inline-block; }
+    .mod-list { display: grid; gap: 10px; flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding-right: 4px; }
+    .acc-sheet .mod-list { max-height: 46vh; flex: none; }
+    .mod-row { padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+    .mod-row .cmt-txt, .mod-row .cmt-acts { padding-left: 0; }
+    .mod-game { font-size: 12.5px; font-weight: 800; color: var(--red-2); cursor: pointer; margin-bottom: 5px; display: inline-block; }
     .mod-game:hover { text-decoration: underline; }
-    .mod-uid { font: 600 11px "JetBrains Mono", monospace; color: var(--faint); word-break: break-all; cursor: pointer; }
+    .mod-uid { font: 600 11px "JetBrains Mono", monospace; color: var(--faint); word-break: break-all; cursor: pointer; display: inline-block; padding: 2px 6px; border-radius: 5px; background: var(--surface-2); margin-top: 5px; }
     .mod-uid:hover { color: var(--text); }
     .acc-profile { padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); margin-bottom: 16px; }
     .acc-profile-lbl { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin-bottom: 8px; }
@@ -564,6 +618,43 @@
     .acc-hint { margin-top: 7px; font-size: 12px; color: var(--faint); }
     .acc-hint.ok { color: #22C55E; }
     .acc-hint.err { color: var(--red-2); }
+
+    /* ---------- ÖZEL DİYALOG, İNDİRME SEÇİCİ & TOAST ---------- */
+    .modal.top-layer { z-index: 250; }
+    .dlg-sheet { padding: 24px 26px; width: min(460px, 100%); }
+    .dlg-title { font-family: var(--display); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; padding-right: 34px; }
+    .dlg-desc { margin-top: 8px; font-size: 13.5px; color: var(--muted); line-height: 1.55; white-space: pre-line; }
+    .dlg-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .dlg-chip { padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; background: var(--bg); border: 1px solid var(--line-2); color: var(--muted); }
+    .dlg-chip:hover { color: var(--text); border-color: var(--red-2); }
+    .dlg-in { margin-top: 12px; }
+    .dlg-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .dlg-acts .btn-red, .dlg-acts .mini { height: 40px; padding: 0 18px; font-size: 13.5px; }
+
+    .dl-sheet { padding: 26px; width: min(540px, 100%); }
+    .dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+    .dl-opt {
+      display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: 18px;
+      background: var(--bg); border: 1px solid var(--line-2); text-align: left;
+      transition: transform .2s, border-color .2s, box-shadow .2s;
+    }
+    .dl-opt:hover { transform: translateY(-2px); border-color: var(--red); box-shadow: 0 14px 32px rgba(230, 0, 18, 0.2); }
+    .dl-opt-ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); color: var(--text); }
+    .dl-opt-ico svg { width: 22px; height: 22px; }
+    .dl-opt b { font-size: 16px; color: var(--text); }
+    .dl-opt span { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+    .dl-opt .dl-go { margin-top: auto; padding-top: 6px; font-size: 12.5px; font-weight: 800; color: var(--red-2); }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 26px; z-index: 400; transform: translate(-50%, 16px);
+      padding: 11px 18px; border-radius: 12px; font-size: 13.5px; font-weight: 700;
+      background: var(--surface-2); border: 1px solid var(--line-2); color: var(--text);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45); opacity: 0; pointer-events: none;
+      transition: opacity .22s, transform .22s; max-width: calc(100vw - 32px); text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast.ok { border-color: rgba(34, 197, 94, 0.45); color: #22C55E; }
+    .toast.err { border-color: rgba(255, 51, 71, 0.45); color: var(--red-2); }
 
     /* ---------- BAN EKRANI ---------- */
     body.banned-lock .top, body.banned-lock header.hero, body.banned-lock .dock,
@@ -667,9 +758,12 @@
       .sheet-actions { margin-top: 16px; }
       .sheet-actions .btn-red { height: 48px; }
       .mod-kpis { grid-template-columns: repeat(2, 1fr); }
-      .mod-sheet, .acc-sheet { padding: 20px 16px calc(22px + env(safe-area-inset-bottom)); }
+      .mod-sheet { width: 100%; height: 90dvh; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+      .acc-sheet, .dl-sheet, .dlg-sheet { padding: 20px 16px calc(22px + env(safe-area-inset-bottom)); }
+      .dl-grid { grid-template-columns: 1fr; }
       .mod-search { max-width: none; width: 100%; }
       .rate-pick-wrap { align-items: flex-start; }
+      .cmt-txt, .cmt-acts { padding-left: 0; }
     }
     @media (max-width: 350px) {
       .dev-links { grid-template-columns: 1fr; }
@@ -735,11 +829,11 @@
         Gönüllü çevirmenlerin emek verdiği Türkçe yamalar tek bir arşivde. Oynamak istediğin oyunu bul, yamanın ayrıntılarına göz at ve YamaNX ile tek dokunuşla kur.
       </p>
       <div class="cta">
-        <a class="btn-red" href="https://github.com/sertay1/YamaNX/releases/latest" target="_blank" rel="noopener">
+        <button class="btn-red" type="button" data-dl-chooser="1">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
           YamaNX'i Ücretsiz İndir
           <span class="ver"></span>
-        </a>
+        </button>
         <button class="btn-ghost" id="random"><span class="die">🎲</span>Rastgele Bir Oyun Keşfet</button>
       </div>
     </div>
@@ -810,66 +904,40 @@
       </div>
     </section>
 
-    <section class="faq" id="sss">
-      <div class="sec-head">
-        <div>
-          <div class="sec-title">Sık Sorulan Sorular</div>
-          <div class="sec-sub">Kurulum ve kullanım hakkında en çok merak edilenler</div>
-        </div>
-      </div>
-      <div class="faq-list">
-        <details>
-          <summary>Switch'te Albüm'den açınca uygulama neden kapanıyor?</summary>
-          <div class="ans">Albüm üzerinden açılan Homebrew uygulamaları Applet modunda (kısıtlı RAM ile) çalışır ve büyük arşivde çökebilir. Herhangi bir oyunu başlatırken <strong>R</strong> tuşuna basılı tutarak Homebrew Menu'ye girip YamaNX'i açın; ardından <strong>Ayarlar → Ana Menüye Kısayol Ekle</strong> ile doğrudan Switch ana ekranından başlatabilirsiniz.</div>
-        </details>
-        <details>
-          <summary>Oyun sürümüm yama sürümüyle aynı olmak zorunda mı?</summary>
-          <div class="ans">Evet, en sorunsuz deneyim için oyununuzun güncelleme sürümünün detay penceresinde yazan yama sürümüyle uyumlu olması önerilir. Farklı sürümlerde menüler veya metinler eksik kalabilir.</div>
-        </details>
-        <details>
-          <summary>Büyük boyutlu yamaları Switch'te indirmek yavaşsa ne yapabilirim?</summary>
-          <div class="ans">Switch Wi-Fi hızı büyük dosyalarda yavaş kalabilir. Daha hızlı bir alternatif olarak <a href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">SertAy Discord</a> veya <a href="https://discord.com/invite/xshWw2jBK6" target="_blank" rel="noopener">Swatalk Discord</a> sunucusuna katılıp yamaları bilgisayarınıza indirebilir ve Type-C kablo ile Switch'inize manuel olarak aktarabilirsiniz.</div>
-        </details>
-        <details>
-          <summary>Yama kurarsam Nintendo'dan ban yer miyim?</summary>
-          <div class="ans">Türkçe yamalar yalnızca CFW / emuMMC üzerinde çevrimdışı kullanım içindir. Modlu içeriklerle Nintendo'nun resmi çevrimiçi sunucularına bağlanmak her zaman ban riski taşır.</div>
-        </details>
-        <details>
-          <summary>Bu siteden oyun (NSP / XCI / ROM) indirebilir miyim?</summary>
-          <div class="ans">Hayır. Bu site ve YamaNX uygulaması hiçbir şekilde telifli oyun dosyası barındırmaz veya dağıtmaz. Yalnızca gönüllü çevirmenlerin hazırladığı Türkçe dil yamalarını kurmaya yarar; oyunun yasal kopyasına sahip olmanız gerekir.</div>
-        </details>
-      </div>
-    </section>
-
     <section class="dev" id="gelistirici">
       <div>
-        <span class="dev-badge">Geliştirici</span>
+        <span class="dev-badge">★ YamaNX Geliştiricisi</span>
         <div class="dev-head">
           <img class="dev-av" src="./logo-icon.png" alt="SertAy">
           <div>
-            <h2>SertAy</h2>
-            <div class="dev-role">YamaNX Geliştiricisi · Switch &amp; Topluluk Araçları</div>
+            <h2>SertAy <span class="dev-verify" title="Doğrulanmış Geliştirici">✓</span></h2>
+            <div class="dev-role">YamaNX Yapımcısı · Nintendo Switch &amp; Topluluk Araçları</div>
           </div>
         </div>
         <p class="dev-bio">
           Merhaba, ben SertAy. YamaNX'i Nintendo Switch oyuncularının Türkçe yamalara tek dokunuşla ve zahmetsizce ulaşabilmesi için gönüllü olarak geliştirdim. Hata bildirimleri, yeni fikirler, güncel duyurular ve diğer projelerim için tüm hesaplarıma buradan ulaşabilirsin.
         </p>
+        <div class="dev-stats">
+          <span class="dev-stat"><b>750+</b> Türkçe Yama</span>
+          <span class="dev-stat"><b>4</b> Platform</span>
+          <span class="dev-stat"><b>%100</b> Ücretsiz &amp; Gönüllü</span>
+        </div>
       </div>
 
       <div class="dev-links">
-        <a class="soc" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">
+        <a class="soc s-dc" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.26a18.27 18.27 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.26.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.89 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>
           Discord <span class="arr">↗</span>
         </a>
-        <a class="soc" href="https://www.youtube.com/@SertAyyy" target="_blank" rel="noopener">
+        <a class="soc s-yt" href="https://www.youtube.com/@SertAyyy" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1c.4-1.9.5-3.8.5-5.8s-.1-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
           YouTube <span class="arr">↗</span>
         </a>
-        <a class="soc" href="https://www.instagram.com/cilsertay" target="_blank" rel="noopener">
+        <a class="soc s-ig" href="https://www.instagram.com/cilsertay" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
           Instagram <span class="arr">↗</span>
         </a>
-        <a class="soc" href="https://www.tiktok.com/@cilsertay" target="_blank" rel="noopener">
+        <a class="soc s-tt" href="https://www.tiktok.com/@cilsertay" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V8.94a6.3 6.3 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15.2a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.81a8.26 8.26 0 0 0 4.76 1.5V6.86a4.8 4.8 0 0 1-1-.17z"/></svg>
           TikTok <span class="arr">↗</span>
         </a>
@@ -887,32 +955,95 @@
         </a>
       </div>
     </section>
+
+    <section class="faq" id="sss">
+      <div class="sec-head">
+        <div>
+          <div class="sec-title">Sık Sorulan Sorular</div>
+          <div class="sec-sub">Kurulum ve kullanım hakkında en çok merak edilenler</div>
+        </div>
+      </div>
+      <div class="faq-list">
+        <details>
+          <summary>Switch'te Albüm'den açınca veya yama yüklerken neden hata alıyorum?</summary>
+          <div class="ans">Albüm üzerinden açılan Homebrew uygulamaları Applet modunda (kısıtlı RAM ile) çalışır; bu yüzden büyük arşivde kapanabilir veya indirme/çıkarma sırasında hata verebilir. Herhangi bir oyunu başlatırken <strong>R</strong> tuşuna basılı tutarak Homebrew Menu'ye girip YamaNX'i tam RAM ile açın; ardından <strong>Ayarlar → Ana Menüye Kısayol Ekle</strong> ile doğrudan Switch ana ekranından sorunsuz başlatabilirsiniz.</div>
+        </details>
+        <details>
+          <summary>Yamayı kurdum ama oyun hâlâ İngilizce açılıyor, ne yapmalıyım?</summary>
+          <div class="ans">Önce <strong>oyunun kendi dil ayarlarından</strong> dili değiştirip oyunu tamamen kapatıp yeniden açmayı deneyin. Sorun devam ederse oyununuzun güncelleme sürümünün ve Title ID'sinin yama detayındaki bilgilerle eşleştiğinden emin olun. iOS emülatörde yamayı kurduktan sonra oyuna basılı tutup <strong>Mods</strong> menüsünden <code>Turkce_Yama</code>'yı aktif etmeniz gerekir.</div>
+        </details>
+        <details>
+          <summary>Oyun sürümüm yama sürümüyle aynı olmak zorunda mı?</summary>
+          <div class="ans">Evet, en sorunsuz deneyim için oyununuzun güncelleme sürümünün detay penceresinde yazan yama sürümüyle uyumlu olması önerilir. Farklı sürümlerde menüler veya metinler eksik kalabilir.</div>
+        </details>
+        <details>
+          <summary>YamaNX'ten kurduğum bir yamayı nasıl kaldırırım?</summary>
+          <div class="ans">Switch, PC, Android ve iOS uygulamalarının tamamında kurulu yamalar bölümünden (veya ilgili oyunun ekranından) yamayı tek dokunuşla/tek tıkla kaldırabilirsiniz. Yalnızca yama dosyaları silinir, oyununuz ve kayıt dosyalarınız etkilenmez.</div>
+        </details>
+        <details>
+          <summary>Büyük boyutlu yamaları Switch'te indirmek yavaşsa ne yapabilirim?</summary>
+          <div class="ans">Switch Wi-Fi hızı büyük dosyalarda yavaş kalabilir. Daha hızlı bir alternatif olarak <a href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">SertAy Discord</a>, <a href="https://discord.com/invite/xshWw2jBK6" target="_blank" rel="noopener">Swatalk Discord</a> veya <a href="https://discord.com/invite/tB93ZUsRYE" target="_blank" rel="noopener">Soner Çakır Discord</a> sunucusuna katılıp yamaları bilgisayarınıza indirebilir ve Type-C kablo ile Switch'inize manuel olarak aktarabilirsiniz.</div>
+        </details>
+        <details>
+          <summary>PC, Android ve iOS'ta hangi emülatörler destekleniyor?</summary>
+          <div class="ans">PC'de <strong>Ryujinx, Yuzu, Citron ve Eden</strong> (ek olarak özel mod klasörü seçimi); Android'de <strong>Eden</strong>; iOS'ta ise <strong>SideStore, AltStore, LiveContainer, Sideloadly ve TrollStore</strong> üzerinden kurulum desteklenir.</div>
+        </details>
+        <details>
+          <summary>Aradığım oyun arşivde yok, nasıl yama isteyebilirim veya çevirimi ekletebilirim?</summary>
+          <div class="ans">Yeni yama istekleri, eksik/hatalı yama bildirimleri veya kendi hazırladığınız Türkçe çevirileri YamaNX arşivine ekletmek için <a href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">SertAy Discord</a> sunucusuna katılıp ilgili kanaldan paylaşabilirsiniz.</div>
+        </details>
+        <details>
+          <summary>Puan vermek ve yorum yapmak için neden Google girişi isteniyor?</summary>
+          <div class="ans">Google girişi yalnızca bot ve spam yorumları engellemek içindir. E-posta adresiniz veya Google profil bilgileriniz veritabanında saklanmaz ve paylaşılmaz; yalnızca seçtiğiniz kullanıcı adı ve yorumunuz görünür. Puan ve yorumunuzu dilediğiniz zaman silebilirsiniz.</div>
+        </details>
+        <details>
+          <summary>Bu siteden oyun (NSP / XCI / ROM) indirebilir miyim?</summary>
+          <div class="ans">Hayır. Bu site ve YamaNX uygulaması hiçbir şekilde telifli oyun dosyası barındırmaz veya dağıtmaz. Yalnızca gönüllü çevirmenlerin hazırladığı Türkçe dil yamalarını kurmaya yarar; oyunun yasal kopyasına sahip olmanız gerekir.</div>
+        </details>
+      </div>
+    </section>
   </main>
 
   <footer>
     <div class="wrap">
       <div class="foot">
         <p class="credit"><strong>YamaNX</strong>, SertAy tarafından geliştirildi. Arşivdeki yamalar Swatalk, Soner Çakır ve tüm gönüllü çevirmenlerin emeğidir; her yamanın sahibi kendi yapımcısıdır.</p>
-        <div class="foot-links">
-          <a href="https://linktr.ee/yamanx" target="_blank" rel="noopener">SertAy</a>
-          <a href="https://discord.com/invite/xshWw2jBK6" target="_blank" rel="noopener">Swatalk Discord</a>
-          <a href="https://discord.com/invite/tB93ZUsRYE" target="_blank" rel="noopener">Soner Çakır Discord</a>
-          <a href="https://github.com/sertay1/YamaNX" target="_blank" rel="noopener">GitHub</a>
+        <div class="foot-disc-wrap">
+          <span class="foot-disc-lbl">Topluluk Discord Sunucuları</span>
+          <div class="foot-links">
+            <a class="disc-btn" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.26a18.27 18.27 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.26.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.89 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>
+              SertAy <small>Discord ↗</small>
+            </a>
+            <a class="disc-btn" href="https://discord.com/invite/xshWw2jBK6" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.26a18.27 18.27 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.26.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.89 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>
+              Swatalk <small>Discord ↗</small>
+            </a>
+            <a class="disc-btn" href="https://discord.com/invite/tB93ZUsRYE" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.26a18.27 18.27 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.26.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.89 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>
+              Soner Çakır <small>Discord ↗</small>
+            </a>
+          </div>
         </div>
       </div>
 
       <div class="legal">
         <div class="legal-head">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
-          Yasal Bilgilendirme — Oyun İndirme Sitesi Değildir
+          Önemli Yasal Bilgilendirme — Bu Site Oyun İndirme Sitesi Değildir
+        </div>
+        <div class="legal-pills">
+          <span class="legal-pill no">✕ Oyun / ROM / NSP / XCI Barındırılmaz</span>
+          <span class="legal-pill yes">✓ Yalnızca Gönüllü Türkçe Dil Yamaları</span>
+          <span class="legal-pill">⚖️ Yasal Oyun Kopyası Gereklidir</span>
         </div>
         <p>
-          Bu web sitesi ve YamaNX uygulaması <strong>hiçbir şekilde oyun dosyası (ROM, NSP, XCI), sistem yazılımı veya korsan içerik barındırmaz ve dağıtmaz.</strong>
-          Yalnızca gönüllü topluluk çevirmenleri tarafından hazırlanmış Türkçe dil yamalarının bilgisini listeler. Yamaları kullanabilmek için ilgili oyunun yasal kopyasına sahip olmanız gerekir.
-          Nintendo Switch, Nintendo Co., Ltd.'nin tescilli ticari markasıdır; YamaNX'in Nintendo ile resmi bir bağı yoktur.
+          Bu web sitesi ve YamaNX uygulaması <strong>hiçbir şekilde telifli oyun dosyası (ROM, NSP, XCI), sistem yazılımı, şifre çözme anahtarı (keys) veya korsan içerik barındırmaz, paylaşmaz ve dağıtmaz.</strong>
+          Yalnızca gönüllü topluluk çevirmenlerinin hazırladığı kâr amacı gütmeyen Türkçe dil yamalarının bilgisini listeler. Yamaları kullanabilmek için ilgili oyunun yasal kopyasına sahip olmanız gerekir.
+          Nintendo Switch, Nintendo Co., Ltd.'nin tescilli ticari markasıdır; YamaNX'in Nintendo veya herhangi bir oyun yayıncısıyla resmi bir bağı yoktur.
         </p>
         <p class="legal-en">
-          Disclaimer: YamaNX is a non-commercial community Turkish localization index and patch manager. No copyrighted games, ROMs, NSP/XCI files, or decryption keys are hosted or distributed here.
+          <strong>Disclaimer &amp; DMCA Notice:</strong> YamaNX is a non-commercial, fan-made Turkish localization index and patch manager. No copyrighted games, ROMs, NSP/XCI files, firmware, or decryption keys are hosted or distributed here. All game titles and cover artwork belong to their respective copyright holders. For copyright or takedown requests, please contact <a href="mailto:yamanxsertay@gmail.com">yamanxsertay@gmail.com</a> for prompt removal.
         </p>
       </div>
     </div>
@@ -940,7 +1071,7 @@
           <div class="note-v" id="m-note-text"></div>
         </div>
         <div class="sheet-actions">
-          <a class="btn-red" href="https://github.com/sertay1/YamaNX/releases/latest" target="_blank" rel="noopener">YamaNX ile Kur</a>
+          <button class="btn-red" type="button" data-dl-chooser="1">YamaNX ile Kur</button>
         </div>
         <p class="sheet-disclaimer">Yalnızca Türkçe dil yamasıdır — oyun dosyası (ROM/NSP) içermez.</p>
 
@@ -1053,6 +1184,7 @@
       <div class="mod-tools">
         <div class="mod-tabs" id="mod-tabs">
           <button class="mod-tab on" data-mtab="comments">💬 Yorumlar</button>
+          <button class="mod-tab" data-mtab="ratings">⭐ Puanlar</button>
           <button class="mod-tab" data-mtab="users">👥 Kullanıcılar</button>
           <button class="mod-tab" data-mtab="banned">🚫 Banlılar</button>
           <button class="mod-tab" data-mtab="logs">📋 İşlem Kaydı</button>
@@ -1062,6 +1194,50 @@
       <div class="mod-list" id="mod-list"></div>
     </div>
   </div>
+
+  <!-- İndirme Kaynağı Seçici (GitHub veya HB App Store) -->
+  <div class="modal top-layer" id="dl-modal" role="dialog" aria-modal="true" aria-label="YamaNX İndirme Kaynağı">
+    <div class="sheet dl-sheet">
+      <button class="x" id="dl-close" aria-label="Kapat">✕</button>
+      <div class="dlg-title">YamaNX'i Nereden İndirmek İstersin?</div>
+      <p class="dlg-desc">Switch için HB App Store veya GitHub'ı, PC / Android / iOS sürümleri için GitHub Releases sayfasını seçebilirsin.</p>
+      <div class="dl-grid">
+        <a class="dl-opt" href="https://github.com/sertay1/YamaNX/releases/latest" target="_blank" rel="noopener">
+          <div class="dl-opt-ico">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+          </div>
+          <b>GitHub Releases</b>
+          <span>Tüm platformlar: Switch (.nro), PC (.exe), Android (.apk) ve iOS (.ipa)</span>
+          <span class="dl-go">GitHub'a Git ↗</span>
+        </a>
+        <a class="dl-opt" href="https://hb-app.store/switch/YamaNXTurkishPatcher" target="_blank" rel="noopener">
+          <div class="dl-opt-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          </div>
+          <b>HB App Store</b>
+          <span>Nintendo Switch için doğrudan Homebrew App Store sayfası (.nro)</span>
+          <span class="dl-go">HB App Store'a Git ↗</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Site İçi Özel Onay / Giriş Diyaloğu (Tarayıcı alert/confirm/prompt yerine) -->
+  <div class="modal top-layer" id="dlg-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <div class="sheet dlg-sheet">
+      <button class="x" id="dlg-x" aria-label="Kapat">✕</button>
+      <div class="dlg-title" id="dlg-title"></div>
+      <div class="dlg-desc" id="dlg-desc"></div>
+      <div class="dlg-chips" id="dlg-chips" style="display:none"></div>
+      <input class="cmt-in dlg-in" id="dlg-input" type="text" style="display:none" autocomplete="off">
+      <div class="dlg-acts">
+        <button class="mini" id="dlg-cancel" type="button">Vazgeç</button>
+        <button class="btn-red" id="dlg-ok" type="button">Onayla</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <!-- Banlı Kullanıcı Erişim Engeli -->
   <div class="ban-wall" id="ban-wall" role="alertdialog" aria-modal="true" aria-label="Erişim Kısıtlandı">
@@ -1109,12 +1285,58 @@
     const qInput = $("q"), clearBtn = $("clear"), seg = $("seg");
     const grid = $("grid"), rail = $("rail"), fresh = $("fresh"), count = $("count"), gridTitle = $("grid-title");
     const moreWrap = $("more-wrap"), moreBtn = $("more-btn");
-    const modal = $("modal"), accModal = $("acc-modal"), modModal = $("mod-modal"), topBtn = $("top");
+    const modal = $("modal"), accModal = $("acc-modal"), modModal = $("mod-modal"), dlModal = $("dl-modal"), dlgModal = $("dlg-modal"), topBtn = $("top");
 
     let all = [], list = [], shown = 0, query = "", sort = "az", active = null, hdCovers = {};
-    let ratingsDb = {}, currentComments = {}, currentUser = null, isAdmin = false, isBanned = false, banInfo = null;
+    let ratingsDb = {}, profilesDb = {}, currentComments = {}, currentUser = null, isAdmin = false, isBanned = false, banInfo = null;
     let userProfile = null, myUserComments = {}, lastCommentAt = 0;
     let isEditingMine = false, activeAccTab = "ratings", activeModTab = "comments", modQuery = "", modCache = null;
+
+    let toastTimer = null;
+    function showToast(msg, type = "ok") {
+      const el = $("toast");
+      el.textContent = msg;
+      el.className = `toast show ${type}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
+    }
+
+    let dlgResolve = null;
+    function closeDlg(val) {
+      dlgModal.classList.remove("open");
+      syncBodyLock();
+      if (dlgResolve) { const r = dlgResolve; dlgResolve = null; r(val); }
+    }
+    function openDialog({ title, desc = "", input = false, value = "", placeholder = "", okText = "Onayla", chips = [] }) {
+      return new Promise((resolve) => {
+        dlgResolve = resolve;
+        $("dlg-title").textContent = title;
+        $("dlg-desc").textContent = desc;
+        $("dlg-desc").style.display = desc ? "block" : "none";
+        const inp = $("dlg-input"), chipsEl = $("dlg-chips");
+        inp.style.display = input ? "block" : "none";
+        inp.value = value;
+        inp.placeholder = placeholder;
+        if (chips && chips.length) {
+          chipsEl.innerHTML = chips.map((c) => `<button class="dlg-chip" type="button" data-chip="${esc(c)}">${esc(c)}</button>`).join("");
+          chipsEl.style.display = "flex";
+        } else {
+          chipsEl.innerHTML = "";
+          chipsEl.style.display = "none";
+        }
+        $("dlg-ok").textContent = okText;
+        dlgModal.classList.add("open");
+        document.body.classList.add("locked");
+        setTimeout(() => (input ? inp.focus() : $("dlg-ok").focus()), 80);
+      });
+    }
+    const uiConfirm = (title, desc = "", okText = "Onayla") => openDialog({ title, desc, okText });
+    const uiPrompt = (opts) => openDialog({ ...opts, input: true });
+
+    function syncBodyLock() {
+      const anyOpen = [modal, accModal, modModal, dlModal, dlgModal].some((m) => m.classList.contains("open"));
+      if (!anyOpen) document.body.classList.remove("locked");
+    }
 
     const RESERVED_WORDS = ["sertay", "yamanx", "admin", "moderat", "yonetici", "yönetici"];
     function isReservedNick(name) {
@@ -1131,7 +1353,7 @@
       const tok = await fbToken();
       const sep = path.includes("?") ? "&" : "?";
       const url = `${FB_DB}${path}${tok ? `${sep}auth=${encodeURIComponent(tok)}` : ""}`;
-      const opts = { method, headers: {} };
+      const opts = { method, headers: {}, cache: "no-store" };
       if (body !== undefined) {
         opts.headers["Content-Type"] = "application/json";
         opts.body = JSON.stringify(body);
@@ -1190,8 +1412,11 @@
         await renameUser(uid, userProfile.name, name);
         return name;
       }
-      await fbReq(`/profiles/${uid}.json`, "PUT", { name, createdAt: { ".sv": "timestamp" } });
-      userProfile = { name, createdAt: Date.now() };
+      const profPayload = { name, createdAt: { ".sv": "timestamp" } };
+      if (isAdmin) profPayload.staff = true;
+      await fbReq(`/profiles/${uid}.json`, "PUT", profPayload);
+      userProfile = { name, createdAt: Date.now(), ...(isAdmin ? { staff: true } : {}) };
+      profilesDb[uid] = userProfile;
       updateAuthUI();
       return name;
     }
@@ -1489,6 +1714,11 @@
       if (!active) return;
       if (!currentUser) { doGoogleSignIn(); return; }
       if (isBanned) return;
+      if (!userProfile || !userProfile.name) {
+        showToast("Puan vermeden önce tek seferlik kullanıcı adını belirle.", "err");
+        openAccModal(true);
+        return;
+      }
       const tid = active.titleId;
       const msg = $("r-msg");
       try {
@@ -1498,6 +1728,7 @@
         renderRatingUI(tid);
         renderCommentList(tid);
         refreshCard(tid);
+        showToast(`${stars} ★ puanın kaydedildi`, "ok");
       } catch {
         if (await recheckBan()) return;
         msg.textContent = "Puan kaydedilemedi (yetki veya bağlantı hatası).";
@@ -1517,7 +1748,10 @@
         }
         refreshCard(tid);
         if (accModal.classList.contains("open")) renderAccPanel();
-      } catch {}
+        showToast("Puanın silindi", "ok");
+      } catch {
+        showToast("Puan silinemedi.", "err");
+      }
     }
 
     function renderCommentFormState(tid) {
@@ -1552,26 +1786,50 @@
       }
     }
 
+    function displayNameForUid(uid, fallback = "") {
+      const p = profilesDb[uid];
+      if (p && p.name) return p.name;
+      if (fallback) return fallback;
+      return "Eski Anonim";
+    }
+    function isStaffUid(uid, c) {
+      return Boolean((c && c.dev) || (profilesDb[uid] && profilesDb[uid].staff) || (currentUser && isAdmin && currentUser.uid === uid));
+    }
+
     function renderCommentList(tid) {
       const listEl = $("c-list"), cntEl = $("c-count");
-      const entries = Object.entries(currentComments || {})
+      const comments = Object.entries(currentComments || {})
         .filter(([, c]) => c && c.text)
         .sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
-      cntEl.textContent = entries.length ? `${entries.length} yorum` : "";
-      if (!entries.length) {
-        listEl.innerHTML = `<div class="cmt-empty">Henüz yorum yok. Bu yamayı denediysen ilk yorumu sen bırak!</div>`;
+      const commentedUids = new Set(comments.map(([u]) => u));
+      const ratingOnly = Object.entries(ratingsDb[tid] || {})
+        .filter(([uid, v]) => !commentedUids.has(uid) && Number(v) >= 1 && Number(v) <= 5)
+        .sort((a, b) => Number(b[1]) - Number(a[1]));
+
+      const parts = [];
+      if (comments.length) parts.push(`${comments.length} yorum`);
+      if (ratingOnly.length) parts.push(`${ratingOnly.length} puan`);
+      cntEl.textContent = parts.join(" · ");
+
+      if (!comments.length && !ratingOnly.length) {
+        listEl.innerHTML = `<div class="cmt-empty">Henüz yorum veya puan yok. Bu yamayı denediysen ilk değerlendirmeyi sen bırak!</div>`;
         return;
       }
-      listEl.innerHTML = entries.map(([uid, c]) => {
+
+      const cmtHtml = comments.map(([uid, c]) => {
         const isMine = currentUser && currentUser.uid === uid;
         const canAdmin = isAdmin && !isMine;
+        const staff = isStaffUid(uid, c);
+        const name = c.name || displayNameForUid(uid, "Oyuncu");
+        const init = (name[0] || "O").toUpperCase();
         const liveStars = (ratingsDb[tid] && Number(ratingsDb[tid][uid])) || Number(c.stars) || 0;
         return `
-          <div class="cmt-item ${isMine ? "mine" : ""}">
+          <div class="cmt-item ${staff ? "is-staff" : isMine ? "mine" : ""}">
             <div class="cmt-top">
               <div class="cmt-who">
-                <span>${esc(c.name || "Oyuncu")}</span>
-                ${c.dev ? '<span class="cmt-tag dev">Geliştirici</span>' : ""}
+                <span class="cmt-av ${staff ? "staff" : ""}">${staff ? "★" : esc(init)}</span>
+                <span class="${staff ? "cmt-name-staff" : ""}">${esc(name)}</span>
+                ${staff ? '<span class="cmt-tag staff">✓ Geliştirici</span>' : ""}
                 ${isMine ? '<span class="cmt-tag me">Sen</span>' : ""}
                 ${c.edited ? '<span class="cmt-tag">düzenlendi</span>' : ""}
                 ${liveStars >= 1 && liveStars <= 5 ? `<span class="cmt-stars">${"★".repeat(liveStars)}</span>` : ""}
@@ -1582,11 +1840,40 @@
             ${(isMine || canAdmin) ? `
               <div class="cmt-acts">
                 ${isMine ? `<button class="cmt-act" data-act="edit" data-uid="${esc(uid)}">✎ Düzenle</button>` : ""}
-                <button class="cmt-act danger" data-act="del" data-uid="${esc(uid)}" data-tid="${esc(tid)}" data-name="${esc(c.name || "Oyuncu")}">🗑 Sil</button>
-                ${canAdmin ? `<button class="cmt-act danger" data-act="ban" data-uid="${esc(uid)}" data-tid="${esc(tid)}" data-name="${esc(c.name || "Oyuncu")}">🚫 Banla</button>` : ""}
+                <button class="cmt-act danger" data-act="del" data-uid="${esc(uid)}" data-tid="${esc(tid)}" data-name="${esc(name)}">🗑 Sil</button>
+                ${canAdmin ? `<button class="cmt-act danger" data-act="ban" data-uid="${esc(uid)}" data-tid="${esc(tid)}" data-name="${esc(name)}">🚫 Banla</button>` : ""}
               </div>` : ""}
           </div>`;
       }).join("");
+
+      const rateOnlyHtml = ratingOnly.map(([uid, v]) => {
+        const stars = Number(v);
+        const isMine = currentUser && currentUser.uid === uid;
+        const canAdmin = isAdmin && !isMine;
+        const staff = isStaffUid(uid, null);
+        const name = displayNameForUid(uid);
+        const init = (name[0] || "O").toUpperCase();
+        return `
+          <div class="cmt-item rate-only ${staff ? "is-staff" : isMine ? "mine" : ""}">
+            <div class="cmt-top">
+              <div class="cmt-who">
+                <span class="cmt-av ${staff ? "staff" : ""}">${staff ? "★" : esc(init)}</span>
+                <span class="${staff ? "cmt-name-staff" : ""}">${esc(name)}</span>
+                ${staff ? '<span class="cmt-tag staff">✓ Geliştirici</span>' : ""}
+                ${isMine ? '<span class="cmt-tag me">Sen</span>' : ""}
+                <span class="cmt-stars">${"★".repeat(stars)}<span class="cmt-stars-off">${"★".repeat(5 - stars)}</span></span>
+              </div>
+              <span class="cmt-time">Sadece puan verdi</span>
+            </div>
+            ${(isMine || canAdmin) ? `
+              <div class="cmt-acts">
+                <button class="cmt-act danger" data-act="del-rate" data-uid="${esc(uid)}" data-tid="${esc(tid)}" data-name="${esc(name)}">🗑 Puanı Sil</button>
+                ${canAdmin ? `<button class="cmt-act danger" data-act="ban" data-uid="${esc(uid)}" data-tid="${esc(tid)}" data-name="${esc(name)}">🚫 Banla</button>` : ""}
+              </div>` : ""}
+          </div>`;
+      }).join("");
+
+      listEl.innerHTML = cmtHtml + rateOnlyHtml;
     }
 
     async function loadComments(tid) {
@@ -1688,6 +1975,54 @@
       await logModAction("unban", uid, name || "Kullanıcı", "", "Ban kaldırıldı");
     }
 
+    async function deleteRatingAsAdmin(tid, uid, targetName = "") {
+      await fbReq(`/ratings/${tid}/${uid}.json`, "DELETE");
+      if (isAdmin && currentUser && uid !== currentUser.uid) {
+        const game = byTid(tid);
+        await logModAction("delete_rating", uid, targetName || "Kullanıcı", tid, game ? game.name : tid);
+      }
+      if (ratingsDb[tid]) delete ratingsDb[tid][uid];
+      refreshCard(tid);
+      if (active && active.titleId === tid) {
+        renderRatingUI(tid);
+        renderCommentList(tid);
+      }
+    }
+
+    async function purgeUser(uid, name = "") {
+      if (!isAdmin || !currentUser) throw new Error("Admin yetkisi gerekli.");
+      const [allCmts, allRates] = await Promise.all([
+        fbReq("/comments.json").catch(() => ({})),
+        fbReq("/ratings.json").catch(() => ({}))
+      ]);
+      const patch = {
+        [`profiles/${uid}`]: null,
+        [`userComments/${uid}`]: null,
+        [`cooldowns/${uid}`]: null
+      };
+      let delCmts = 0, delRates = 0;
+      const touchedTids = new Set();
+      for (const [t, byU] of Object.entries(allCmts || {})) {
+        if (byU && byU[uid] !== undefined) { patch[`comments/${t}/${uid}`] = null; delCmts++; touchedTids.add(t); }
+      }
+      for (const [t, byU] of Object.entries(allRates || {})) {
+        if (byU && byU[uid] !== undefined) { patch[`ratings/${t}/${uid}`] = null; delRates++; touchedTids.add(t); }
+      }
+      await fbReq("/.json", "PATCH", patch);
+      delete profilesDb[uid];
+      await logModAction("purge_user", uid, name || "Eski Anonim", "", `Verileri temizlendi (${delCmts} yorum, ${delRates} puan)`);
+      for (const t of touchedTids) {
+        if (ratingsDb[t]) delete ratingsDb[t][uid];
+        refreshCard(t);
+        if (active && active.titleId === t) {
+          delete currentComments[uid];
+          renderRatingUI(t);
+          renderCommentList(t);
+        }
+      }
+      return { delCmts, delRates };
+    }
+
     async function renameUser(uid, oldName, rawNewName) {
       if (!isAdmin || !currentUser) throw new Error("Admin yetkisi gerekli.");
       const newName = String(rawNewName || "").trim();
@@ -1699,8 +2034,9 @@
       const patch = {};
       if (existingProf && existingProf.createdAt) {
         patch[`profiles/${uid}/name`] = newName;
+        if (currentUser.uid === uid) patch[`profiles/${uid}/staff`] = true;
       } else {
-        patch[`profiles/${uid}`] = { name: newName, createdAt: { ".sv": "timestamp" } };
+        patch[`profiles/${uid}`] = { name: newName, createdAt: { ".sv": "timestamp" }, ...(currentUser.uid === uid ? { staff: true } : {}) };
       }
       let updatedCmts = 0;
       for (const [t, byU] of Object.entries(allCmts || {})) {
@@ -1711,8 +2047,9 @@
       }
       await fbReq("/.json", "PATCH", patch);
       await logModAction("rename", uid, newName, "", `"${oldName || "İsimsiz"}" → "${newName}" (${updatedCmts} yorum güncellendi)`);
+      profilesDb[uid] = { name: newName, createdAt: (existingProf && existingProf.createdAt) || Date.now(), ...(currentUser.uid === uid ? { staff: true } : (existingProf && existingProf.staff ? { staff: true } : {})) };
       if (currentUser.uid === uid) {
-        userProfile = { name: newName, createdAt: (existingProf && existingProf.createdAt) || Date.now() };
+        userProfile = profilesDb[uid];
         updateAuthUI();
       }
       if (active && currentComments[uid]) {
@@ -1752,7 +2089,7 @@
           <div class="cmt-item">
             <div class="cmt-top">
               <span class="mod-game" style="margin:0" data-acc-open="${esc(r.tid)}">🎮 ${esc(r.game ? r.game.name : r.tid)}</span>
-              <span class="cmt-stars">${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}</span>
+              <span class="cmt-stars">${"★".repeat(r.stars)}<span class="cmt-stars-off">${"★".repeat(5 - r.stars)}</span></span>
             </div>
             <div class="cmt-acts">
               <button class="cmt-act" data-acc-open="${esc(r.tid)}">Oyuna Git</button>
@@ -1876,19 +2213,20 @@
         box.innerHTML = filtered.slice(0, 80).map((c) => {
           const game = byTid(c.tid);
           const isSelf = currentUser && currentUser.uid === c.uid;
+          const staff = isStaffUid(c.uid, c);
           return `
-            <div class="cmt-item">
+            <div class="mod-row ${staff ? "is-staff" : ""}">
               <span class="mod-game" data-open-tid="${esc(c.tid)}">🎮 ${esc(game ? game.name : c.tid)}</span>
               <div class="cmt-top">
                 <div class="cmt-who">
-                  <span>${esc(c.name || "Oyuncu")}</span>
-                  ${c.dev ? '<span class="cmt-tag dev">Geliştirici</span>' : ""}
+                  <span class="${staff ? "cmt-name-staff" : ""}">${esc(c.name || "Oyuncu")}</span>
+                  ${staff ? '<span class="cmt-tag staff">✓ Geliştirici</span>' : ""}
                   ${c.stars >= 1 && c.stars <= 5 ? `<span class="cmt-stars">${"★".repeat(c.stars)}</span>` : ""}
                 </div>
                 <span class="cmt-time">${esc(timeAgo(c.ts))}</span>
               </div>
               <div class="cmt-txt">${esc(c.text)}</div>
-              <div class="mod-uid" style="margin-top:6px" data-copy-uid="${esc(c.uid)}" title="UID kopyala">UID: ${esc(c.uid)}</div>
+              <div class="mod-uid" data-copy-uid="${esc(c.uid)}" title="UID kopyala">UID: ${esc(c.uid)}</div>
               <div class="cmt-acts">
                 <button class="cmt-act" data-mact="rename" data-uid="${esc(c.uid)}" data-name="${esc(c.name || "Oyuncu")}">✎ Ad Değiştir</button>
                 <button class="cmt-act danger" data-mact="del" data-tid="${esc(c.tid)}" data-uid="${esc(c.uid)}" data-name="${esc(c.name || "Oyuncu")}">🗑 Sil</button>
@@ -1896,16 +2234,59 @@
               </div>
             </div>`;
         }).join("");
+      } else if (activeModTab === "ratings") {
+        const flat = [];
+        for (const [tid, byUser] of Object.entries(modCache.ratings)) {
+          if (!byUser || typeof byUser !== "object") continue;
+          for (const [uid, v] of Object.entries(byUser)) {
+            const stars = Number(v);
+            if (stars >= 1 && stars <= 5) {
+              const p = modCache.profiles[uid];
+              const cm = modCache.comments[tid] && modCache.comments[tid][uid];
+              flat.push({ tid, uid, stars, name: (p && p.name) || (cm && cm.name) || "Eski Anonim", hasProfile: Boolean(p && p.name) });
+            }
+          }
+        }
+        flat.sort((a, b) => (a.hasProfile === b.hasProfile ? 0 : a.hasProfile ? 1 : -1) || (b.stars - a.stars));
+        const filtered = q ? flat.filter((r) => {
+          const g = byTid(r.tid);
+          return norm(`${r.name} ${r.uid} ${r.tid} ${g ? g.name : ""}`).includes(q);
+        }) : flat;
+        if (!filtered.length) {
+          box.innerHTML = `<div class="cmt-empty">${q ? "Aramayla eşleşen puan yok." : "Henüz hiç puan yok."}</div>`;
+          return;
+        }
+        box.innerHTML = filtered.slice(0, 120).map((r) => {
+          const game = byTid(r.tid);
+          const isSelf = currentUser && currentUser.uid === r.uid;
+          return `
+            <div class="mod-row">
+              <div class="cmt-top">
+                <span class="mod-game" style="margin:0" data-open-tid="${esc(r.tid)}">🎮 ${esc(game ? game.name : r.tid)}</span>
+                <span class="cmt-stars">${"★".repeat(r.stars)}<span class="cmt-stars-off">${"★".repeat(5 - r.stars)}</span></span>
+              </div>
+              <div class="cmt-who" style="margin-top:4px">
+                <span>${esc(r.name)}</span>
+                ${!r.hasProfile ? '<span class="cmt-tag anon">Eski Anonim</span>' : ""}
+              </div>
+              <div class="mod-uid" data-copy-uid="${esc(r.uid)}" title="UID kopyala">UID: ${esc(r.uid)}</div>
+              <div class="cmt-acts">
+                <button class="cmt-act danger" data-mact="del-rate" data-tid="${esc(r.tid)}" data-uid="${esc(r.uid)}" data-name="${esc(r.name)}">🗑 Puanı Sil</button>
+                ${!isSelf ? `<button class="cmt-act danger" data-mact="purge" data-uid="${esc(r.uid)}" data-name="${esc(r.name)}">🧹 Kullanıcının Tüm Verisini Sil</button>` : ""}
+                ${!isSelf && r.hasProfile ? `<button class="cmt-act danger" data-mact="ban" data-uid="${esc(r.uid)}" data-name="${esc(r.name)}">🚫 Banla</button>` : ""}
+              </div>
+            </div>`;
+        }).join("");
       } else if (activeModTab === "users") {
         const map = new Map();
         const touch = (uid) => {
-          if (!map.has(uid)) map.set(uid, { uid, name: "", cmts: 0, rates: 0, createdAt: 0 });
+          if (!map.has(uid)) map.set(uid, { uid, name: "", hasProfile: false, cmts: 0, rates: 0, createdAt: 0 });
           return map.get(uid);
         };
         for (const [uid, p] of Object.entries(modCache.profiles)) {
           if (!p) continue;
           const u = touch(uid);
-          if (p.name) u.name = p.name;
+          if (p.name) { u.name = p.name; u.hasProfile = true; }
           if (p.createdAt) u.createdAt = p.createdAt;
         }
         for (const byU of Object.values(modCache.comments)) {
@@ -1934,21 +2315,22 @@
           box.innerHTML = `<div class="cmt-empty">Kullanıcı bulunamadı.</div>`;
           return;
         }
-        box.innerHTML = users.slice(0, 100).map((u) => {
+        box.innerHTML = users.slice(0, 120).map((u) => {
           const banned = Boolean(modCache.banned[u.uid]);
           const isSelf = currentUser && currentUser.uid === u.uid;
           return `
-            <div class="cmt-item">
+            <div class="mod-row">
               <div class="cmt-top">
                 <div class="cmt-who">
-                  <span>${esc(u.name || "İsimsiz Kullanıcı")}</span>
-                  ${isSelf ? '<span class="cmt-tag dev">Admin</span>' : banned ? '<span class="cmt-tag ban">Banlı</span>' : '<span class="cmt-tag ok">Aktif</span>'}
+                  <span class="${isSelf ? "cmt-name-staff" : ""}">${esc(u.name || "Eski Anonim Kullanıcı")}</span>
+                  ${isSelf ? '<span class="cmt-tag staff">✓ Admin</span>' : banned ? '<span class="cmt-tag ban">Banlı</span>' : u.hasProfile ? '<span class="cmt-tag ok">Aktif</span>' : '<span class="cmt-tag anon">Eski Anonim</span>'}
                 </div>
                 <span class="cmt-time">${u.cmts} yorum · ${u.rates} puan</span>
               </div>
               <div class="mod-uid" data-copy-uid="${esc(u.uid)}" title="UID kopyala">UID: ${esc(u.uid)}</div>
               <div class="cmt-acts">
-                <button class="cmt-act" data-mact="rename" data-uid="${esc(u.uid)}" data-name="${esc(u.name || "")}">✎ Ad Değiştir</button>
+                ${u.hasProfile || isSelf ? `<button class="cmt-act" data-mact="rename" data-uid="${esc(u.uid)}" data-name="${esc(u.name || "")}">✎ Ad Değiştir</button>` : ""}
+                ${!isSelf ? `<button class="cmt-act danger" data-mact="purge" data-uid="${esc(u.uid)}" data-name="${esc(u.name || "Eski Anonim")}">🧹 Verilerini Sil</button>` : ""}
                 ${!isSelf ? (banned
                   ? `<button class="cmt-act" data-mact="unban" data-uid="${esc(u.uid)}" data-name="${esc(u.name || "Kullanıcı")}">✓ Banı Kaldır</button>`
                   : `<button class="cmt-act danger" data-mact="ban" data-uid="${esc(u.uid)}" data-name="${esc(u.name || "Kullanıcı")}">🚫 Banla &amp; Tümünü Sil</button>`) : ""}
@@ -1964,7 +2346,7 @@
           return;
         }
         box.innerHTML = rows.map(([uid, info]) => `
-          <div class="cmt-item">
+          <div class="mod-row">
             <div class="cmt-top">
               <span style="font-weight:800;font-size:13.5px">${esc((info && info.name) || "Banlı Kullanıcı")}</span>
               <span class="cmt-time">${info && info.ts ? esc(timeAgo(info.ts)) : ""}</span>
@@ -1987,10 +2369,12 @@
           ban: '<span class="cmt-tag ban">🚫 Banlandı</span>',
           unban: '<span class="cmt-tag ok">✓ Ban Kaldırıldı</span>',
           delete_comment: '<span class="cmt-tag">🗑 Yorum Silindi</span>',
-          rename: '<span class="cmt-tag dev">✎ Ad Değiştirildi</span>'
+          delete_rating: '<span class="cmt-tag">⭐ Puan Silindi</span>',
+          purge_user: '<span class="cmt-tag anon">🧹 Veri Temizlendi</span>',
+          rename: '<span class="cmt-tag staff">✎ Ad Değiştirildi</span>'
         };
         box.innerHTML = logs.map((l) => `
-          <div class="cmt-item">
+          <div class="mod-row">
             <div class="cmt-top">
               <div class="cmt-who">
                 ${badge[l.action] || esc(l.action)}
@@ -1999,11 +2383,19 @@
               <span class="cmt-time">${l.ts ? esc(timeAgo(l.ts)) : ""}</span>
             </div>
             ${l.detail ? `<div class="cmt-txt">${esc(l.detail)}</div>` : ""}
-            <div class="mod-uid" style="margin-top:4px" data-copy-uid="${esc(l.targetUid)}" title="UID kopyala">UID: ${esc(l.targetUid)}</div>
+            <div class="mod-uid" data-copy-uid="${esc(l.targetUid)}" title="UID kopyala">UID: ${esc(l.targetUid)}</div>
           </div>`).join("");
       }
     }
 
+    function openDlModal() {
+      dlModal.classList.add("open");
+      document.body.classList.add("locked");
+    }
+    function closeDlModal() {
+      dlModal.classList.remove("open");
+      syncBodyLock();
+    }
     function openModModal() {
       if (!isAdmin || isBanned) return;
       modModal.classList.add("open");
@@ -2012,11 +2404,11 @@
     }
     function closeModModal() {
       modModal.classList.remove("open");
-      if (!modal.classList.contains("open") && !accModal.classList.contains("open")) document.body.classList.remove("locked");
+      syncBodyLock();
     }
     function closeModal() {
       modal.classList.remove("open");
-      if (!accModal.classList.contains("open") && !modModal.classList.contains("open")) document.body.classList.remove("locked");
+      syncBodyLock();
     }
     function resetMini(btn) { btn.textContent = "Kopyala"; btn.classList.remove("ok"); }
     function copy(btn, text) {
@@ -2079,7 +2471,9 @@
         </div>`).join("");
       $("how-tip").innerHTML = g.tip;
       $("how-btns").innerHTML = g.btns.map((b) =>
-        `<a class="${b.primary ? "btn-red" : "btn-ghost"}" href="${b.href}" target="_blank" rel="noopener">${b.label}</a>`
+        b.primary
+          ? `<button class="btn-red" type="button" data-dl-chooser="1">${b.label}</button>`
+          : `<a class="btn-ghost" href="${b.href}" target="_blank" rel="noopener">${b.label}</a>`
       ).join("");
     }
 
@@ -2154,7 +2548,11 @@
       try { localStorage.setItem("yamanx-theme", next); } catch {}
     });
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { closeModal(); closeAccModal(); closeModModal(); }
+      if (e.key === "Escape") {
+        if (dlgModal.classList.contains("open")) closeDlg(null);
+        else if (dlModal.classList.contains("open")) closeDlModal();
+        else { closeModal(); closeAccModal(); closeModModal(); }
+      }
       else if ((e.ctrlKey && e.key.toLowerCase() === "k") || (e.key === "/" && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName))) {
         e.preventDefault(); qInput.focus();
       }
@@ -2163,6 +2561,30 @@
     topBtn.addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
 
     moreBtn.addEventListener("click", () => renderMore(false));
+
+    // İndirme kaynağı seçici & özel diyalog olayları
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("[data-dl-chooser]")) {
+        e.preventDefault();
+        openDlModal();
+      }
+    });
+    $("dl-close").addEventListener("click", closeDlModal);
+    dlModal.addEventListener("click", (e) => { if (e.target === dlModal) closeDlModal(); });
+    $("dlg-x").addEventListener("click", () => closeDlg(null));
+    $("dlg-cancel").addEventListener("click", () => closeDlg(null));
+    dlgModal.addEventListener("click", (e) => { if (e.target === dlgModal) closeDlg(null); });
+    $("dlg-ok").addEventListener("click", () => {
+      const isInp = $("dlg-input").style.display !== "none";
+      closeDlg(isInp ? $("dlg-input").value : true);
+    });
+    $("dlg-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); closeDlg($("dlg-input").value); }
+    });
+    $("dlg-chips").addEventListener("click", (e) => {
+      const ch = e.target.closest("[data-chip]");
+      if (ch) { $("dlg-input").value = ch.dataset.chip; $("dlg-input").focus(); }
+    });
 
     // Auth, Hesabım, Ban Ekranı & Pro Moderasyon olayları
     $("auth-btn").addEventListener("click", () => {
@@ -2185,6 +2607,7 @@
           $("acc-nick-in").disabled = true;
           btn.style.display = "none";
         }
+        showToast("Kullanıcı adı kaydedildi ✓", "ok");
       } catch (err) {
         if (await recheckBan()) return;
         hint.className = "acc-hint err";
@@ -2199,6 +2622,7 @@
       btn.disabled = true;
       try {
         await saveNickname($("c-nick-in").value);
+        showToast("Kullanıcı adın kaydedildi ✓", "ok");
       } catch (err) {
         if (await recheckBan()) return;
         errEl.textContent = err.message || "Kaydedilemedi.";
@@ -2224,14 +2648,19 @@
       }
       const delRate = e.target.closest("[data-acc-del-rate]");
       if (delRate) {
-        if (confirm("Bu yamaya verdiğin puan silinsin mi?")) await deleteMyRating(delRate.dataset.accDelRate);
+        if (await uiConfirm("Puanı Sil", "Bu yamaya verdiğin puanı kaldırmak istediğine emin misin?", "Puanı Sil")) {
+          await deleteMyRating(delRate.dataset.accDelRate);
+        }
         return;
       }
       const delCmt = e.target.closest("[data-acc-del-cmt]");
       if (delCmt) {
-        if (confirm("Bu yorumun silinsin mi?")) {
-          await deleteComment(delCmt.dataset.accDelCmt, currentUser.uid).catch(() => alert("Silinemedi."));
-          renderAccPanel();
+        if (await uiConfirm("Yorumu Sil", "Bu yorumunu kalıcı olarak silmek istediğine emin misin?", "Yorumu Sil")) {
+          try {
+            await deleteComment(delCmt.dataset.accDelCmt, currentUser.uid);
+            renderAccPanel();
+            showToast("Yorumun silindi ✓", "ok");
+          } catch { showToast("Yorum silinemedi.", "err"); }
         }
       }
     });
@@ -2255,9 +2684,7 @@
       const uidEl = e.target.closest("[data-copy-uid]");
       if (uidEl) {
         navigator.clipboard?.writeText(uidEl.dataset.copyUid)?.catch(() => {});
-        const orig = uidEl.textContent;
-        uidEl.textContent = "UID Kopyalandı ✓";
-        setTimeout(() => { uidEl.textContent = orig; }, 1200);
+        showToast("UID panoya kopyalandı ✓", "ok");
         return;
       }
       const openEl = e.target.closest("[data-open-tid]");
@@ -2273,32 +2700,59 @@
       btn.disabled = true;
       try {
         if (mact === "rename") {
-          const nextName = prompt(`"${name || "Kullanıcı"}" için yeni kullanıcı adı (2–24 karakter).\nTüm geçmiş yorumları da otomatik güncellenecek:`, name || "");
+          const nextName = await uiPrompt({
+            title: "Kullanıcı Adını Değiştir",
+            desc: `"${name || "Kullanıcı"}" için yeni ad gir (2–24 karakter). Tüm geçmiş yorumları da otomatik güncellenir.`,
+            value: name || "",
+            placeholder: "Yeni kullanıcı adı",
+            okText: "Güncelle"
+          });
           if (nextName !== null && nextName.trim()) {
             const cnt = await renameUser(uid, name, nextName);
-            alert(`Ad güncellendi ✓ (${cnt} yorum güncellendi)`);
+            showToast(`Ad güncellendi (${cnt} yorum güncellendi) ✓`, "ok");
             await loadModData();
           }
         } else if (mact === "del") {
-          if (confirm(`"${name}" kullanıcısının bu yorumu silinsin mi?`)) {
+          if (await uiConfirm("Yorumu Sil", `"${name}" kullanıcısının bu yorumu kalıcı olarak silinsin mi?`, "Sil")) {
             await deleteComment(tid, uid, name);
+            showToast("Yorum silindi ✓", "ok");
+            await loadModData();
+          }
+        } else if (mact === "del-rate") {
+          if (await uiConfirm("Puanı Sil", `"${name}" kullanıcısının bu oyuna verdiği puan silinsin mi?`, "Puanı Sil")) {
+            await deleteRatingAsAdmin(tid, uid, name);
+            showToast("Puan silindi ✓", "ok");
+            await loadModData();
+          }
+        } else if (mact === "purge") {
+          if (await uiConfirm("Kullanıcının Tüm Verisini Sil", `"${name}" hesabının (UID: ${uid}) tüm puanları, yorumları ve profil kaydı veritabanından tamamen temizlenecek.\n\nEski/anonim test kayıtlarını silmek için idealdir.`, "Tamamen Temizle")) {
+            const res = await purgeUser(uid, name);
+            showToast(`Temizlendi (${res.delCmts} yorum, ${res.delRates} puan silindi) ✓`, "ok");
             await loadModData();
           }
         } else if (mact === "ban") {
-          const reason = prompt(`"${name}" kullanıcısı kalıcı olarak banlanıp TÜM oyunlardaki yorum ve puanları silinecek.\nBan sebebi:`, "Spam / Hakaret");
+          const reason = await uiPrompt({
+            title: "Kullanıcıyı Kalıcı Banla",
+            desc: `"${name}" kalıcı olarak banlanacak ve TÜM oyunlardaki yorum ile puanları silinecek.`,
+            value: "Spam / Hakaret",
+            placeholder: "Ban sebebi yaz…",
+            okText: "Banla & Temizle",
+            chips: ["Spam", "Hakaret / Küfür", "Sahte Puan", "Taklit"]
+          });
           if (reason !== null) {
             const res = await banUser(uid, name, reason);
-            alert(`Banlandı ✓ (${res.delCmts} yorum, ${res.delRates} puan temizlendi)`);
+            showToast(`Banlandı (${res.delCmts} yorum, ${res.delRates} puan silindi) ✓`, "ok");
             await loadModData();
           }
         } else if (mact === "unban") {
-          if (confirm(`"${name}" kullanıcısının banı kaldırılsın mı?`)) {
+          if (await uiConfirm("Banı Kaldır", `"${name}" kullanıcısının banı kaldırılsın mı?`, "Banı Kaldır")) {
             await unbanUser(uid, name);
+            showToast("Ban kaldırıldı ✓", "ok");
             await loadModData();
           }
         }
       } catch (err) {
-        alert(err && err.message ? err.message : "İşlem başarısız oldu.");
+        showToast(err && err.message ? err.message : "İşlem başarısız oldu.", "err");
       } finally {
         btn.disabled = false;
       }
@@ -2347,13 +2801,33 @@
         renderCommentFormState(active.titleId);
         $("c-text").focus();
       } else if (act === "del") {
-        if (confirm("Bu yorum silinsin mi?")) {
-          await deleteComment(tid || active.titleId, uid, name).catch(() => alert("Silinemedi."));
+        if (await uiConfirm("Yorumu Sil", "Bu yorum kalıcı olarak silinsin mi?", "Sil")) {
+          try {
+            await deleteComment(tid || active.titleId, uid, name);
+            showToast("Yorum silindi ✓", "ok");
+          } catch { showToast("Yorum silinemedi.", "err"); }
+        }
+      } else if (act === "del-rate") {
+        if (await uiConfirm("Puanı Sil", `"${name}" kullanıcısının bu oyuna verdiği puan silinsin mi?`, "Puanı Sil")) {
+          try {
+            if (currentUser && currentUser.uid === uid) await deleteMyRating(tid || active.titleId);
+            else { await deleteRatingAsAdmin(tid || active.titleId, uid, name); showToast("Puan silindi ✓", "ok"); }
+          } catch { showToast("Puan silinemedi.", "err"); }
         }
       } else if (act === "ban" && isAdmin) {
-        const reason = prompt(`"${name}" kalıcı olarak banlanıp TÜM oyunlardaki yorum ve puanları silinecek.\nBan sebebi:`, "Spam / Hakaret");
+        const reason = await uiPrompt({
+          title: "Kullanıcıyı Kalıcı Banla",
+          desc: `"${name}" kalıcı olarak banlanıp TÜM oyunlardaki yorum ve puanları silinecek.`,
+          value: "Spam / Hakaret",
+          placeholder: "Ban sebebi yaz…",
+          okText: "Banla & Temizle",
+          chips: ["Spam", "Hakaret / Küfür", "Sahte Puan", "Taklit"]
+        });
         if (reason !== null) {
-          await banUser(uid, name, reason).catch(() => alert("Banlanamadı."));
+          try {
+            const res = await banUser(uid, name, reason);
+            showToast(`Banlandı (${res.delCmts} yorum, ${res.delRates} puan silindi) ✓`, "ok");
+          } catch { showToast("Banlanamadı.", "err"); }
         }
       }
     });
@@ -2400,6 +2874,7 @@
         $("c-text").value = "";
         stat.className = "cmt-stat ok";
         stat.textContent = wasExisting ? "Yorumun güncellendi ✓" : "Yorumun eklendi ✓";
+        showToast(wasExisting ? "Yorumun güncellendi ✓" : "Yorumun yayınlandı ✓", "ok");
         await loadComments(tid);
       } catch {
         if (await recheckBan()) return;
@@ -2432,10 +2907,11 @@
 
     (async function init() {
       try {
-        const [res, hdRes, rateRes] = await Promise.all([
+        const [res, hdRes, rateRes, profRes] = await Promise.all([
           fetch(GIST_URL, { cache: "no-store" }),
           fetch("./hd-covers.json").catch(() => null),
-          fetch(`${FB_DB}/ratings.json`).catch(() => null)
+          fetch(`${FB_DB}/ratings.json`, { cache: "no-store" }).catch(() => null),
+          fetch(`${FB_DB}/profiles.json`, { cache: "no-store" }).catch(() => null)
         ]);
         if (!res.ok) throw new Error("HTTP " + res.status);
         if (hdRes && hdRes.ok) {
@@ -2443,6 +2919,9 @@
         }
         if (rateRes && rateRes.ok) {
           try { ratingsDb = (await rateRes.json()) || {}; } catch {}
+        }
+        if (profRes && profRes.ok) {
+          try { profilesDb = (await profRes.json()) || {}; } catch {}
         }
         all = parse(await res.text());
         qInput.placeholder = `${all.length} oyun arasında ara…`;
