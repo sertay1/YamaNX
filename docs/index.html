@@ -1922,7 +1922,10 @@
         let author = "", version = "", size = "", note = "";
         if (p.length >= 6) {
           [author, version, size] = [p[3], p[4], p[5]];
-          note = p.slice(6).join("|").trim();
+          // Son alan SHA-256 özetiyse not değildir; uygulamalar indirmeyi doğrulamak için kullanır
+          const tail = p.slice(6);
+          if (tail.length && /^(sha256:\s*)?[0-9a-f]{64}$/i.test(tail[tail.length - 1])) tail.pop();
+          note = tail.join("|").trim();
         } else if (p.length === 5) {
           author = p[3];
           isSize(p[4]) ? (size = p[4]) : (version = p[4]);
