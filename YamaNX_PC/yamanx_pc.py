@@ -1111,15 +1111,23 @@ def self_test():
     """Paketin eksiksiz olduğunu denetler (--sinama). Mac sürümü GitHub'da derlenirken kullanılır"""
     results = {}
 
+    def expired():
+        print(f"HATA takıldı, bitenler: {results}", flush=True)
+        os._exit(2)
+    guard = threading.Timer(90, expired)
+    guard.daemon = True
+    guard.start()
+
     def check(name, work):
         try:
             results[name] = work()
         except Exception as e:
             results[name] = f"HATA {type(e).__name__}: {e}"
+        print(f"{name}: {results[name]}", flush=True)
 
     def cable():
         import switch_cable_mac as m
-        from PyObjCTools import AppHelper
+        from Foundation import NSDate, NSRunLoop
         found = []
 
         def look():
@@ -1127,10 +1135,11 @@ def self_test():
                 found.append(m.list_devices())
             except Exception as e:
                 found.append(f"HATA {e}")
-            time.sleep(2)
-            AppHelper.stopEventLoop()
         threading.Thread(target=look, daemon=True).start()
-        AppHelper.runConsoleEventLoop(installInterrupt=False)
+        end = time.time() + 15        # Komutlar ana iş parçacığında çalışır; pencere yokken döngüyü burada çeviriyoruz
+        while not found and time.time() < end:
+            NSRunLoop.currentRunLoop().runUntilDate_(NSDate.dateWithTimeIntervalSinceNow_(0.1))
+            time.sleep(0.01)
         browsing = m._browser is not None and bool(m._browser.isBrowsing())
         return f"arama={browsing} cihaz={found}" if browsing and found == [[]] else f"HATA arama={browsing} {found}"
 
@@ -1144,8 +1153,6 @@ def self_test():
     check("klasor", lambda: SETTINGS_DIR)
     if IS_MAC:
         check("kablo", cable)
-    for name, value in results.items():
-        print(f"{name}: {value}", flush=True)
     return 1 if any("HATA" in str(v) for v in results.values()) else 0
 
 if __name__ == "__main__":

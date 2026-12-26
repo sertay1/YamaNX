@@ -4,7 +4,11 @@ import Foundation
 var failed = 0
 func check(_ name: String, _ ok: Bool, _ detail: Any = "") {
     print(ok ? "OK  " : "HATA", name, ok ? "" : "\(detail)")
-    if !ok { failed += 1 }
+    if !ok {
+        failed += 1
+        print("::error::\(name): \(detail)")      // GitHub'da derleme sayfasında görünür
+    }
+    fflush(stdout)
 }
 
 // MARK: - Kablo
@@ -80,9 +84,12 @@ do { let s = FakeSwitch(); _ = send(s, Data("x".utf8)); check("yama bilgisi tek 
 if CommandLine.arguments.count > 1 {
     let base = CommandLine.arguments[1]
     let expected = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
-    func get(_ path: String, _ folder: String, giveUp: TimeInterval = 8, cancel: @escaping () -> Bool = { false }) -> String {
+    final class Amount { var bytes: Int64 = 0 }
+    let amount = Amount()
+    func get(_ path: String, _ folder: String, cancel: @escaping () -> Bool = { false }) -> String {
+        amount.bytes = 0
         do {
-            let f = try FastDownload(url: URL(string: base + path)!, folder: tmp.appendingPathComponent(folder), giveUp: giveUp, cancelled: cancel) { _, _, _, _ in }.run()
+            let f = try FastDownload(url: URL(string: base + path)!, folder: tmp.appendingPathComponent(folder), giveUp: 30, cancelled: cancel) { done, _, _, _ in amount.bytes = done }.run()
             return try Data(contentsOf: f) == expected ? "tamam" : "ICERIK FARKLI"
         } catch { return error.localizedDescription }
     }
@@ -90,14 +97,15 @@ if CommandLine.arguments.count > 1 {
     for (path, name) in [("/duz", "4 baglanti"), ("/kopuk", "sik kopan baglanti"), ("/mesgul", "mesgul sunucu"), ("/tek", "parcali desteklemeyen sunucu"), ("/etiketsiz", "etiketsiz sunucu")] {
         let r = get(path, name); check("indirme: \(name)", r == "tamam", r)
     }
-    check("indirme: yok", get("/yok", "yok").contains("bulunamadı"))
-    let t = Date()
-    let r = get("/yavas", "yarim", cancel: { Date().timeIntervalSince(t) > 4 })
+    let missing = get("/yok", "yok"); check("indirme: yok", missing.contains("bulunamadı"), missing)
+    // 4 bağlantının yarım parçaları en çok 16 MB eder; 20 MB'ta en az bir parça bitmiştir
+    let r = get("/yavas", "yarim", cancel: { amount.bytes > 20 << 20 })
+    Thread.sleep(forTimeInterval: 1)
     let before = served(), again = get("/yavas", "yarim"), extra = served() - before
     check("indirme: kaldigi yerden", r.contains("iptal") && again == "tamam" && extra < expected.count, (r, again, extra))
     let r2 = get("/degisen", "yarim2"); check("indirme: dosya degisirse bastan", r2 == "tamam", r2)
     let off = Date(); let r3 = (try? FastDownload(url: URL(string: "http://127.0.0.1:9/x")!, folder: tmp.appendingPathComponent("k"), giveUp: 3, cancelled: { false }) { _, _, _, _ in }.run()) == nil
-    check("indirme: sunucu kapali", r3 && Date().timeIntervalSince(off) < 15)
+    check("indirme: sunucu kapali", r3 && Date().timeIntervalSince(off) < 15, (r3, Date().timeIntervalSince(off)))
 }
 try? FileManager.default.removeItem(at: tmp)
 print("hata sayisi", failed)

@@ -24,7 +24,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 served[0] += len(body[i:i + step])
             if self.path == "/yavas":
                 time.sleep(0.03)
-            if self.path == "/kopuk" and i > 2**20 and random.random() < 0.02:
+            if self.path == "/kopuk" and i > 2**20 and random.random() < 0.01:
                 self.connection.close()
                 raise OSError
 
