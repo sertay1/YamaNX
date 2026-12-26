@@ -388,9 +388,13 @@ public final class MeloNXManager: NSObject, ObservableObject, URLSessionDownload
             defer { try? fm.removeItem(at: tempZip) }
             
             var stageModDirs: [String: URL] = [:]
+            var sdStages: [String: (stage: URL, final: URL)] = [:]
             let cleanupStages: () -> Void = {
                 for (_, sd) in stageModDirs {
                     try? fm.removeItem(at: sd)
+                }
+                for (_, sd) in sdStages {
+                    try? fm.removeItem(at: sd.stage)
                 }
             }
             
@@ -413,6 +417,15 @@ public final class MeloNXManager: NSObject, ObservableObject, URLSessionDownload
                 
                 if !fm.fileExists(atPath: contentsURL.path) {
                     try fm.createDirectory(at: contentsURL, withIntermediateDirectories: true)
+                }
+                
+                // Gerçek açılmış boyuta göre alan kontrolü (indirilen ZIP zaten diskte)
+                let unpackedBytes = entries.reduce(Int64(0)) { $0 + ($1.isDirectory ? 0 : Int64(clamping: $1.uncompressedSize)) }
+                let neededBytes = unpackedBytes + 32 * 1024 * 1024
+                if let vals = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+                   let avail = vals.volumeAvailableCapacityForImportantUsage,
+                   avail > 0 && avail < neededBytes {
+                    throw NSError(domain: "YamaNX", code: -4, userInfo: [NSLocalizedDescriptionKey: "Depolamada yeterli boş alan yok (\(avail / (1024 * 1024)) MB boş, ~\((neededBytes + 1_048_575) / (1024 * 1024)) MB gerekli)."])
                 }
                 
                 let lowerTitleId = titleId.lowercased()
@@ -471,10 +484,30 @@ public final class MeloNXManager: NSObject, ObservableObject, URLSessionDownload
                     throw NSError(domain: "YamaNX", code: -3, userInfo: [NSLocalizedDescriptionKey: "Hedef klasör hazırlanamadı."])
                 }
                 
+                // exefs/subsdk eklentili yamalar dosyalarını sanal SD karttan okur:
+                // sdcard/atmosphere/contents/<TitleID>/<klasör>
+                let loaderIds = self.sdLoaderTitleIds(entries: entries)
+                for entry in entries where !entry.isDirectory {
+                    guard let sd = self.sdLocation(for: entry, loaderIds: loaderIds), sdStages[sd.folder] == nil else { continue }
+                    guard let sdRoot = self.sdCardURL(contentsURL: contentsURL) else {
+                        throw NSError(domain: "YamaNX", code: -6, userInfo: [NSLocalizedDescriptionKey: "Bu yama için Ayarlar'dan MeloNX ana klasörünü seçin."])
+                    }
+                    let finalDir = sdRoot.appendingPathComponent("atmosphere/contents").appendingPathComponent(sd.folder)
+                    let stageDir = finalDir.deletingLastPathComponent().appendingPathComponent(finalDir.lastPathComponent + ".__yamanx_tmp__")
+                    if fm.fileExists(atPath: stageDir.path) { try? fm.removeItem(at: stageDir) }
+                    try fm.createDirectory(at: stageDir, withIntermediateDirectories: true)
+                    sdStages[sd.folder] = (stage: stageDir, final: finalDir)
+                }
+                
                 try ZipExtractor.extract(
                     zipURL: tempZip,
                     entries: entries,
                     destinationFor: { entry in
+                        if !entry.isDirectory,
+                           let sd = self.sdLocation(for: entry, loaderIds: loaderIds),
+                           let target = sdStages[sd.folder] {
+                            return sd.path.reduce(target.stage) { $0.appendingPathComponent($1) }
+                        }
                         let entryTid = self.extractEntryTitleId(from: entry)
                         let resolvedTid = (singleRemap || entryTid == nil) ? lowerTitleId : entryTid!
                         let destStageDir = stageModDirs[resolvedTid] ?? primaryStageDir
@@ -494,6 +527,11 @@ public final class MeloNXManager: NSObject, ObservableObject, URLSessionDownload
                 )
                 
                 if self.isCancelled { throw ZipExtractorError.cancelled }
+                
+                for (_, sd) in sdStages {
+                    if fm.fileExists(atPath: sd.final.path) { try fm.removeItem(at: sd.final) }
+                    try fm.moveItem(at: sd.stage, to: sd.final)
+                }
                 
                 // Geçici klasörleri doğrula ve atomik yer değiştir (#28)
                 var populatedIds: [String] = []
@@ -531,6 +569,7 @@ public final class MeloNXManager: NSObject, ObservableObject, URLSessionDownload
                 
                 let extraIds = populatedIds.filter { $0 != lowerTitleId }
                 self.saveLinkedTitleIds(primaryTitleId: titleId, extraTitleIds: extraIds)
+                self.saveSdFolders(titleId: titleId, folders: Array(sdStages.keys))
                 self.finishActiveInstall(.success(()))
             } catch {
                 cleanupStages()
@@ -667,6 +706,57 @@ public final class MeloNXManager: NSObject, ObservableObject, URLSessionDownload
         return nil
     }
     
+    // MARK: - Sanal SD kart dosyaları
+    
+    private static let sdFoldersKey = "YamaNXSdFolders"
+    
+    /// `<MeloNX>/mods/contents` -> `<MeloNX>/sdcard`
+    private func sdCardURL(contentsURL: URL) -> URL? {
+        let mods = contentsURL.deletingLastPathComponent()
+        guard mods.lastPathComponent.lowercased() == "mods" else { return nil }
+        return mods.deletingLastPathComponent().appendingPathComponent("sdcard")
+    }
+    
+    /// exefs içinde subsdk eklentisi bulunan Title ID'ler (küçük harf)
+    private func sdLoaderTitleIds(entries: [ZipEntryInfo]) -> Set<String> {
+        var ids = Set<String>()
+        for entry in entries where !entry.isDirectory {
+            let comps = entry.components.map { $0.lowercased() }
+            guard let idx = comps.firstIndex(of: "exefs"), comps.count > idx + 1, comps[idx + 1].hasPrefix("subsdk"),
+                  let tid = extractEntryTitleId(from: entry) else { continue }
+            ids.insert(tid)
+        }
+        return ids
+    }
+    
+    /// `<TitleID>/<klasör>/...` biçimindeki SD kart dosyasının yeri; romfs/exefs dosyaları için nil
+    private func sdLocation(for entry: ZipEntryInfo, loaderIds: Set<String>) -> (folder: String, path: [String])? {
+        guard !loaderIds.isEmpty else { return nil }
+        let comps = entry.components
+        let lower = comps.map { $0.lowercased() }
+        if lower.contains("romfs") || lower.contains("exefs") || lower.contains("exefs_patches") { return nil }
+        guard let idx = lower.firstIndex(where: { isHex16($0) }), comps.count >= idx + 3, loaderIds.contains(lower[idx]) else { return nil }
+        return (folder: "\(comps[idx])/\(comps[idx + 1])", path: Array(comps[(idx + 2)...]))
+    }
+    
+    private func saveSdFolders(titleId: String, folders: [String]) {
+        var map = (UserDefaults.standard.dictionary(forKey: Self.sdFoldersKey) as? [String: [String]]) ?? [:]
+        map[titleId.uppercased()] = folders.isEmpty ? nil : folders
+        UserDefaults.standard.set(map, forKey: Self.sdFoldersKey)
+    }
+    
+    private func removeSdFolders(titleId: String, contentsURL: URL, fm: FileManager) throws {
+        let map = (UserDefaults.standard.dictionary(forKey: Self.sdFoldersKey) as? [String: [String]]) ?? [:]
+        guard let folders = map[titleId.uppercased()], let sdRoot = sdCardURL(contentsURL: contentsURL) else { return }
+        for folder in folders {
+            let dir = sdRoot.appendingPathComponent("atmosphere/contents").appendingPathComponent(folder)
+            if fm.fileExists(atPath: dir.path) { try fm.removeItem(at: dir) }
+            let parent = dir.deletingLastPathComponent()
+            if let rest = try? fm.contentsOfDirectory(atPath: parent.path), rest.isEmpty { try? fm.removeItem(at: parent) }
+        }
+        saveSdFolders(titleId: titleId, folders: [])
+    }
+    
     private func saveLinkedTitleIds(primaryTitleId: String, extraTitleIds: [String]) {
         var map = (UserDefaults.standard.dictionary(forKey: linkedTitleIdsKey) as? [String: [String]]) ?? [:]
         let key = primaryTitleId.uppercased()
@@ -698,6 +788,7 @@ public final class MeloNXManager: NSObject, ObservableObject, URLSessionDownload
         let fm = FileManager.default
         guard let entries = try? fm.contentsOfDirectory(atPath: contentsURL.path) else { return }
         
+        try removeSdFolders(titleId: titleId, contentsURL: contentsURL, fm: fm)
         let extraIds = popLinkedTitleIds(primaryTitleId: titleId)
         let targetIds = Set(([titleId] + extraIds).map { $0.lowercased() })
         

@@ -35,7 +35,7 @@ public final class AppViewModel: ObservableObject {
     private var profilesCache: [String: (name: String, staff: Bool)] = [:]
     
     public var currentAppVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.5.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.5.1"
     }
     
     public init() {
@@ -300,6 +300,12 @@ public final class AppViewModel: ObservableObject {
         
         group.notify(queue: .main) { [weak self] in
             self?.isLoading = false
+            // İnternet yoksa en son indirilen listeyi göster
+            if fetchedText == nil, let cached = self?.loadCachedPatchList() {
+                self?.parseYamalar(cached, hdCovers: hdMap)
+                self?.showToast("Bağlantı yok, kayıtlı liste gösteriliyor.")
+                return
+            }
             if let error = fetchErr {
                 self?.errorMessage = "Yamalar yüklenemedi: \(error.localizedDescription)"
                 return
@@ -308,8 +314,25 @@ public final class AppViewModel: ObservableObject {
                 self?.errorMessage = "Sunucudan geçersiz veri alındı."
                 return
             }
+            self?.savePatchListToCache(text)
             self?.parseYamalar(text, hdCovers: hdMap)
         }
+    }
+    
+    private var patchListCacheURL: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("yamalar.txt")
+    }
+    
+    private func savePatchListToCache(_ text: String) {
+        guard let url = patchListCacheURL else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? text.write(to: url, atomically: true, encoding: .utf8)
+    }
+    
+    private func loadCachedPatchList() -> String? {
+        guard let url = patchListCacheURL else { return nil }
+        return try? String(contentsOf: url, encoding: .utf8)
     }
     
     private func parseYamalar(_ data: String, hdCovers: [String: String] = [:]) {

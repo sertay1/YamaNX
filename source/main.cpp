@@ -1571,6 +1571,7 @@ bool extractZip(Patch& p, ExtractContext& ctx, const std::string& dest_dir, std:
     // Pass 1: Detect unique Title IDs in the archive; if there is exactly ONE and it differs from
     // the selected game's Title ID (e.g. EU vs US region), redirect it to p.title_id (#5).
     std::string redirectFromTid;
+    uint64_t unpackedBytes = 0;
     {
         struct archive *scan = archive_read_new();
         archive_read_support_format_all(scan);
@@ -1586,7 +1587,15 @@ bool extractZip(Patch& p, ExtractContext& ctx, const std::string& dest_dir, std:
                 std::string cf = archive_entry_pathname(se);
                 std::replace(cf.begin(), cf.end(), '\\', '/');
                 std::string tidU; size_t sl = std::string::npos;
-                if (findTitleIdSeg(cf, tidU, sl)) foundTids.insert(tidU);
+                bool willInstall = findTitleIdSeg(cf, tidU, sl);
+                if (willInstall) foundTids.insert(tidU);
+                std::string cfLower = cf;
+                std::transform(cfLower.begin(), cfLower.end(), cfLower.begin(), ::tolower);
+                if ((willInstall || cfLower.find("exefs_patches/") != std::string::npos) &&
+                    cfLower.find("__macosx") == std::string::npos && archive_entry_size_is_set(se)) {
+                    la_int64_t entrySize = archive_entry_size(se);
+                    if (entrySize > 0) unpackedBytes += (uint64_t)entrySize;
+                }
                 archive_read_data_skip(scan);
             }
             if (foundTids.size() == 1 && *foundTids.begin() != p.title_id) {
@@ -1595,6 +1604,27 @@ bool extractZip(Patch& p, ExtractContext& ctx, const std::string& dest_dir, std:
             archive_read_close(scan);
         }
         archive_read_free(scan);
+
+        // Gerçek açılmış boyuta göre alan kontrolü; üzerine yazılacak eski yama dosyaları yer kazandırır
+        uint64_t reusableBytes = 0;
+        FILE* oldManifest = fopen(("sdmc:/atmosphere/contents/" + p.title_id + "/YamaNX_manifest.txt").c_str(), "r");
+        if (oldManifest) {
+            char line[1024];
+            while (fgets(line, sizeof(line), oldManifest)) {
+                line[strcspn(line, "\r\n")] = '\0';
+                struct stat fst;
+                if (line[0] && stat(line, &fst) == 0) reusableBytes += (uint64_t)fst.st_size;
+            }
+            fclose(oldManifest);
+        }
+        uint64_t freeBytes = getSdFreeBytes();
+        uint64_t needBytes = (unpackedBytes > reusableBytes ? unpackedBytes - reusableBytes : 0) + 16ULL * 1024ULL * 1024ULL;
+        if (freeBytes > 0 && unpackedBytes > 0 && freeBytes < needBytes) {
+            errorReason = "Yetersiz SD alanı (" + std::to_string(freeBytes / 1048576ULL) + " MB boş, ~" +
+                          std::to_string((needBytes + 1048575ULL) / 1048576ULL) + " MB gerekli)";
+            return false;
+        }
+
         // Rewind ExtractContext for actual extraction pass
         ctx.current_offset = 0;
         if (!ctx.open_chunk(0)) {
@@ -1742,6 +1772,8 @@ bool extractZip(Patch& p, ExtractContext& ctx, const std::string& dest_dir, std:
             errorReason = "Dosya yazılamadı: " + relPath;
             break;
         }
+        // Yazmadan önce listeye ekle: hata olursa yarım kalan dosya da temizlensin
+        installedFiles.push_back(newPath);
         std::setvbuf(outFp, g_ext_iobuf, _IOFBF, sizeof(g_ext_iobuf));
 
         const void *buff;
@@ -1767,12 +1799,13 @@ bool extractZip(Patch& p, ExtractContext& ctx, const std::string& dest_dir, std:
             setDownloadStatus("Çıkartılıyor ve Switch'e kuruluyor...");
         }
 
-        fclose(outFp);
+        // Kart dolduğunda son veriler ancak kapatırken yazılır; o hata da yakalanmalı
+        if (fclose(outFp) != 0 && !fileError) {
+            fileError = true;
+            errorReason = "Hafıza/SD Kart dolu veya yazılamıyor";
+        }
 
         if (fileError) { had_error = true; break; }
-
-        // Başarıyla kurulan dosyayı manifest listesine ekle
-        installedFiles.push_back(newPath);
     }
 
     if (ret < ARCHIVE_WARN && ret != ARCHIVE_EOF) {

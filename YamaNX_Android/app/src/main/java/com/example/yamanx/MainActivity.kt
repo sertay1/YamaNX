@@ -2816,7 +2816,7 @@ Bana destek olmak için sosyal medya hesaplarımdan takip edebilirsiniz."""
                     modifier = Modifier.fillMaxWidth(0.72f)
                 )
                 Spacer(Modifier.height(16.dp))
-                MiniChip("v2.5.0", Yx.RedBright)
+                MiniChip("v2.5.1", Yx.RedBright)
             }
         }
 
@@ -2994,6 +2994,7 @@ fun DownloadDialog(viewModel: AppViewModel) {
                 when {
                     !finished -> "Yama kuruluyor"
                     success -> "Kurulum tamamlandı"
+                    viewModel.downloadStatus.value.endsWith("iptal edildi.") -> "İptal edildi"
                     else -> "Bir sorun oluştu"
                 },
                 color = Yx.Text, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold

@@ -40,7 +40,7 @@ include $(DEVKITPRO)/libnx/switch_rules
 TARGET		:=	YamaNX
 APP_TITLE	:=	YamaNX
 APP_AUTHOR	:=	SertAy
-APP_VERSION	:=	2.5.0
+APP_VERSION	:=	2.5.1
 BUILD		:=	build
 SOURCES		:=	source
 DATA		:=	data

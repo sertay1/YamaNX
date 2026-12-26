@@ -17,6 +17,7 @@ import urllib.parse
 import threading
 import webbrowser
 import requests
+import signal
 import socket
 import ctypes
 import eel
@@ -33,7 +34,7 @@ import emulator_installer as ei
 # ==============================================================================
 # 1. AYARLAR VE DİZİN YAPILANDIRMASI
 # ==============================================================================
-CURRENT_VERSION = "2.5.0"
+CURRENT_VERSION = "2.5.1"
 
 APPDATA_DIR = os.environ.get("APPDATA") or os.path.expanduser("~")
 SETTINGS_DIR = os.path.join(APPDATA_DIR, "YamaNX")
@@ -839,6 +840,18 @@ def window_start_drag():
         except Exception:
             pass
 
+def _end_process():
+    """Arka planda takılan bir iş parçacığı programı açık tutmasın."""
+    os.kill(os.getpid(), signal.SIGTERM)
+
+def _finish_and_exit(grace=0.0):
+    # İptal edilen kurulum geçici dosyalarını silebilsin diye kısa süre bekle
+    deadline = time.time() + 10
+    while _is_install_active() and time.time() < deadline:
+        time.sleep(0.1)
+    time.sleep(grace)
+    _end_process()
+
 def find_free_port():
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.bind(('localhost', 0))
@@ -930,6 +943,8 @@ def main():
                 if res != 6:  # IDYES == 6
                     return False
                 cancel_download()
+            # Pencere kapanır ama program takılırsa yine de sonlansın
+            threading.Thread(target=_finish_and_exit, args=(4.0,), daemon=True).start()
             return True
 
         main_window.events.shown += on_window_shown
@@ -954,3 +969,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    _finish_and_exit()

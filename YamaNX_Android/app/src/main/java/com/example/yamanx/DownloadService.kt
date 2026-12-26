@@ -17,6 +17,7 @@ class DownloadService : Service() {
     companion object {
         const val CHANNEL_ID = "yamanx_download_channel"
         const val NOTIFICATION_ID = 1001
+        const val RESULT_NOTIFICATION_ID = 1002
         const val ACTION_UPDATE = "com.example.yamanx.UPDATE_PROGRESS"
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_PROGRESS = "extra_progress"
@@ -44,6 +45,7 @@ class DownloadService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel(this)
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(RESULT_NOTIFICATION_ID)
         startForeground(NOTIFICATION_ID, buildNotification("Hazırlanıyor...", 0, false))
     }
 
@@ -58,9 +60,11 @@ class DownloadService : Service() {
             val notif = buildNotification(title, progress, finished, status)
 
             if (finished) {
-                // Bildirimi servisten ayır ki servis kapanınca kaybolmasın (#48)
-                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
-                nm.notify(NOTIFICATION_ID, notif)
+                // İlerleme bildirimini kaldır, sonucu ayrı bildirimle göster. Aynı numara kullanılırsa
+                // Android'in gecikmeli gösterdiği ilk bildirim sonucu ezip "İndiriliyor" diye takılı kalabiliyor (#48)
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                nm.cancel(NOTIFICATION_ID)
+                nm.notify(RESULT_NOTIFICATION_ID, notif)
                 stopSelf()
             } else {
                 nm.notify(NOTIFICATION_ID, notif)
@@ -82,6 +86,7 @@ class DownloadService : Service() {
             .setContentText(if (finished) status else "İndiriliyor... %$progress")
             .setContentIntent(openIntent)
             .setOngoing(!finished)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .apply {
                 if (!finished) {
                     setProgress(100, progress, progress == 0)

@@ -163,12 +163,14 @@ def select_folder_dialog(emulator_key=None, parent_title=None):
             pass
     return None
 
+SD_PREFIX = "SD:"
+
 # ==============================================================================
 # 3. DATA ROOT VE MODS ROOT ÇÖZÜMLEME
 # ==============================================================================
-def parse_qt_config_load_directory(data_root):
+def parse_qt_config_load_directory(data_root, key="load_directory"):
     """
-    Yuzu ailesi için <data_root>/config/qt-config.ini dosyasındaki load_directory ayarını okur.
+    Yuzu ailesi için <data_root>/config/qt-config.ini dosyasındaki klasör ayarını (load_directory, sdmc_directory) okur.
     """
     if not data_root or not os.path.isdir(data_root):
         return None
@@ -181,7 +183,7 @@ def parse_qt_config_load_directory(data_root):
         with open(ini_path, "r", encoding="utf-8", errors="ignore") as f:
             for line in f:
                 line = line.strip()
-                if line.startswith("load_directory="):
+                if line.startswith(key + "="):
                     val = line.split("=", 1)[1].strip().strip('"').strip("'")
                     if not val or val.startswith("@"):
                         continue
@@ -301,6 +303,26 @@ def resolve_mods_root(emulator_key, exe_dir=None, prompt_if_missing=False):
             return custom_load
 
     return os.path.normpath(os.path.join(cur, cfg["mods_root_relative"]))
+
+def resolve_sd_root(emulator_key, exe_dir=None):
+    """Emülatörün sanal SD kart klasörü (Ryujinx: sdcard, Yuzu ailesi: sdmc)."""
+    cfg = get_emulator_config(emulator_key)
+    mods_root = resolve_mods_root(emulator_key, exe_dir=exe_dir)
+    if not cfg or not mods_root:
+        return None
+    low = mods_root.lower().replace("/", "\\")
+    if low.endswith(r"\atmosphere\contents"):
+        return os.path.dirname(os.path.dirname(mods_root))
+    if cfg["id"] == "ryujinx":
+        return os.path.join(os.path.dirname(os.path.dirname(mods_root)), "sdcard")
+    if os.path.basename(low) == "load":
+        base = os.path.dirname(mods_root)
+    else:
+        base = resolve_data_root(cfg["id"], exe_dir=exe_dir)
+        sub = os.path.join(base, cfg["portable_dir_name"])
+        if os.path.isdir(sub):
+            base = sub
+    return parse_qt_config_load_directory(base, "sdmc_directory") or os.path.join(base, "sdmc")
 
 def format_title_id(title_id, emulator_key):
     """
@@ -431,6 +453,31 @@ def _extract_rel_dest(parts, parts_lower):
             return "/".join(["exefs"] + parts[idx_exefs + 1:])
     return None
 
+# Bazı yamalar (exefs/subsdk eklentisi olanlar) dosyalarını SD karttaki
+# atmosphere/contents/<TitleID>/<klasör> yolundan okur. Bunların hedefi "SD:<TitleID>/<klasör>" diye taşınır.
+def _extract_sd_entry(parts, parts_lower):
+    """Dönen: (hedef, klasör içindeki yol) veya None"""
+    if any(p in ("..", ".") or ":" in p or "\x00" in p for p in parts):
+        return None
+    if any(p in ("romfs", "exefs", "exefs_patches") for p in parts_lower):
+        return None
+    for i, seg in enumerate(parts_lower[:-2]):
+        if _HEX16_RE.match(seg):
+            return f"{SD_PREFIX}{parts[i]}/{parts[i + 1]}", "/".join(parts[i + 2:])
+    return None
+
+def _target_key(entry_tid, primary_tid):
+    tid = entry_tid or primary_tid
+    return tid if tid.startswith(SD_PREFIX) else tid.upper()
+
+def _build_target(emulator_key, key, mod_name, exe_dir=None):
+    if not key.startswith(SD_PREFIX):
+        return build_target_path(emulator_key, key, mod_name=mod_name, exe_dir=exe_dir)
+    sd_root = resolve_sd_root(emulator_key, exe_dir=exe_dir)
+    if not sd_root:
+        return None
+    return os.path.normpath(os.path.join(sd_root, "atmosphere", "contents", *key[len(SD_PREFIX):].split("/")))
+
 def _extract_entry_title_id(parts_lower):
     # Son parça dosya adıdır; sadece klasör adlarında romfs/exefs öncesindeki ilk 16 haneli hex Title ID'yi bul
     for seg in parts_lower[:-1]:
@@ -458,7 +505,7 @@ def _save_linked_tids(emu_id, primary_tid, extra_tids):
     data = _load_linked_tids()
     key = f"{emu_id.lower()}:{str(primary_tid).upper()}"
     if extra_tids:
-        data[key] = sorted(set(t.upper() for t in extra_tids))
+        data[key] = sorted(set(t if t.startswith(SD_PREFIX) else t.upper() for t in extra_tids))
     else:
         data.pop(key, None)
     try:
@@ -487,6 +534,7 @@ def discover_patch_files(patch_source, title_id=None):
     """
     primary_tid = str(title_id).upper().strip() if title_id else None
     raw_items = []
+    sd_items = []
     discovered_tids = set()
 
     # ZIP ARŞİVİ
@@ -505,6 +553,9 @@ def discover_patch_files(patch_source, title_id=None):
 
                 rel_dest = _extract_rel_dest(parts, parts_lower)
                 if not rel_dest:
+                    sd = _extract_sd_entry(parts, parts_lower)
+                    if sd:
+                        sd_items.append((info, sd[0], sd[1], info.file_size))
                     continue
 
                 entry_tid = _extract_entry_title_id(parts_lower)
@@ -527,6 +578,9 @@ def discover_patch_files(patch_source, title_id=None):
 
                 rel_dest = _extract_rel_dest(parts, parts_lower)
                 if not rel_dest:
+                    sd = _extract_sd_entry(parts, parts_lower)
+                    if sd:
+                        sd_items.append((full_path, sd[0], sd[1], os.path.getsize(full_path)))
                     continue
 
                 size = os.path.getsize(full_path)
@@ -550,6 +604,10 @@ def discover_patch_files(patch_source, title_id=None):
         else:
             target_tid = entry_tid
         resolved.append((src_ref, target_tid, rel_dest, size))
+
+    # SD kart dosyaları yalnızca onları okuyacak eklenti (exefs/subsdk) varsa kurulur
+    loader_tids = {t for _, t, rel, _ in raw_items if t and rel.lower().startswith("exefs/subsdk")}
+    resolved.extend(i for i in sd_items if i[1][len(SD_PREFIX):].split("/")[0].upper() in loader_tids)
 
     return resolved
 
@@ -617,11 +675,27 @@ def install_patch(
     # Kurulacak tüm hedef klasörleri hazırla
     target_dirs_map = {}
     for _, entry_tid, _, _ in discovered_files:
-        tid_key = (entry_tid or primary_tid_upper).upper()
+        tid_key = _target_key(entry_tid, primary_tid_upper)
         if tid_key not in target_dirs_map:
-            tdir = build_target_path(cfg["id"], tid_key, mod_name=mod_name, exe_dir=exe_dir)
+            tdir = _build_target(cfg["id"], tid_key, mod_name, exe_dir=exe_dir)
             if tdir:
                 target_dirs_map[tid_key] = tdir
+
+    # Gerçek açılmış boyuta göre alan kontrolü (indirilen ZIP zaten diskte)
+    need = sum(size for _, _, _, size in discovered_files) + 16 * 1024 * 1024
+    try:
+        probe = primary_target_dir
+        while not os.path.isdir(probe) and os.path.dirname(probe) != probe:
+            probe = os.path.dirname(probe)
+        free = shutil.disk_usage(probe).free
+    except OSError:
+        free = need
+    if free < need:
+        return {
+            "success": False,
+            "error": f"Diskte yeterli boş alan yok! ({free // (1024 * 1024)} MB boş, yaklaşık {need // (1024 * 1024) + 1} MB gerekli)",
+            "post_install_hint": ""
+        }
 
     # 2. Atomik geçici klasöre kurulum (yarım kalırsa eski yama zarar görmez! #16)
     stage_dirs_map = {}
@@ -663,7 +737,7 @@ def install_patch(
                         _cleanup_stages()
                         return {"success": False, "error": "Güvenlik hatası: Arşivde geçersiz dosya yolu tespit edildi.", "post_install_hint": ""}
 
-                    sd = stage_dirs_map[(entry_tid or primary_tid_upper).upper()]
+                    sd = stage_dirs_map[_target_key(entry_tid, primary_tid_upper)]
                     sd_real = os.path.realpath(sd)
                     dest_file_path = os.path.realpath(os.path.join(sd_real, rel_dest))
                     if os.path.commonpath([sd_real, dest_file_path]) != sd_real:
@@ -687,7 +761,7 @@ def install_patch(
                     _cleanup_stages()
                     return {"success": False, "error": "Güvenlik hatası: Geçersiz dosya yolu tespit edildi.", "post_install_hint": ""}
 
-                sd = stage_dirs_map[(entry_tid or primary_tid_upper).upper()]
+                sd = stage_dirs_map[_target_key(entry_tid, primary_tid_upper)]
                 sd_real = os.path.realpath(sd)
                 dest_file_path = os.path.realpath(os.path.join(sd_real, rel_dest))
                 if os.path.commonpath([sd_real, dest_file_path]) != sd_real:
@@ -777,7 +851,7 @@ def install_patch(
     return {
         "success": True,
         "target_dir": primary_target_dir,
-        "installed_title_ids": sorted(target_dirs_map.keys()),
+        "installed_title_ids": sorted(k for k in target_dirs_map if not k.startswith(SD_PREFIX)),
         "files_copied": verified_files,
         "message": f"Yama başarıyla kuruldu! ({verified_files} dosya)",
         "post_install_hint": cfg["post_install_hint"],
@@ -809,6 +883,16 @@ def uninstall_patch(emulator_key, title_id, mod_name=DEFAULT_MOD_NAME, exe_dir=N
 
     try:
         for tid in all_tids:
+            if tid.startswith(SD_PREFIX):
+                sd_dir = _build_target(cfg["id"], tid, mod_name, exe_dir=exe_dir)
+                if sd_dir and os.path.exists(sd_dir):
+                    clean_reinstall(sd_dir)
+                    removed = True
+                    try:
+                        os.rmdir(os.path.dirname(sd_dir))  # Yalnızca boşsa silinir
+                    except OSError:
+                        pass
+                continue
             target_dir = build_target_path(cfg["id"], tid, mod_name=mod_name, exe_dir=exe_dir)
             tid_formatted = format_title_id(tid, cfg["id"])
             title_dir = os.path.join(mods_root, tid_formatted)

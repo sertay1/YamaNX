@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.yamanx"
         minSdk = 24
         targetSdk = 36
-        versionCode = 6
-        versionName = "2.5.0"
+        versionCode = 7
+        versionName = "2.5.1"
     }
 
     buildTypes {

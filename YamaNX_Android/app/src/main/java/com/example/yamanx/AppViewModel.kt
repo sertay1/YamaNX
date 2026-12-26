@@ -46,7 +46,7 @@ enum class SortMode(val label: String, val shortLabel: String) {
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
-    val currentAppVersion = "2.5.0"
+    val currentAppVersion = "2.5.1"
 
     val allPatches = mutableStateListOf<Patch>()
     val isLoading = mutableStateOf(true)
@@ -921,6 +921,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 withContext(Dispatchers.Main) { downloadStatus.value = "ZIP çıkartılıyor..."; downloadProgress.value = 0.72f }
                 updateNotif(72)
 
+                // Yer çok azaldığında Android önbellekteki dosyaları kendisi siler
+                if (!tempFile.exists()) throw Exception("Depolama dolmak üzere olduğu için indirilen dosya silindi. Yer açıp tekrar deneyin.")
+
                 // Zip Slip güvenlik doğrulaması (#3)
                 val zf = ZipFile(tempFile)
                 for (hdr in zf.fileHeaders) {
@@ -929,7 +932,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
-                tempExtractDir.deleteRecursively(); tempExtractDir.mkdirs()
+                // Gerçek açılmış boyuta göre alan kontrolü: dosyalar önce önbelleğe açılır, sonra yamanx klasörüne kopyalanır
+                tempExtractDir.deleteRecursively()
+                val unpacked = zf.fileHeaders.sumOf { if (it.isDirectory) 0L else it.uncompressedSize }
+                val spaceErr = unpackSpaceError(unpacked, tempFile.length(), app.cacheDir, yamaNxDir)
+                if (spaceErr != null) throw Exception(spaceErr)
+
+                tempExtractDir.mkdirs()
                 zf.extractAll(tempExtractDir.absolutePath)
                 tempFile.delete()
 
@@ -992,28 +1001,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (backupDir.exists()) backupDir.deleteRecursively()
 
-                withContext(Dispatchers.Main) {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
                     patch.isInstalled = true
                     downloadProgress.value = 1f
                     downloadStatus.value = "✅ Kurulum tamamlandı!"
                     downloadFinished.value = true
+                    updateNotif(100, finished = true, status = "✅ Kurulum tamamlandı!")
                 }
-                updateNotif(100, finished = true, status = "✅ Kurulum tamamlandı!")
                 refreshInstalledStatus()
 
             } catch (_: kotlinx.coroutines.CancellationException) {
-                withContext(Dispatchers.Main) {
-                    downloadStatus.value = "❌ Kurulum iptal edildi."
-                    downloadFinished.value = true
+                // İptal edilen işte normal withContext hemen durur; pencere kapanabilsin diye NonCancellable gerekir.
+                // Bloktan sonraki satırlar da çalışmaz, o yüzden bildirim blok içinde güncellenir.
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
+                    if (!downloadFinished.value) { // Kurulum tam biterken basılan iptal, sonucu değiştirmesin
+                        downloadStatus.value = "❌ Kurulum iptal edildi."
+                        downloadFinished.value = true
+                        updateNotif(0, finished = true, status = "Kurulum iptal edildi.")
+                    }
                 }
-                updateNotif(0, finished = true, status = "Kurulum iptal edildi.")
             } catch (e: Exception) {
-                val msg = if (cancelRequested.get()) "Kurulum iptal edildi." else (e.message ?: "Bilinmeyen hata")
-                withContext(Dispatchers.Main) {
-                    downloadStatus.value = "❌ Hata: $msg"
+                val msg = if (cancelRequested.get()) "Kurulum iptal edildi." else "Hata: ${e.message ?: "Bilinmeyen hata"}"
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
+                    downloadStatus.value = "❌ $msg"
                     downloadFinished.value = true
+                    updateNotif(0, finished = true, status = "❌ $msg")
                 }
-                updateNotif(0, finished = true, status = "❌ Hata: $msg")
             } finally {
                 activeDownloadCall = null
                 try { tempFile.delete() } catch (_: Exception) {}
@@ -1021,6 +1034,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 try { stageDir.deleteRecursively() } catch (_: Exception) {}
             }
         }
+    }
+
+    private fun unpackSpaceError(unpacked: Long, zipSize: Long, cacheDir: File, targetDir: File): String? {
+        val margin = 32L * 1024 * 1024
+        val cache = try { StatFs(cacheDir.absolutePath) } catch (_: Exception) { return null }
+        val target = try { StatFs(targetDir.absolutePath) } catch (_: Exception) { return null }
+        val sameDisk = cache.totalBytes == target.totalBytes
+        val need = margin + if (sameDisk) maxOf(unpacked, unpacked * 2L - zipSize) else unpacked
+        val free = minOf(cache.availableBytes, target.availableBytes)
+        if (free >= need) return null
+        return "Depolamada yeterli boş alan yok (${free / (1024 * 1024)} MB boş, ~${(need + 1048575L) / (1024 * 1024)} MB gerekli)"
     }
 
     private fun findAllTitleIdFolders(root: File): List<File> {
