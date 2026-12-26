@@ -760,3 +760,4 @@ Bayonetta|010076F0049A2000|https://archive.org/download/YamaNX_Sertay/Bayonetta.
 Persona 4 Arena Ultimax|010075A016A3A000|https://archive.org/download/YamaNX_Sertay/Persona%204%20Arena%20Ultimax.zip|PATRIOTS Çeviri / Dante|V1.0.2|226.84 MB
 Tomodachi Life Living the Dream|010051F0207B2000|https://archive.org/download/YamaNX_Sertay/Tomodachi%20Life%20Living%20the%20Dream.zip|Mustafaincby44 / Update: HAИN ''X'' PARK|V1.0.4|1.50 MB
 Earth Must Die|0100CB0027CEE000|https://archive.org/download/YamaNX_Sertay/Earth%20Must%20Die.zip|HAИN ''X'' PARK|V1.0.0|10.81 MB|Yama Almanca (German / Deutsch) dil slotuna kuruludur.
+Ace Attorney Investigations Collection|010005501E68C000|https://archive.org/download/YamaNX_Sertay/Ace%20Attorney%20Investigations%20Collection.zip|mechastyler|V1.0.0.2|317.08 MB
