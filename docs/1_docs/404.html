@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Sayfa bulunamadı | YamaNX</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#09090D;color:#F4F4F7;font:16px/1.6 system-ui,sans-serif;text-align:center}a{color:#FF3347}</style>
+<script>
+// Yeni eklenen yamanın sayfası henüz oluşmadıysa oyunu ana sitede aç
+const m = location.pathname.match(/\/oyun\/([^/]+?)(?:\.html)?\/?$/);
+if (m) location.replace("/YamaNX/?oyun=" + m[1]);
+</script>
+</head>
+<body><p>Aradığın sayfa bulunamadı.<br><a href="/YamaNX/">YamaNX ana sayfasına git</a></p></body>
+</html>
