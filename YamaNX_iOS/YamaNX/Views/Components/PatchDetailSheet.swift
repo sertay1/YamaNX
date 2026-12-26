@@ -29,7 +29,12 @@ public struct PatchDetailSheet: View {
         viewModel.favorites.contains(patch.titleId)
     }
     
+    private var toSwitch: Bool {
+        viewModel.installTarget == .switchCable
+    }
+    
     private var progressTitle: String {
+        if !viewModel.switchStatus.isEmpty { return viewModel.switchStatus }
         if viewModel.downloadProgress >= 0.75 {
             return "MeloNX'e Çıkartılıyor..."
         } else if viewModel.downloadProgress > 0.005 {
@@ -145,7 +150,12 @@ public struct PatchDetailSheet: View {
                         .padding(.horizontal, 20)
                     }
                     
+                    // Kurulum hedefi
+                    InstallTargetPicker(viewModel: viewModel)
+                        .padding(.horizontal, 20)
+                    
                     // MeloNX Status Box
+                    if !toSwitch {
                     HStack(spacing: 12) {
                         Circle()
                             .fill(isInstalled ? Theme.green : Theme.primaryRed)
@@ -166,6 +176,7 @@ public struct PatchDetailSheet: View {
                     .padding(16)
                     .yxCardStyle(radius: 16)
                     .padding(.horizontal, 20)
+                    }
                     
                     // Download / Progress Section
                     if isThisPatchDownloading {
@@ -197,7 +208,7 @@ public struct PatchDetailSheet: View {
                             Button(role: .destructive) {
                                 viewModel.cancelInstall()
                             } label: {
-                                Text("İndirmeyi İptal Et")
+                                Text(toSwitch ? "İptal Et" : "İndirmeyi İptal Et")
                                     .font(.system(size: 13, weight: .bold))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 8)
@@ -213,7 +224,7 @@ public struct PatchDetailSheet: View {
                     
                     // Action Buttons
                     VStack(spacing: 12) {
-                        if !isInstalled {
+                        if !isInstalled || toSwitch {
                             Button {
                                 viewModel.install(patch: patch)
                             } label: {
@@ -225,7 +236,7 @@ public struct PatchDetailSheet: View {
                                             .font(.system(size: 16, weight: .bold))
                                     } else {
                                         Image(systemName: "arrow.down.circle.fill")
-                                        Text("MeloNX'e Kur")
+                                        Text(toSwitch ? "İndir ve Switch'e Kur" : "MeloNX'e Kur")
                                             .font(.system(size: 16, weight: .bold))
                                     }
                                 }

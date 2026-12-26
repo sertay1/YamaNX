@@ -1,7 +1,7 @@
 """
 YamaNX PC - Emulator Mod Path Resolver and Installer
 Desteklenen Emülatörler: Ryujinx, Yuzu, Citron, Eden
-Hedef İşletim Sistemi: Windows
+Hedef İşletim Sistemi: Windows, macOS
 """
 
 import os
@@ -58,6 +58,11 @@ EMULATOR_CONFIGS = [
     }
 ]
 
+IS_MAC = sys.platform == "darwin"
+# Mac'te Ryujinx sistemin uygulama klasörünü, Yuzu ailesi ise Linux'taki gibi ~/.local/share klasörünü kullanır
+MAC_DATA_DIRS = ["~/Library/Application Support/{0}", "~/.local/share/{0}"]
+MAC_CONFIG_DIR = "~/.config/{0}"
+
 DEFAULT_MOD_NAME = "Turkce_Yama"
 _HEX16_RE = re.compile(r"^[0-9a-fA-F]{16}$")
 
@@ -77,7 +82,7 @@ def get_emulator_config(emulator_key):
 # 2. AYARLAR VE ÖZEL KLASÖR PERSISTENCE (emulator_paths.json)
 # ==============================================================================
 def get_settings_dir():
-    appdata = os.environ.get("APPDATA", "")
+    appdata = os.path.expanduser("~/Library/Application Support") if IS_MAC else os.environ.get("APPDATA", "")
     if not appdata:
         appdata = os.path.expanduser("~")
     path = os.path.join(appdata, "YamaNX")
@@ -134,6 +139,8 @@ def select_folder_dialog(emulator_key=None, parent_title=None):
     """
     Tkinter filedialog kullanarak kullanıcıdan klasör seçmesini ister ve kaydeder.
     """
+    if IS_MAC:
+        return None      # Mac'te pencerenin kendi klasör seçicisi kullanılır
     try:
         import tkinter as tk
         from tkinter import filedialog
@@ -176,6 +183,8 @@ def parse_qt_config_load_directory(data_root, key="load_directory"):
         return None
 
     ini_path = os.path.join(data_root, "config", "qt-config.ini")
+    if IS_MAC and not os.path.isfile(ini_path):
+        ini_path = os.path.join(os.path.expanduser(MAC_CONFIG_DIR.format(os.path.basename(data_root).lower())), "qt-config.ini")
     if not os.path.isfile(ini_path):
         return None
 
@@ -218,6 +227,14 @@ def resolve_data_root(emulator_key, exe_dir=None, prompt_if_missing=False):
         portable_path = os.path.join(exe_dir, cfg["portable_dir_name"])
         if os.path.isdir(portable_path):
             return os.path.normpath(portable_path)
+
+    if IS_MAC:
+        for pattern in MAC_DATA_DIRS:
+            for folder in (cfg["name"], cfg["id"]):
+                candidate = os.path.expanduser(pattern.format(folder))
+                if os.path.isdir(candidate):
+                    return os.path.normpath(candidate)
+        return None
 
     # 3. Standart AppData / LocalAppData Kontrolü
     raw_appdata = cfg.get("appdata_dir", "")
@@ -302,7 +319,7 @@ def resolve_mods_root(emulator_key, exe_dir=None, prompt_if_missing=False):
         if custom_load:
             return custom_load
 
-    return os.path.normpath(os.path.join(cur, cfg["mods_root_relative"]))
+    return os.path.normpath(os.path.join(cur, *cfg["mods_root_relative"].split("\\")))
 
 def resolve_sd_root(emulator_key, exe_dir=None):
     """Emülatörün sanal SD kart klasörü (Ryujinx: sdcard, Yuzu ailesi: sdmc)."""

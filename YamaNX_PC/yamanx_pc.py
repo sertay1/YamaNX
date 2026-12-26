@@ -19,7 +19,15 @@ import webbrowser
 import requests
 import signal
 import socket
+import subprocess
 import ctypes
+
+IS_MAC = sys.platform == "darwin"
+if IS_MAC:
+    # Paketlenmiş Python Mac'in sertifika deposunu bulamaz; güvenli bağlantılar için kendi listesini kullan
+    import certifi
+    os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+
 import eel
 import webview
 
@@ -30,19 +38,23 @@ except Exception:
     pass
 
 import emulator_installer as ei
+import fast_download
+import switch_cable as sc
 
 # ==============================================================================
 # 1. AYARLAR VE DİZİN YAPILANDIRMASI
 # ==============================================================================
-CURRENT_VERSION = "2.5.1"
+CURRENT_VERSION = "2.6.0"
 
-APPDATA_DIR = os.environ.get("APPDATA") or os.path.expanduser("~")
-SETTINGS_DIR = os.path.join(APPDATA_DIR, "YamaNX")
+PLATFORM_NAME = "Mac" if IS_MAC else "PC"
+SETTINGS_DIR = ei.get_settings_dir()
 os.makedirs(SETTINGS_DIR, exist_ok=True)
 
 FAVORITES_FILE = os.path.join(SETTINGS_DIR, "favorites.txt")
 TEMP_DOWNLOAD_DIR = os.path.join(SETTINGS_DIR, "temp_downloads")
 os.makedirs(TEMP_DOWNLOAD_DIR, exist_ok=True)
+RESUME_DIR = os.path.join(SETTINGS_DIR, "indirme")   # Yarım kalan indirme burada bekler, sonra kaldığı yerden sürer
+TARGET_FILE = os.path.join(SETTINGS_DIR, "hedef.txt")
 
 GITHUB_YAMALAR_URL = "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt"
 HD_COVERS_MAP_URL = "https://raw.githubusercontent.com/sertay1/YamaNX/main/docs/hd-covers.json"
@@ -182,12 +194,15 @@ class Patch:
 all_patches = []
 favorites_set = set()
 active_emulator = "Ryujinx"
+target_mode = "emulator"   # "emulator" ya da "switch" (kabloyla)
+_closing = False
 
 # Her kurulum için izole iptal belirteci ve kurulum kimliği (#49, #50)
 _install_lock = threading.Lock()
 _active_install_id = 0
 _active_cancel_event = None
 _active_install_running = False
+_worker_lock = threading.Lock()   # İptal edilen iş bitmeden yenisi aynı dosyalara dokunmasın
 
 def _is_install_active():
     with _install_lock:
@@ -206,6 +221,24 @@ def _cleanup_temp_downloads():
                 pass
     except Exception:
         pass
+
+def _clean_resume_dir(keep=None, older_than=0.0):
+    """Yarım kalan indirmeleri siler; keep: korunacak Title ID, older_than: yalnızca bu saniyeden eskiler"""
+    try:
+        for name in os.listdir(RESUME_DIR):
+            path = os.path.join(RESUME_DIR, name)
+            if name != keep and time.time() - os.path.getmtime(path) >= older_than:
+                fast_download.clear(path)
+    except OSError:
+        pass
+
+def load_target_mode():
+    global target_mode
+    try:
+        with open(TARGET_FILE, encoding="utf-8") as f:
+            target_mode = "switch" if f.read().strip() == "switch" else "emulator"
+    except OSError:
+        target_mode = "emulator"
 
 def parse_size_to_bytes(size_str):
     if not size_str or size_str == "Bilinmiyor":
@@ -456,7 +489,7 @@ def is_newer_version(remote_tag, current_ver):
 def get_initial_data():
     load_favorites()
     init_active_emulator()
-    installed = scan_installed_ids(active_emulator)
+    installed = _shown_installed_ids()
     emus_status = get_emulators_status()
 
     return {
@@ -464,8 +497,44 @@ def get_initial_data():
         "favorites": list(favorites_set),
         "installed_ids": installed,
         "emulators": emus_status,
-        "active_emulator": active_emulator
+        "active_emulator": active_emulator,
+        "target_mode": target_mode,
+        "version": CURRENT_VERSION,
+        "platform": PLATFORM_NAME
     }
+
+def _shown_installed_ids():
+    # Switch'teki yamalar buradan görülemez; emülatördekiler de Switch'te kuruluymuş gibi görünmesin
+    return [] if target_mode == "switch" else scan_installed_ids(active_emulator)
+
+@eel.expose
+def set_target_mode(mode):
+    global target_mode
+    target_mode = "switch" if mode == "switch" else "emulator"
+    try:
+        with open(TARGET_FILE, "w", encoding="utf-8") as f:
+            f.write(target_mode)
+    except OSError:
+        pass
+    return {"target_mode": target_mode, "installed_ids": _shown_installed_ids()}
+
+_switch_state = {"connected": False, "error": ""}
+
+@eel.expose
+def get_switch_state():
+    return _switch_state
+
+def _watch_switch():
+    """Switch hedefi seçiliyken kablonun takılı olup olmadığını izler (yalnızca bakar)"""
+    global _switch_state
+    sc.init_thread()
+    while True:
+        if target_mode == "switch" and not _is_install_active():
+            try:
+                _switch_state = {"connected": bool(sc.list_devices()), "error": ""}
+            except Exception:
+                _switch_state = {"connected": False, "error": sc.UNAVAILABLE}
+        time.sleep(1.5)
 
 @eel.expose
 def set_active_emulator(emulator_id):
@@ -490,6 +559,12 @@ def toggle_favorite(title_id):
     save_favorites()
     return list(favorites_set)
 
+def _open_folder(path):
+    if IS_MAC:
+        subprocess.Popen(["open", path])
+    else:
+        os.startfile(path)
+
 @eel.expose
 def open_emulator_folder(emulator_id):
     mroot = ei.resolve_mods_root(emulator_id)
@@ -501,10 +576,10 @@ def open_emulator_folder(emulator_id):
             except Exception:
                 pass
         if os.path.exists(mroot):
-            os.startfile(mroot)
+            _open_folder(mroot)
             return True
     if droot and os.path.exists(droot):
-        os.startfile(droot)
+        _open_folder(droot)
         return True
     return False
 
@@ -531,7 +606,7 @@ def select_emulator_folder(emulator_id):
 def open_mod_folder(emulator_id, title_id):
     target = ei.build_target_path(emulator_id, title_id)
     if target and os.path.exists(target):
-        os.startfile(target)
+        _open_folder(target)
         return True
     return False
 
@@ -583,6 +658,13 @@ def uninstall_patch(title_id, emulator_id):
 def check_for_updates(is_manual=False):
     threading.Thread(target=_check_updates_worker, args=(is_manual,), daemon=True).start()
 
+def _is_my_asset(name):
+    """Release dosyaları: YamaNX.PC.exe, YamaNX.Mac.AppleSilicon.dmg, YamaNX.Mac.Intel.dmg"""
+    if IS_MAC:
+        import platform
+        return name.endswith(".dmg") and ("intel" in name) == (platform.machine() == "x86_64")
+    return name.endswith(".exe") or "pc" in name
+
 def _check_updates_worker(is_manual):
     try:
         url = "https://api.github.com/repos/sertay1/YamaNX/releases/latest"
@@ -597,7 +679,7 @@ def _check_updates_worker(is_manual):
 
         for asset in assets:
             aname = asset.get("name", "").lower()
-            if aname.endswith(".exe") or "pc" in aname:
+            if _is_my_asset(aname):
                 download_url = asset.get("browser_download_url", download_url)
                 break
 
@@ -631,7 +713,88 @@ def start_install(title_id, emulator_id):
         _active_install_running = True
     threading.Thread(target=_install_worker, args=(title_id, emulator_id, my_id, my_cancel), daemon=True).start()
 
+def _download_patch(patch, cancel_event, emit, low, high):
+    """Yamayı indirir, dosyanın yolunu döndürür. Yarım kalmışsa kaldığı yerden sürer"""
+    folder = os.path.join(RESUME_DIR, patch.title_id)
+    _clean_resume_dir(keep=patch.title_id)
+    last = [None]
+
+    def progress(done, total, speed, waiting):
+        mb = 1024 * 1024
+        pct = low + int(done * (high - low) / total) if total else low
+        text = "Bağlantı bekleniyor: " if waiting else "İndiriliyor: "
+        text += f"{done / mb:.1f} MB" + (f" / {total / mb:.1f} MB" if total else "")
+        if speed > 0 and not waiting:
+            text += f"  •  {speed / mb:.1f} MB/sn"
+        if text != last[0]:
+            last[0] = text
+            emit(pct, text)
+
+    emit(low, "Sunucuya bağlanılıyor...")
+    try:
+        path = fast_download.download(patch.download_url, folder, progress, cancel_event.is_set)
+    except fast_download.DownloadCancelled:
+        if not _closing:      # Program kapanıyorsa sakla, sonra kaldığı yerden sürsün
+            fast_download.clear(folder)
+        raise
+    if patch.sha256:
+        emit(high, "Dosya doğrulanıyor...")
+        hasher = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                hasher.update(chunk)
+        if hasher.hexdigest().lower() != patch.sha256:
+            fast_download.clear(folder)
+            raise fast_download.DownloadError("Dosya bütünlüğü (SHA-256) doğrulanamadı! İndirme bozuk olabilir.")
+    return path
+
+def _send_to_switch(patch, path, cancel_event, emit):
+    """Switch bağlanana kadar bekler, yamayı gönderir ve Switch kurana kadar durumu izler"""
+    sc.init_thread()
+    failures = 0
+    waiting = "Switch bekleniyor. Switch'te YamaNX > Ayarlar > Kabloyla Yama Al ekranını aç ve kabloyu tak."
+    mb = 1024 * 1024
+    while True:
+        if cancel_event.is_set():
+            raise sc.CableCancelled("İptal edildi")
+        try:
+            devices = sc.list_devices()
+        except sc.CableError:
+            raise sc.CableRefused(sc.UNAVAILABLE)
+        if not devices:
+            emit(60, waiting)
+            time.sleep(0.7)
+            continue
+        link = None
+        started = time.time()
+
+        def sending(done, total):
+            speed = done / max(0.1, time.time() - started) / mb
+            emit(60 + int(done * 30 / total), f"Switch'e gönderiliyor: {done / mb:.1f} MB / {total / mb:.1f} MB  •  {speed:.1f} MB/sn")
+
+        try:
+            link = sc.open_device(devices[0][0])
+            sc.CableClient(link).send_patch(
+                patch.title_id, patch.name, path, sending,
+                lambda pct: emit(90 + pct * 9 // 100, f"Switch'e kuruluyor... %{pct}"), cancel_event.is_set)
+            return
+        except (sc.CableRefused, sc.CableCancelled):
+            raise
+        except sc.CableError as e:
+            failures += 1
+            if failures >= 8:
+                raise sc.CableError(f"{e}. Kabloyu çıkarıp takın ve tekrar deneyin.")
+            emit(60, "Switch bağlantısı kuruluyor...")
+            time.sleep(1.5)
+        finally:
+            if link:
+                link.close()
+
 def _install_worker(title_id, emulator_id, install_id, cancel_event):
+    with _worker_lock:
+        _run_install(title_id, emulator_id, install_id, cancel_event)
+
+def _run_install(title_id, emulator_id, install_id, cancel_event):
     global active_emulator, _active_install_running
 
     def _is_current():
@@ -659,11 +822,18 @@ def _install_worker(title_id, emulator_id, install_id, cancel_event):
             except Exception:
                 pass
 
-    temp_zip = os.path.join(TEMP_DOWNLOAD_DIR, f"{title_id}_{install_id}.zip")
     try:
         patch = next((p for p in all_patches if p.title_id.upper() == title_id.upper()), None)
         if not patch:
             _emit_error("Yama veritabanında bulunamadı!")
+            return
+
+        folder = os.path.join(RESUME_DIR, patch.title_id)
+        if emulator_id == "Switch":
+            path = _download_patch(patch, cancel_event, _emit_progress, 3, 60)
+            _send_to_switch(patch, path, cancel_event, _emit_progress)
+            fast_download.clear(folder)
+            _emit_complete({"switch": True, "title_id": title_id})
             return
 
         cfg = ei.get_emulator_config(emulator_id) or ei.get_emulator_config(active_emulator)
@@ -696,51 +866,7 @@ def _install_worker(title_id, emulator_id, install_id, cancel_event):
         except Exception:
             pass
 
-        download_url = patch.download_url
-        _emit_progress(5, "Sunucuya bağlanılıyor...")
-        resp = requests.get(download_url, stream=True, timeout=25)
-        resp.raise_for_status()
-
-        total_size = int(resp.headers.get("content-length", 0))
-        if total_size > 0:
-            try:
-                need_actual = total_size * 2 + 16 * 1024 * 1024
-                if shutil.disk_usage(TEMP_DOWNLOAD_DIR).free < need_actual:
-                    resp.close()
-                    _emit_error("Diskte yeterli boş alan yok! Lütfen yer açıp tekrar deneyin.")
-                    return
-            except Exception:
-                pass
-
-        downloaded = 0
-        last_pct = -1
-        hasher = hashlib.sha256() if patch.sha256 else None
-
-        with open(temp_zip, "wb") as f:
-            for chunk in resp.iter_content(chunk_size=65536):
-                if cancel_event.is_set():
-                    resp.close()
-                    _emit_error("İndirme kullanıcı tarafından iptal edildi.")
-                    return
-
-                if chunk:
-                    f.write(chunk)
-                    if hasher:
-                        hasher.update(chunk)
-                    downloaded += len(chunk)
-                    if total_size > 0:
-                        pct = int((downloaded / total_size) * 85)
-                        pct = max(5, min(85, pct))
-                        if pct != last_pct:
-                            last_pct = pct
-                            mb_done = downloaded / (1024 * 1024)
-                            mb_tot = total_size / (1024 * 1024)
-                            _emit_progress(pct, f"İndiriliyor: {mb_done:.1f} MB / {mb_tot:.1f} MB (%{pct})")
-
-        # Opsiyonel SHA-256 doğrulama (#35)
-        if hasher and hasher.hexdigest().lower() != patch.sha256:
-            _emit_error("HATA: Dosya bütünlüğü (SHA-256) doğrulanamadı! İndirme bozuk olabilir.")
-            return
+        temp_zip = _download_patch(patch, cancel_event, _emit_progress, 5, 85)
 
         _emit_progress(86, f"Arşiv ayıklanıyor ve {target_emu_name} mod klasörüne kuruluyor...")
 
@@ -765,6 +891,7 @@ def _install_worker(title_id, emulator_id, install_id, cancel_event):
             cancel_check=cancel_event.is_set
         )
 
+        fast_download.clear(folder)
         if install_res.get("success"):
             install_res["title_id"] = title_id
             install_res["emulators"] = get_emulators_status()
@@ -774,14 +901,17 @@ def _install_worker(title_id, emulator_id, install_id, cancel_event):
             err = install_res.get("error", "Bilinmeyen kurulum hatası oluştu.")
             _emit_error(err)
 
+    except sc.CableCancelled:
+        if not _closing:
+            _clean_resume_dir()
+        _emit_error("Kurulum iptal edildi.")
+    except (fast_download.DownloadError, sc.CableError) as e:
+        if getattr(e, "reason", 0) == sc.R_INSTALL:
+            _clean_resume_dir()   # Dosya bozuk olabilir, tekrar denenirse baştan insin
+        _emit_error(str(e))       # Diğer hatalarda indirilen dosya durur, yeniden inmez
     except Exception as e:
         _emit_error(f"İndirme veya kurulum hatası: {str(e)}")
     finally:
-        if os.path.exists(temp_zip):
-            try:
-                os.remove(temp_zip)
-            except Exception:
-                pass
         with _install_lock:
             if install_id == _active_install_id:
                 _active_install_running = False
@@ -840,6 +970,17 @@ def window_start_drag():
         except Exception:
             pass
 
+def _confirm_close():
+    text = "Şu anda bir yama kurulumu devam ediyor. Kapatırsanız kurulum iptal edilecek.\nYine de kapatılsın mı?"
+    if IS_MAC:
+        script = 'display dialog "%s" with title "YamaNX" buttons {"Vazgeç", "Kapat"} default button "Vazgeç" with icon caution' % text.replace("\n", " ")
+        try:
+            return "Kapat" in subprocess.run(["osascript", "-e", script], capture_output=True, text=True).stdout
+        except OSError:
+            return True
+    res = ctypes.windll.user32.MessageBoxW(main_hwnd or 0, text, "YamaNX PC - Kurulum Devam Ediyor", 0x00000004 | 0x00000030)  # MB_YESNO | MB_ICONWARNING
+    return res == 6  # IDYES
+
 def _end_process():
     """Arka planda takılan bir iş parçacığı programı açık tutmasın."""
     os.kill(os.getpid(), signal.SIGTERM)
@@ -864,7 +1005,10 @@ def find_free_port():
 # ==============================================================================
 def main():
     global main_window, main_hwnd, _server_port
-    _cleanup_temp_downloads()  # Önceki yarım kalmış geçici zip'leri temizle (#50)
+    _cleanup_temp_downloads()  # Eski sürümlerin bıraktığı geçici zip'leri temizle (#50)
+    _clean_resume_dir(older_than=7 * 86400)
+    load_target_mode()
+    threading.Thread(target=_watch_switch, daemon=True).start()
     fetch_patches()
     load_favorites()
     init_active_emulator()
@@ -899,9 +1043,9 @@ def main():
     # 2. Modern Çerçevesiz (Frameless) WebView2 Penceresi Oluştur
     try:
         main_window = webview.create_window(
-            title="YamaNX PC",
-            url=f"http://localhost:{port}/index.html",
-            frameless=True,
+            title=f"YamaNX {PLATFORM_NAME}",
+            url=f"http://localhost:{port}/index.html" + ("?mac" if IS_MAC else ""),
+            frameless=not IS_MAC,       # Mac'te sistemin kendi pencere başlığı kullanılır
             width=1280,
             height=820,
             min_size=(1024, 680),
@@ -932,16 +1076,12 @@ def main():
                 pass
 
         def on_window_closing():
+            global _closing
             if _is_install_active():
                 # Alt+F4 / görev çubuğundan kapatmada Windows onay penceresi (#50)
-                res = ctypes.windll.user32.MessageBoxW(
-                    main_hwnd or 0,
-                    "Şu anda bir yama kurulumu devam ediyor. Kapatırsanız kurulum iptal edilecek.\nYine de kapatılsın mı?",
-                    "YamaNX PC - Kurulum Devam Ediyor",
-                    0x00000004 | 0x00000030  # MB_YESNO | MB_ICONWARNING
-                )
-                if res != 6:  # IDYES == 6
+                if not _confirm_close():
                     return False
+                _closing = True
                 cancel_download()
             # Pencere kapanır ama program takılırsa yine de sonlansın
             threading.Thread(target=_finish_and_exit, args=(4.0,), daemon=True).start()
@@ -956,9 +1096,9 @@ def main():
         try:
             eel.start(
                 "index.html",
-                mode="edge",
+                mode="default" if IS_MAC else "edge",
                 size=(1280, 820),
-                cmdline_args=[
+                cmdline_args=[] if IS_MAC else [
                     "--disable-features=Translate",
                     "--window-position=center",
                     "--app-id=YamaNX.PC"
@@ -967,6 +1107,51 @@ def main():
         except Exception as e2:
             print(f"Edge başlatma hatası: {e2}")
 
+def self_test():
+    """Paketin eksiksiz olduğunu denetler (--sinama). Mac sürümü GitHub'da derlenirken kullanılır"""
+    results = {}
+
+    def check(name, work):
+        try:
+            results[name] = work()
+        except Exception as e:
+            results[name] = f"HATA {type(e).__name__}: {e}"
+
+    def cable():
+        import switch_cable_mac as m
+        from PyObjCTools import AppHelper
+        found = []
+
+        def look():
+            try:
+                found.append(m.list_devices())
+            except Exception as e:
+                found.append(f"HATA {e}")
+            time.sleep(2)
+            AppHelper.stopEventLoop()
+        threading.Thread(target=look, daemon=True).start()
+        AppHelper.runConsoleEventLoop(installInterrupt=False)
+        browsing = m._browser is not None and bool(m._browser.isBrowsing())
+        return f"arama={browsing} cihaz={found}" if browsing and found == [[]] else f"HATA arama={browsing} {found}"
+
+    def patches():
+        fetch_patches()
+        return len(all_patches) if len(all_patches) > 100 else f"HATA {len(all_patches)} yama"
+
+    check("arayuz", lambda: os.path.getsize(os.path.join(WEB_DIR, "index.html")))
+    check("liste (urllib/requests)", patches)
+    check("kapaklar", lambda: len(get_hd_covers_map()) or "HATA bos")
+    check("klasor", lambda: SETTINGS_DIR)
+    if IS_MAC:
+        check("kablo", cable)
+    for name, value in results.items():
+        print(f"{name}: {value}", flush=True)
+    return 1 if any("HATA" in str(v) for v in results.values()) else 0
+
 if __name__ == "__main__":
+    if "--sinama" in sys.argv:
+        code = self_test()
+        sys.stdout.flush()
+        os._exit(code)
     main()
     _finish_and_exit()

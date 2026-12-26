@@ -7,6 +7,10 @@ let installedSet = new Set();
 let activeTab = 'yamalar';
 let activeEmulator = 'Ryujinx';
 let emulatorsData = {};
+let platformName = 'PC';           // 'PC' ya da 'Mac'
+let targetMode = 'emulator';   // 'emulator' ya da 'switch'
+let appVersion = '';
+let switchTimer = null;
 let searchQuery = '';
 let sortMode = 'az';
 let activePatch = null;
@@ -185,6 +189,10 @@ function setupEventListeners() {
     });
   });
 
+  document.querySelectorAll('.target-btn').forEach(btn => {
+    btn.addEventListener('click', () => selectTarget(btn.dataset.target));
+  });
+
   // Search Input with 50ms micro-debounce
   let searchTimer = null;
   searchInput.addEventListener('input', (e) => {
@@ -351,8 +359,12 @@ async function fetchInitialData() {
       });
       favoritesSet = new Set(data.favorites || []);
       emulatorsData = data.emulators || {};
+      if (data.platform === 'Mac') platformName = 'Mac';
       activeEmulator = data.active_emulator || 'Ryujinx';
-      
+      appVersion = data.version || '';
+      targetMode = data.target_mode === 'switch' ? 'switch' : 'emulator';
+      updateTargetUI();
+
       updateInstalledSet(data.installed_ids || []);
       updateEmulatorUI();
       updateBadges();
@@ -398,6 +410,46 @@ function updateEmulatorUI() {
   });
 }
 
+// Kurulum hedefi: emülatör ya da kabloyla Switch
+function isSwitchTarget() {
+  return targetMode === 'switch';
+}
+
+function installedSubtitle(count) {
+  return isSwitchTarget() ? 'Switch hedefi seçili' : `${count} kurulu yama (${activeEmulator})`;
+}
+
+function updateTargetUI() {
+  const sw = isSwitchTarget();
+  document.querySelectorAll('.target-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.target === targetMode));
+  document.getElementById('emu-grid').style.display = sw ? 'none' : '';
+  document.getElementById('switch-panel').style.display = sw ? 'flex' : 'none';
+  clearInterval(switchTimer);
+  if (sw) {
+    refreshSwitchState();
+    switchTimer = setInterval(refreshSwitchState, 2000);
+  }
+}
+
+async function refreshSwitchState() {
+  if (!window.eel || isDownloading) return;
+  const st = await eel.get_switch_state()();
+  document.getElementById('dot-switch').classList.toggle('detected', st.connected);
+  document.getElementById('switch-state-text').textContent = st.error || (st.connected ? 'Switch bağlı, hazır' : 'Switch bekleniyor');
+}
+
+async function selectTarget(mode) {
+  if (mode === targetMode || isDownloading) return;
+  targetMode = mode;
+  updateTargetUI();
+  if (window.eel) {
+    const res = await eel.set_target_mode(mode)();
+    updateInstalledSet(res.installed_ids || []);
+    updateBadges();
+    if (['yamalar', 'favoriler', 'yuklu'].includes(activeTab)) filterAndRender();
+  }
+}
+
 // Switch Active Tab
 function switchTab(tabId) {
   if (activeTab === tabId) return;
@@ -417,7 +469,7 @@ function switchTab(tabId) {
   const titles = {
     'yamalar': ['Tüm Yamalar', `${allPatches.length} yama listeleniyor`],
     'favoriler': ['Favoriler', `${favoritesSet.size} favori yama`],
-    'yuklu': ['Yüklü İçerikler', `${installedSet.size} kurulu yama (${activeEmulator})`],
+    'yuklu': ['Yüklü İçerikler', installedSubtitle(installedSet.size)],
     'ayarlar': ['Ayarlar', 'Emülatör mod klasörleri ve uygulama güncellemeleri'],
     'hakkinda': ['Hakkında', 'YamaNX geliştiricisi ve topluluk bağlantıları']
   };
@@ -529,13 +581,24 @@ function filterAndRender() {
   } else if (activeTab === 'favoriler') {
     topbarSub.textContent = `${list.length} favori yama`;
   } else if (activeTab === 'yuklu') {
-    topbarSub.textContent = `${list.length} kurulu yama (${activeEmulator})`;
+    topbarSub.textContent = installedSubtitle(list.length);
   }
 
   const container = activeTab === 'yamalar' ? gridYamalar : 
                     activeTab === 'favoriler' ? gridFavoriler : gridYuklu;
   
   if (!container) return;
+
+  if (activeTab === 'yuklu' && isSwitchTarget()) {
+    container.innerHTML = `
+      <div class="empty-state" style="grid-column: 1 / -1;">
+        <div class="empty-state-icon">🎮</div>
+        <div class="empty-state-title">Hedef: Nintendo Switch</div>
+        <div class="empty-state-desc">Switch'e kurulan yamaları Switch'teki YamaNX'in "Yüklü" bölümünde görebilir ve kaldırabilirsin.</div>
+      </div>
+    `;
+    return;
+  }
 
   if (list.length === 0) {
     container.innerHTML = `
@@ -668,7 +731,7 @@ function openGameModal(patch) {
   document.getElementById('modal-yapimci').textContent = patch.yapimci || 'Bilinmiyor';
   document.getElementById('modal-version').textContent = patch.patch_version || 'v1.0';
   document.getElementById('modal-size').textContent = patch.size || 'Bilinmiyor';
-  document.getElementById('modal-target-emu').textContent = activeEmulator;
+  document.getElementById('modal-target-emu').textContent = isSwitchTarget() ? 'Nintendo Switch (kabloyla)' : activeEmulator;
 
   const descBox = document.getElementById('modal-desc-box');
   const descText = document.getElementById('modal-desc-text');
@@ -685,7 +748,7 @@ function openGameModal(patch) {
   if (isInst) {
     installStatusElem.innerHTML = `<span style="color: var(--green);">● Bu Emülatörde Kurulu</span>`;
   } else {
-    installStatusElem.innerHTML = `<span style="color: var(--text-faint);">Kurulu Değil</span>`;
+    installStatusElem.innerHTML = `<span style="color: var(--text-faint);">${isSwitchTarget() ? "Switch'te görünür" : 'Kurulu Değil'}</span>`;
   }
 
   const actionBtn = document.getElementById('modal-action-btn');
@@ -696,7 +759,7 @@ function openGameModal(patch) {
     actionBtn.className = 'btn btn-danger';
     openFolderBtn.style.display = 'inline-flex';
   } else {
-    actionBtn.textContent = 'İNDİR VE KUR';
+    actionBtn.textContent = isSwitchTarget() ? "İNDİR VE SWITCH'E KUR" : 'İNDİR VE KUR';
     actionBtn.className = 'btn btn-primary';
     openFolderBtn.style.display = 'none';
   }
@@ -788,7 +851,7 @@ function startDownload(patch) {
   modalDownload.classList.add('open');
 
   if (window.eel) {
-    eel.start_install(patch.title_id, activeEmulator)();
+    eel.start_install(patch.title_id, isSwitchTarget() ? 'Switch' : activeEmulator)();
   }
 }
 
@@ -829,7 +892,9 @@ function on_install_complete(result) {
     fill.classList.add('completed');
   }
   if (label) label.textContent = '%100';
-  if (statusElem) statusElem.textContent = `Kurulum Tamamlandı! (${result.files_copied || 0} dosya kopyalandı)`;
+  if (statusElem) statusElem.textContent = result.switch ? "Yama Switch'e kuruldu!" : `Kurulum Tamamlandı! (${result.files_copied || 0} dosya kopyalandı)`;
+  document.getElementById('dl-post-emu').style.display = result.switch ? 'none' : '';
+  document.getElementById('dl-post-switch').style.display = result.switch ? '' : 'none';
 
   if (result.post_install_hint) {
     const hint = document.getElementById('dl-post-hint');
@@ -839,6 +904,7 @@ function on_install_complete(result) {
   if (postBox) postBox.style.display = 'flex';
   if (cancelBtn) cancelBtn.style.display = 'none';
   if (closeBtn) closeBtn.style.display = 'inline-block';
+  if (result.switch) return;
 
   if (result.emulators) {
     emulatorsData = result.emulators;
@@ -888,7 +954,7 @@ function on_update_check_result(res) {
       }
     } else {
       if (checkStatusElem) {
-        checkStatusElem.textContent = `Uygulamanız güncel! (v${res.current_version} PC)`;
+        checkStatusElem.textContent = `Uygulamanız güncel! (v${res.current_version} ${platformName})`;
         checkStatusElem.style.color = 'var(--green)';
       }
     }
@@ -945,8 +1011,8 @@ function renderSettings() {
   updateCard.className = 'update-card';
   updateCard.innerHTML = `
     <div class="update-card-left">
-      <h3>YamaNX PC Güncellemeleri</h3>
-      <p>Mevcut Sürüm: <strong>v2.5.0 PC</strong></p>
+      <h3>YamaNX ${platformName} Güncellemeleri</h3>
+      <p>Mevcut Sürüm: <strong>v${escapeHtml(appVersion)} ${platformName}</strong></p>
       <div id="update-check-status" class="update-status-msg" style="color: var(--text-muted);">
         Açılışta otomatik denetlenir.
       </div>

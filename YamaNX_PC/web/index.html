@@ -12,6 +12,10 @@
   <link rel="apple-touch-icon" href="assets/icon.png">
   <link rel="stylesheet" href="style.css">
   <script type="text/javascript" src="/eel.js"></script>
+  <script>
+    // Mac'te sistemin pencere başlığı kullanılır, sayfadaki gizlenir
+    if (location.search === '?mac') document.documentElement.classList.add('mac');
+  </script>
 </head>
 <body>
 
@@ -91,8 +95,16 @@
 
     <!-- Aktif Emülatör Seçici (Alt Kısım) -->
     <div class="emu-section">
-      <span class="emu-section-title">Hedef Emülatör</span>
-      <div class="emu-grid">
+      <span class="emu-section-title">Kurulum Hedefi</span>
+      <div class="target-switch">
+        <button class="target-btn" data-target="emulator">Emülatör</button>
+        <button class="target-btn" data-target="switch">Switch (kabloyla)</button>
+      </div>
+      <div class="switch-panel" id="switch-panel">
+        <div class="switch-panel-state"><span class="emu-status-dot" id="dot-switch"></span><span id="switch-state-text">Switch bekleniyor</span></div>
+        <div class="switch-panel-help">Switch'te <b>YamaNX › Ayarlar › Kabloyla Yama Al</b> ekranını aç, USB-C kabloyla bağla. Switch dock'ta olmasın.</div>
+      </div>
+      <div class="emu-grid" id="emu-grid">
         <div class="emu-chip" data-emu="Ryujinx">
           <span class="emu-status-dot" id="dot-ryujinx"></span>
           <span>Ryujinx</span>
@@ -190,7 +202,7 @@
           <div class="about-intro-card">
             <h2>Merhaba, ben SertAy!</h2>
             <p>
-              Hiçbir yazılım tecrübem olmadan, tamamen yapay zeka desteği ve büyük bir emekle geliştirdiğim YamaNX'in PC sürümünü sizlere sunmaktan mutluluk duyuyorum. Favoriler, anlık arama, gelişmiş sıralama ve emülatör otomatik kurulum özellikleri artık PC sürümünde de aktif!
+              Hiçbir yazılım tecrübem olmadan, tamamen yapay zeka desteği ve büyük bir emekle geliştirdiğim YamaNX'in bilgisayar sürümünü sizlere sunmaktan mutluluk duyuyorum. Favoriler, anlık arama, gelişmiş sıralama ve emülatör otomatik kurulum özellikleri artık bilgisayar sürümünde de aktif!
             </p>
             <p>
               Yamaların yapımcısı ben değilim. Arşivde; Swatalk'ın 470'ten fazla ücretsiz yaması ve 200'den fazla Soner Çakır, Profesör Pikachu, Dede00, emre, davetsiz57 gibi pek çok çevirmen arkadaşın internetten bulduğum yamaları yer alıyor. Tespit edebildiğim tüm isimleri oyun kartlarına ekledim.
@@ -279,7 +291,7 @@
           </div>
 
           <div class="meta-item">
-            <span class="meta-label">Hedef Emülatör</span>
+            <span class="meta-label">Kurulum Hedefi</span>
             <span class="meta-val" id="modal-target-emu">Ryujinx</span>
           </div>
 
@@ -337,9 +349,12 @@
 
       <div class="post-install-box" id="dl-post-box" style="display: none;">
         <span class="post-install-title">🎉 KURULUM BAŞARIYLA TAMAMLANDI</span>
-        <div>1. Emülatörünüzü tamamen kapatıp yeniden başlatın.</div>
-        <div id="dl-post-hint">2. Emülatör eklentiler / modlar menüsünden yamayı kontrol edin.</div>
-        <div>3. RomFS yamaları geneldir, ExeFS yamaları sürüm uyumu gerektirir.</div>
+        <div id="dl-post-emu">
+          <div>1. Emülatörünüzü tamamen kapatıp yeniden başlatın.</div>
+          <div id="dl-post-hint">2. Emülatör eklentiler / modlar menüsünden yamayı kontrol edin.</div>
+          <div>3. RomFS yamaları geneldir, ExeFS yamaları sürüm uyumu gerektirir.</div>
+        </div>
+        <div id="dl-post-switch" style="display: none;">Yama Switch'e kuruldu. Switch'teki ekranı kapatıp oyunu açabilir ya da başka bir yama gönderebilirsin.</div>
       </div>
 
       <div style="margin-top: 8px;">

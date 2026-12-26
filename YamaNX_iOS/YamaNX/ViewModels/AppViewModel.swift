@@ -9,6 +9,19 @@ public struct AppUpdateInfo: Identifiable, Equatable {
     public let releaseURL: URL
 }
 
+/// Yamanın kurulacağı yer
+public enum InstallTarget: String {
+    case meloNX, switchCable
+}
+
+/// Arka plandaki işe "vazgeç" demek için
+final class CancelFlag {
+    private let lock = NSLock()
+    private var value = false
+    var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
+    func set() { lock.lock(); value = true; lock.unlock() }
+}
+
 public final class AppViewModel: ObservableObject {
     @Published public var allPatches: [Patch] = []
     @Published public var isLoading: Bool = false
@@ -23,11 +36,15 @@ public final class AppViewModel: ObservableObject {
     
     @Published public var downloadingPatchId: String? = nil
     @Published public var downloadProgress: Double = 0.0
+    @Published public var switchStatus: String = ""      // Switch'e gönderirken gösterilen adım
+    @Published public var installTarget: InstallTarget = .meloNX
     @Published public var toastMessage: String? = nil
     @Published public var availableUpdate: AppUpdateInfo? = nil
     @Published public var isUpdateModalPresented: Bool = false
     
     private let favoritesKey = "YamaNXFavorites"
+    private let installTargetKey = "YamaNXInstallTarget"
+    private var switchCancel: CancelFlag?
     private let firebaseDbUrl = "https://yamanx-sertay-default-rtdb.europe-west1.firebasedatabase.app"
     private let turkishLocale = Locale(identifier: "tr_TR")
     private var cancellables = Set<AnyCancellable>()
@@ -35,11 +52,12 @@ public final class AppViewModel: ObservableObject {
     private var profilesCache: [String: (name: String, staff: Bool)] = [:]
     
     public var currentAppVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.5.1"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.6.0"
     }
     
     public init() {
         loadFavorites()
+        installTarget = InstallTarget(rawValue: UserDefaults.standard.string(forKey: installTargetKey) ?? "") ?? .meloNX
         
         MeloNXManager.shared.$isConnected
             .receive(on: DispatchQueue.main)
@@ -529,6 +547,10 @@ public final class AppViewModel: ObservableObject {
             showToast("İndirme linki geçersiz.")
             return
         }
+        if installTarget == .switchCable {
+            installToSwitch(patch: patch, url: url)
+            return
+        }
         guard isMeloNXConnected else {
             showToast("Lütfen önce Ayarlar'dan MeloNX klasörünü seçin!")
             return
@@ -557,7 +579,73 @@ public final class AppViewModel: ObservableObject {
         }
     }
     
+    public func setInstallTarget(_ target: InstallTarget) {
+        installTarget = target
+        UserDefaults.standard.set(target.rawValue, forKey: installTargetKey)
+    }
+    
+    /// Yamayı indirir ve kabloyla bağlı Switch'e kurar
+    private func installToSwitch(patch: Patch, url: URL) {
+        let cancel = CancelFlag()
+        switchCancel = cancel
+        downloadingPatchId = patch.titleId
+        downloadProgress = 0.0
+        switchStatus = "Sunucuya bağlanılıyor..."
+        DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = true }   // Ekran kapanırsa iOS kablo aktarımını durdurur
+        
+        let report: (Double, String) -> Void = { [weak self] value, text in
+            DispatchQueue.main.async {
+                guard let self = self, self.switchCancel === cancel else { return }
+                self.downloadProgress = value
+                if self.switchStatus != text { self.switchStatus = text }
+            }
+        }
+        
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let fm = FileManager.default
+            let root = (fm.urls(for: .cachesDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory).appendingPathComponent("indirme")
+            let folder = root.appendingPathComponent(patch.titleId)
+            for old in (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [] where old.lastPathComponent != patch.titleId {
+                try? fm.removeItem(at: old)
+            }
+            var message = "\(patch.name) Switch'e kuruldu!"
+            var keep = false   // Bağlantı sorunlarında inen dosya durur, tekrar denenince yeniden inmez
+            do {
+                let file = try FastDownload(url: url, folder: folder, cancelled: { cancel.isSet }) { done, total, speed, waiting in
+                    let mb = 1048576.0
+                    var text = waiting ? "Bağlantı bekleniyor... " : "İndiriliyor... "
+                    text += total > 0 ? String(format: "%.1f / %.1f MB", Double(done) / mb, Double(total) / mb) : String(format: "%.1f MB", Double(done) / mb)
+                    if speed > 0 && !waiting { text += String(format: " • %.1f MB/sn", speed / mb) }
+                    report(total > 0 ? 0.6 * Double(done) / Double(total) : 0, text)
+                }.run()
+                try SwitchSender.send(titleId: patch.titleId, name: patch.name, file: file, cancelled: { cancel.isSet }) { value, text in
+                    report(0.6 + 0.4 * value, text)
+                }
+            } catch {
+                message = cancel.isSet ? "Kurulum iptal edildi." : "Hata: \(error.localizedDescription)"
+                keep = !cancel.isSet
+                if case CableError.refused(_, let reason) = error, reason == CableClient.reasonInstall { keep = false }
+            }
+            if !keep { FastDownload.clear(folder) }
+            let text = message
+            DispatchQueue.main.async {
+                UIApplication.shared.isIdleTimerDisabled = false
+                guard let self = self else { return }
+                self.switchCancel = nil
+                self.downloadingPatchId = nil
+                self.downloadProgress = 0.0
+                self.switchStatus = ""
+                self.showToast(text)
+            }
+        }
+    }
+    
     public func cancelInstall() {
+        if let flag = switchCancel {
+            flag.set()
+            switchStatus = "İptal ediliyor..."
+            return
+        }
         MeloNXManager.shared.cancelCurrentInstall()
     }
     
@@ -575,7 +663,7 @@ public final class AppViewModel: ObservableObject {
         withAnimation {
             self.toastMessage = msg
         }
-        let duration: Double = msg.lowercased().contains("hata") ? 4.0 : 2.2
+        let duration: Double = msg.lowercased().contains("hata") ? 6.0 : 2.2
         DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
             withAnimation {
                 if self.toastMessage == msg {

@@ -157,6 +157,9 @@ body {
   opacity: 0.7;
 }
 
+.mac .custom-titlebar { display: none; }
+.mac body .app-body { height: 100vh; }
+
 .app-body {
   display: flex;
   flex: 1;
@@ -284,6 +287,61 @@ body {
   color: var(--text-faint);
   text-transform: uppercase;
   padding-left: 4px;
+}
+
+.target-switch {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-input);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-sm);
+}
+
+.target-btn {
+  padding: 7px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.target-btn:hover { color: var(--text-main); }
+
+.target-btn.active {
+  background: var(--red);
+  color: #FFFFFF;
+}
+
+.switch-panel {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-sm);
+}
+
+.switch-panel-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.switch-panel-help {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
 }
 
 .emu-grid {

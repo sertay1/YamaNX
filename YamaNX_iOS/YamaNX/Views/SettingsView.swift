@@ -27,6 +27,17 @@ public struct SettingsView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 16)
                     
+                    // Kurulum hedefi
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Yamalar Nereye Kurulsun")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(.white)
+                        InstallTargetPicker(viewModel: viewModel)
+                    }
+                    .padding(18)
+                    .yxCardStyle(radius: 20)
+                    .padding(.horizontal, 16)
+                    
                     // MeloNX Folder Card
                     VStack(alignment: .leading, spacing: 16) {
                         HStack {

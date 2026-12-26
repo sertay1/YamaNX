@@ -35,6 +35,10 @@ extern "C" { mode_t umask(mode_t mask) { return 022; } }
 #include "home_menu_installer.hpp"
 #include "community.hpp"
 #include "ui_gfx.hpp"
+#include <clocale>
+#include "fast_download.hpp"
+#include "patch_install.hpp"
+#include "cable_session.hpp"
 #include <cmath>
 #include <ctime>
 #include <cstdlib>
@@ -366,6 +370,7 @@ static char g_clockBuf[16] = "00:00";
 
 static constexpr int TOP_BAR_H = 92;
 static constexpr int BOT_BAR_H = 40;
+static constexpr int CABLE_MODAL_W = 760, CABLE_MODAL_H = 430;
 static constexpr int GRID_COLS = 5;
 static constexpr int GRID_CARD_W = 236;
 static constexpr int GRID_COVER_H = 133;
@@ -785,20 +790,6 @@ static void applySecureTls(CURL* curl) {
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
 }
 
-static bool isSafeRelPath(const std::string& rel) {
-    if (rel.empty() || rel[0] == '/' || rel[0] == '\\') return false;
-    if (rel.find(':') != std::string::npos || rel.find('\0') != std::string::npos) return false;
-    size_t i = 0;
-    while (i < rel.size()) {
-        size_t slash = rel.find('/', i);
-        std::string seg = (slash == std::string::npos) ? rel.substr(i) : rel.substr(i, slash - i);
-        if (seg == ".." || seg == ".") return false;
-        if (slash == std::string::npos) break;
-        i = slash + 1;
-    }
-    return true;
-}
-
 static uint64_t getSdFreeBytes() {
     struct statvfs st;
     if (statvfs("sdmc:/", &st) != 0) return 0;
@@ -809,27 +800,6 @@ static bool isHex64(const std::string& s) {
     if (s.size() != 64) return false;
     for (char c : s) if (!std::isxdigit((unsigned char)c)) return false;
     return true;
-}
-
-// Deletes ONLY files installed by this run and prunes ONLY empty parent directories (#2)
-static void cleanupInstalledFilesOnly(const std::vector<std::string>& files) {
-    std::set<std::string> dirs;
-    for (const auto& f : files) {
-        remove(f.c_str());
-        size_t slash = f.find_last_of('/');
-        while (slash != std::string::npos && slash > 6) {
-            std::string d = f.substr(0, slash);
-            if (d == "sdmc:/atmosphere/contents" || d == "sdmc:/atmosphere/exefs_patches" || d == "sdmc:/atmosphere") break;
-            dirs.insert(d);
-            slash = d.find_last_of('/');
-        }
-    }
-    // Remove deepest directories first; rmdir() only succeeds if empty (preserves all other mods!)
-    std::vector<std::string> sortedDirs(dirs.begin(), dirs.end());
-    std::sort(sortedDirs.begin(), sortedDirs.end(), [](const std::string& a, const std::string& b) {
-        return a.size() > b.size();
-    });
-    for (const auto& d : sortedDirs) rmdir(d.c_str());
 }
 
 size_t WriteStringCallback(void *contents, size_t size, size_t nmemb, void *userp) {
@@ -1322,510 +1292,127 @@ void imageDownloaderFunc(void* arg) {
 
 // sizeWorkerFunc: Boyut artık Gist'ten |X MB formatıyla okunduğu için bu thread kaldırıldı.
 
-int xferinfo(void *p, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow) {
-    if (cancelDownload) return 1;
-    if (dltotal > 0) downloadProgress = (int)((dlnow * 95) / dltotal);
-    setDownloadStatus("Yama indiriliyor...");
-    return 0;
+
+
+// Eski sürümlerin SD kart köküne bıraktığı geçici dosyalar
+static void removeLegacyTempFiles() {
+    for (int i = 0; i < 10; i++) {
+        char path[64];
+        snprintf(path, sizeof(path), "sdmc:/YamaNX_temp.z%02d", i);
+        remove(path);
+    }
 }
 
-alignas(0x1000) char g_dl_iobuf[512 * 1024];
-alignas(0x1000) char g_ext_iobuf[512 * 1024];
-
-struct DownloadContext {
-    FILE* current_fp = nullptr;
-    int chunk_index = 0;
-    size_t current_chunk_size = 0;
-    bool writeError = false;
-    bool hashActive = false;
-    mbedtls_sha256_context shaCtx;
-    const size_t CHUNK_LIMIT = 2000000000ULL; // ~2 GB limit per chunk
-
-    DownloadContext() {
-        mbedtls_sha256_init(&shaCtx);
+static std::string sha256OfParts(const std::vector<std::string>& parts) {
+    mbedtls_sha256_context sha;
+    mbedtls_sha256_init(&sha);
+    mbedtls_sha256_starts_ret(&sha, 0);
+    std::vector<unsigned char> buf(512 * 1024);
+    for (const auto& p : parts) {
+        FILE* f = fopen(p.c_str(), "rb");
+        if (!f) continue;
+        size_t r;
+        while ((r = fread(buf.data(), 1, buf.size(), f)) > 0) mbedtls_sha256_update_ret(&sha, buf.data(), r);
+        fclose(f);
     }
-    ~DownloadContext() {
-        close();
-        mbedtls_sha256_free(&shaCtx);
-    }
-
-    void resetHash(bool enable) {
-        hashActive = enable;
-        if (hashActive) mbedtls_sha256_starts_ret(&shaCtx, 0);
-    }
-
-    std::string finishHashHex() {
-        if (!hashActive) return "";
-        unsigned char digest[32];
-        mbedtls_sha256_finish_ret(&shaCtx, digest);
-        hashActive = false;
-        static const char* hex = "0123456789abcdef";
-        std::string out(64, '0');
-        for (int i = 0; i < 32; i++) {
-            out[i * 2]     = hex[(digest[i] >> 4) & 0xF];
-            out[i * 2 + 1] = hex[digest[i] & 0xF];
-        }
-        return out;
-    }
-
-    bool write(const uint8_t* data, size_t size) {
-        if (writeError) return false;
-        if (!current_fp) {
-            char path[256];
-            sprintf(path, "sdmc:/YamaNX_temp.z%02d", chunk_index);
-            current_fp = fopen(path, "wb");
-            if (!current_fp) { writeError = true; return false; }
-            std::setvbuf(current_fp, g_dl_iobuf, _IOFBF, sizeof(g_dl_iobuf));
-        }
-
-        if (hashActive && size > 0) {
-            mbedtls_sha256_update_ret(&shaCtx, data, size);
-        }
-
-        if (current_chunk_size + size > CHUNK_LIMIT) {
-            size_t first_part = CHUNK_LIMIT - current_chunk_size;
-            if (first_part > 0 && fwrite(data, 1, first_part, current_fp) != first_part) {
-                writeError = true; return false;
-            }
-            if (fclose(current_fp) != 0) { current_fp = nullptr; writeError = true; return false; }
-            current_fp = nullptr;
-            chunk_index++;
-            char path[256];
-            sprintf(path, "sdmc:/YamaNX_temp.z%02d", chunk_index);
-            current_fp = fopen(path, "wb");
-            if (!current_fp) { writeError = true; return false; }
-            std::setvbuf(current_fp, g_dl_iobuf, _IOFBF, sizeof(g_dl_iobuf));
-
-            size_t second_part = size - first_part;
-            if (second_part > 0 && fwrite(data + first_part, 1, second_part, current_fp) != second_part) {
-                writeError = true; return false;
-            }
-            current_chunk_size = second_part;
-        } else {
-            if (size > 0 && fwrite(data, 1, size, current_fp) != size) {
-                writeError = true; return false;
-            }
-            current_chunk_size += size;
-        }
-        return true;
-    }
-
-    bool close() {
-        if (current_fp) {
-            bool ok = (fflush(current_fp) == 0 && !ferror(current_fp));
-            if (fclose(current_fp) != 0) ok = false;
-            current_fp = nullptr;
-            if (!ok) writeError = true;
-            return ok;
-        }
-        return !writeError;
-    }
-};
-
-size_t curl_chunk_write_cb(void *contents, size_t size, size_t nmemb, void *userp) {
-    DownloadContext* ctx = (DownloadContext*)userp;
-    size_t realsize = size * nmemb;
-    if (cancelDownload) return 0;
-    if (!ctx->write((const uint8_t*)contents, realsize)) return 0;
-    return realsize;
+    unsigned char digest[32];
+    mbedtls_sha256_finish_ret(&sha, digest);
+    mbedtls_sha256_free(&sha);
+    static const char* hex = "0123456789abcdef";
+    std::string out;
+    for (unsigned char c : digest) { out += hex[c >> 4]; out += hex[c & 0xF]; }
+    return out;
 }
 
-struct ExtractContext {
-    int current_chunk_index = -1;
-    FILE* current_fp = nullptr;
-    int max_chunk_index = 0;
-    la_int64_t total_size = 0;
-    la_int64_t current_offset = 0;
-    std::vector<la_int64_t> chunk_sizes;
-    uint8_t* temp_buf = nullptr;
-
-    ExtractContext() {
-        temp_buf = new uint8_t[131072];
-    }
-    
-    ~ExtractContext() {
-        if (temp_buf) { delete[] temp_buf; temp_buf = nullptr; }
-        if (current_fp) { fclose(current_fp); current_fp = nullptr; }
-    }
-
-    bool init(int max_idx) {
-        max_chunk_index = max_idx;
-        total_size = 0;
-        for (int i = 0; i <= max_idx; i++) {
-            char path[256];
-            sprintf(path, "sdmc:/YamaNX_temp.z%02d", i);
-            struct stat st;
-            if (stat(path, &st) == 0) {
-                chunk_sizes.push_back(st.st_size);
-                total_size += st.st_size;
-            } else {
-                return false;
-            }
-        }
-        return open_chunk(0);
-    }
-
-    bool open_chunk(int index) {
-        if (current_fp) { fclose(current_fp); current_fp = nullptr; }
-        char path[256];
-        sprintf(path, "sdmc:/YamaNX_temp.z%02d", index);
-        current_fp = fopen(path, "rb");
-        if (current_fp) {
-            std::setvbuf(current_fp, g_dl_iobuf, _IOFBF, sizeof(g_dl_iobuf));
-            current_chunk_index = index;
-            return true;
-        }
-        return false;
-    }
-};
-
-ssize_t chunk_read_cb(struct archive *a, void *client_data, const void **buff) {
-    ExtractContext* ctx = (ExtractContext*)client_data;
-    if (!ctx->current_fp) return 0;
-    
-    size_t r = fread(ctx->temp_buf, 1, 131072, ctx->current_fp);
-    if (r == 0) {
-        if (ctx->current_chunk_index < ctx->max_chunk_index) {
-            if (ctx->open_chunk(ctx->current_chunk_index + 1)) {
-                r = fread(ctx->temp_buf, 1, 131072, ctx->current_fp);
-            }
-        }
-    }
-    if (r > 0) {
-        *buff = ctx->temp_buf;
-        ctx->current_offset += r;
-        return r;
-    }
-    return 0; // EOF
+static std::string formatMB(double bytes) {
+    char b[32];
+    double mb = bytes / 1048576.0;
+    snprintf(b, sizeof(b), mb < 10.0 ? "%.1f" : "%.0f", mb);
+    return b;
 }
 
-la_int64_t chunk_seek_cb(struct archive *a, void *client_data, la_int64_t offset, int whence) {
-    ExtractContext* ctx = (ExtractContext*)client_data;
-    la_int64_t target_offset = 0;
-    if (whence == SEEK_SET) target_offset = offset;
-    else if (whence == SEEK_CUR) target_offset = ctx->current_offset + offset;
-    else if (whence == SEEK_END) target_offset = ctx->total_size + offset;
+// Yamayı indirir ve kurar. Sonuç metnini döndürür
+static std::string downloadAndInstall(const Patch& p) {
+    const std::string dlDir = PatchInstall::downloadDir();
+    removeLegacyTempFiles();
+    SafeInstall::makeDirs(dlDir);
 
-    if (target_offset < 0) target_offset = 0;
-    if (target_offset > ctx->total_size) target_offset = ctx->total_size;
-
-    la_int64_t accum = 0;
-    for (int i = 0; i <= ctx->max_chunk_index; i++) {
-        la_int64_t csize = ctx->chunk_sizes[i];
-        if (target_offset >= accum && target_offset < accum + csize) {
-            if (ctx->current_chunk_index != i || !ctx->current_fp) {
-                ctx->open_chunk(i);
-            }
-            fseek(ctx->current_fp, target_offset - accum, SEEK_SET);
-            ctx->current_offset = target_offset;
-            return ctx->current_offset;
-        }
-        accum += csize;
-    }
-    
-    if (target_offset == ctx->total_size) {
-        ctx->open_chunk(ctx->max_chunk_index);
-        fseek(ctx->current_fp, 0, SEEK_END);
-        ctx->current_offset = target_offset;
-        return ctx->current_offset;
-    }
-    return -1;
-}
-
-int chunk_close_cb(struct archive *a, void *client_data) {
-    ExtractContext* ctx = (ExtractContext*)client_data;
-    if (ctx->current_fp) { fclose(ctx->current_fp); ctx->current_fp = nullptr; }
-    return ARCHIVE_OK;
-}
-
-bool extractZip(Patch& p, ExtractContext& ctx, const std::string& dest_dir, std::vector<std::string>& installedFiles, std::string& errorReason) {
-    // Helper: extract 16-hex Title ID directory segment before romfs/exefs
-    auto findTitleIdSeg = [](const std::string& path, std::string& outTidUpper, size_t& outSlash) -> bool {
-        outTidUpper.clear();
-        outSlash = std::string::npos;
-        size_t segStart = 0;
-        while (segStart < path.size()) {
-            size_t slashPos = path.find('/', segStart);
-            if (slashPos == std::string::npos) break;
-            std::string seg = path.substr(segStart, slashPos - segStart);
-            std::string segLower = seg;
-            std::transform(segLower.begin(), segLower.end(), segLower.begin(), ::tolower);
-            if (segLower == "romfs" || segLower == "exefs") break;
-            if (seg.size() == 16) {
-                bool allHex = true;
-                for (char ch : seg) {
-                    if (!std::isxdigit(static_cast<unsigned char>(ch))) { allHex = false; break; }
-                }
-                if (allHex) {
-                    outTidUpper = seg;
-                    std::transform(outTidUpper.begin(), outTidUpper.end(), outTidUpper.begin(), ::toupper);
-                    outSlash = slashPos;
-                    return true;
-                }
-            }
-            segStart = slashPos + 1;
-        }
-        return false;
+    FastDownload::Options o;
+    o.url = p.url;
+    o.dir = dlDir;
+    o.cancelled = []() { return cancelDownload.load(); };
+    o.setup = [](CURL* c) {
+        applySecureTls(c);
+        curl_easy_setopt(c, CURLOPT_REDIR_PROTOCOLS, (long)CURLPROTO_HTTPS);
+    };
+    o.progress = [](uint64_t done, uint64_t total, double speed, bool reconnecting) {
+        if (total > 0) downloadProgress = (int)(done * 95 / total);
+        std::string s = reconnecting ? "Bağlantı bekleniyor... " : "İndiriliyor... ";
+        s += formatMB((double)done);
+        if (total > 0) s += " / " + formatMB((double)total);
+        s += " MB";
+        if (!reconnecting && speed > 0) s += "  •  " + formatMB(speed) + " MB/sn";
+        setDownloadStatus(s);
     };
 
-    // Pass 1: Detect unique Title IDs in the archive; if there is exactly ONE and it differs from
-    // the selected game's Title ID (e.g. EU vs US region), redirect it to p.title_id (#5).
-    std::string redirectFromTid;
-    uint64_t unpackedBytes = 0;
+    // Yer kontrolü (#54): zip ile açılmış dosyalar bir süre birlikte durur. Yarım kalan indirme yerden düşülür
     {
-        struct archive *scan = archive_read_new();
-        archive_read_support_format_all(scan);
-        archive_read_support_filter_all(scan);
-        archive_read_set_read_callback(scan, chunk_read_cb);
-        archive_read_set_seek_callback(scan, chunk_seek_cb);
-        archive_read_set_close_callback(scan, chunk_close_cb);
-        archive_read_set_callback_data(scan, &ctx);
-        if (archive_read_open1(scan) == ARCHIVE_OK) {
-            std::set<std::string> foundTids;
-            struct archive_entry *se = nullptr;
-            while (archive_read_next_header(scan, &se) == ARCHIVE_OK) {
-                std::string cf = archive_entry_pathname(se);
-                std::replace(cf.begin(), cf.end(), '\\', '/');
-                std::string tidU; size_t sl = std::string::npos;
-                bool willInstall = findTitleIdSeg(cf, tidU, sl);
-                if (willInstall) foundTids.insert(tidU);
-                std::string cfLower = cf;
-                std::transform(cfLower.begin(), cfLower.end(), cfLower.begin(), ::tolower);
-                if ((willInstall || cfLower.find("exefs_patches/") != std::string::npos) &&
-                    cfLower.find("__macosx") == std::string::npos && archive_entry_size_is_set(se)) {
-                    la_int64_t entrySize = archive_entry_size(se);
-                    if (entrySize > 0) unpackedBytes += (uint64_t)entrySize;
-                }
-                archive_read_data_skip(scan);
-            }
-            if (foundTids.size() == 1 && *foundTids.begin() != p.title_id) {
-                redirectFromTid = *foundTids.begin();
-            }
-            archive_read_close(scan);
-        }
-        archive_read_free(scan);
+        uint64_t have = FastDownload::resumableBytes(o);
+        if (have == 0) FastDownload::clear(dlDir);   // Başka yamadan kalan yarım indirme yer kaplamasın
+        uint64_t freeB = getSdFreeBytes();
+        uint64_t needB = p.size_bytes > 0 ? p.size_bytes * 2ULL + 16ULL * 1048576ULL : 32ULL * 1048576ULL;
+        needB = needB > have ? needB - have : 0;
+        if (freeB > 0 && freeB < needB)
+            return "HATA: Yetersiz SD alanı (" + std::to_string(freeB / 1048576ULL) + " MB boş, ~" +
+                   std::to_string((needB + 1048575ULL) / 1048576ULL) + " MB gerekli)";
+    }
 
-        // Gerçek açılmış boyuta göre alan kontrolü; üzerine yazılacak eski yama dosyaları yer kazandırır
-        uint64_t reusableBytes = 0;
-        FILE* oldManifest = fopen(("sdmc:/atmosphere/contents/" + p.title_id + "/YamaNX_manifest.txt").c_str(), "r");
-        if (oldManifest) {
-            char line[1024];
-            while (fgets(line, sizeof(line), oldManifest)) {
-                line[strcspn(line, "\r\n")] = '\0';
-                struct stat fst;
-                if (line[0] && stat(line, &fst) == 0) reusableBytes += (uint64_t)fst.st_size;
-            }
-            fclose(oldManifest);
-        }
-        uint64_t freeBytes = getSdFreeBytes();
-        uint64_t needBytes = (unpackedBytes > reusableBytes ? unpackedBytes - reusableBytes : 0) + 16ULL * 1024ULL * 1024ULL;
-        if (freeBytes > 0 && unpackedBytes > 0 && freeBytes < needBytes) {
-            errorReason = "Yetersiz SD alanı (" + std::to_string(freeBytes / 1048576ULL) + " MB boş, ~" +
-                          std::to_string((needBytes + 1048575ULL) / 1048576ULL) + " MB gerekli)";
-            return false;
-        }
+    FastDownload::Result r = FastDownload::download(o);
+    using St = FastDownload::Status;
+    if (r.status == St::Cancelled) {
+        if (appRunning) FastDownload::clear(dlDir);   // Uygulama kapanıyorsa sakla, sonra kaldığı yerden sürsün
+        return "İptal Edildi!";
+    }
+    if (r.status == St::DiskError) { FastDownload::clear(dlDir); return "HATA: SD kart dolu veya dosyaya yazılamadı!"; }
+    if (r.status == St::HttpError) { FastDownload::clear(dlDir); return "HATA: Yama sunucuda bulunamadı (" + std::to_string(r.httpCode) + ")"; }
+    if (r.status == St::TlsError) return "HATA: Güvenli bağlantı kurulamadı. Tarih ve saati kontrol edin";
+    if (r.status != St::Ok) return "HATA: Bağlantı koptu. Tekrar denerseniz devam eder";
 
-        // Rewind ExtractContext for actual extraction pass
-        ctx.current_offset = 0;
-        if (!ctx.open_chunk(0)) {
-            errorReason = "Arşiv okuma başa sarılamadı";
-            return false;
+    if (!p.sha256.empty()) {
+        setDownloadStatus("Dosya doğrulanıyor...");
+        if (sha256OfParts(r.parts) != p.sha256) {
+            FastDownload::clear(dlDir);
+            return "HATA: Dosya bütünlüğü (SHA-256) doğrulanamadı!";
         }
     }
 
-    struct archive *a;
-    struct archive_entry *entry;
-    a = archive_read_new();
-    archive_read_support_format_all(a);
-    archive_read_support_filter_all(a);
-
-    archive_read_set_read_callback(a, chunk_read_cb);
-    archive_read_set_seek_callback(a, chunk_seek_cb);
-    archive_read_set_close_callback(a, chunk_close_cb);
-    archive_read_set_callback_data(a, &ctx);
-
-    if (archive_read_open1(a) != ARCHIVE_OK) {
-        const char* err = archive_error_string(a);
-        errorReason = err ? err : "Arşiv açılamadı (Bozuk veya geçersiz format)";
-        archive_read_free(a);
-        return false;
-    }
-
-    int ret = ARCHIVE_OK;
-    bool had_error = false;
-
-    while ((ret = archive_read_next_header(a, &entry)) == ARCHIVE_OK) {
-        if (cancelDownload) break;
-        std::string currentFile = archive_entry_pathname(entry);
-        std::replace(currentFile.begin(), currentFile.end(), '\\', '/');
-
-        std::string currentFileLower = currentFile;
-        std::transform(currentFileLower.begin(), currentFileLower.end(), currentFileLower.begin(), ::tolower);
-
-        // __MACOSX çöp dosyalarını atla
-        if (currentFileLower.find("__macosx") != std::string::npos) {
-            archive_read_data_skip(a);
-            continue;
-        }
-
-        // Klasörleri atla
-        if (!currentFile.empty() && currentFile.back() == '/') {
-            archive_read_data_skip(a);
-            continue;
-        }
-
-        // 1. Önce ZIP içinde 'exefs_patches/' klasörü var mı kontrol et
-        size_t exefsPatchesPos = std::string::npos;
-        size_t epSearchPos = 0;
-        const std::string epNeedle = "exefs_patches/";
-        while ((epSearchPos = currentFileLower.find(epNeedle, epSearchPos)) != std::string::npos) {
-            if (epSearchPos == 0 || currentFileLower[epSearchPos - 1] == '/') {
-                exefsPatchesPos = epSearchPos;
-                break;
-            }
-            epSearchPos += 1;
-        }
-
-        std::string relPath;
-        std::string newPath;
-
-        if (exefsPatchesPos != std::string::npos) {
-            relPath = currentFile.substr(exefsPatchesPos + epNeedle.size());
-            if (!isSafeRelPath(relPath)) {
-                had_error = true;
-                errorReason = "Güvenlik hatası: Arşivde geçersiz dosya yolu!";
-                archive_read_data_skip(a);
-                break;
-            }
-            if (relPath.find('/') == std::string::npos) {
-                relPath = "YamaNX_" + p.title_id + "/" + relPath;
-            }
-            newPath = "sdmc:/atmosphere/exefs_patches/" + relPath;
-        } else {
-            std::string matchedTidUpper;
-            size_t tidEndSlash = std::string::npos;
-            if (!findTitleIdSeg(currentFile, matchedTidUpper, tidEndSlash)) {
-                archive_read_data_skip(a);
-                continue;
-            }
-
-            // Single different-region Title ID redirect (#5)
-            if (!redirectFromTid.empty() && matchedTidUpper == redirectFromTid) {
-                matchedTidUpper = p.title_id;
-            }
-
-            relPath = currentFile.substr(tidEndSlash + 1);
-            if (!isSafeRelPath(relPath)) {
-                had_error = true;
-                errorReason = "Güvenlik hatası: Arşivde geçersiz dosya yolu!";
-                archive_read_data_skip(a);
-                break;
-            }
-
-            // titleID kök dizinindeki görsel ve çöp dosyaları atla
-            if (relPath.find('/') == std::string::npos) {
-                std::string ext = "";
-                size_t dotPos = relPath.rfind('.');
-                if (dotPos != std::string::npos) {
-                    ext = relPath.substr(dotPos);
-                    std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-                }
-                static const char* skipExts[] = {
-                    ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp",
-                    ".torrent", ".url", ".bat", ".lnk", ".nfo", nullptr
-                };
-                bool skip = false;
-                for (int i = 0; skipExts[i]; i++) {
-                    if (ext == skipExts[i]) { skip = true; break; }
-                }
-                if (skip) { archive_read_data_skip(a); continue; }
-            }
-
-            newPath = dest_dir + "/" + matchedTidUpper + "/" + relPath;
-        }
-
-        // Final boundary verification (#3)
-        if (newPath.rfind("sdmc:/atmosphere/contents/", 0) != 0 &&
-            newPath.rfind("sdmc:/atmosphere/exefs_patches/", 0) != 0) {
-            had_error = true;
-            errorReason = "Güvenlik hatası: Hedef klasör dışına yazma engellendi!";
-            archive_read_data_skip(a);
-            break;
-        }
-
-        // Üst klasörleri oluştur
-        size_t lastSlash = newPath.find_last_of('/');
-        if (lastSlash != std::string::npos) {
-            std::string dirPath = newPath.substr(0, lastSlash);
-            size_t pos = 0;
-            while ((pos = dirPath.find('/', pos + 1)) != std::string::npos) {
-                mkdir(dirPath.substr(0, pos).c_str(), 0777);
-            }
-            mkdir(dirPath.c_str(), 0777);
-        }
-
-        // Dosyayı manuel fopen/fwrite ile yaz (FAT32 uyumlu)
-        FILE* outFp = fopen(newPath.c_str(), "wb");
-        if (!outFp) {
-            archive_read_data_skip(a);
-            had_error = true;
-            errorReason = "Dosya yazılamadı: " + relPath;
-            break;
-        }
-        // Yazmadan önce listeye ekle: hata olursa yarım kalan dosya da temizlensin
-        installedFiles.push_back(newPath);
-        std::setvbuf(outFp, g_ext_iobuf, _IOFBF, sizeof(g_ext_iobuf));
-
-        const void *buff;
-        size_t size;
-        la_int64_t offset;
-        bool fileError = false;
-
-        for (;;) {
-            if (cancelDownload) break;
-            int r = archive_read_data_block(a, &buff, &size, &offset);
-            if (r == ARCHIVE_EOF) break;
-            if (r < ARCHIVE_WARN) { 
-                fileError = true; 
-                const char* err = archive_error_string(a);
-                errorReason = err ? err : "Zip içinden veri okunamadı";
-                break; 
-            }
-            if (size > 0 && fwrite(buff, 1, size, outFp) != size) {
-                fileError = true;
-                errorReason = "Hafıza/SD Kart dolu veya yazılamıyor";
-                break;
-            }
-            setDownloadStatus("Çıkartılıyor ve Switch'e kuruluyor...");
-        }
-
-        // Kart dolduğunda son veriler ancak kapatırken yazılır; o hata da yakalanmalı
-        if (fclose(outFp) != 0 && !fileError) {
-            fileError = true;
-            errorReason = "Hafıza/SD Kart dolu veya yazılamıyor";
-        }
-
-        if (fileError) { had_error = true; break; }
-    }
-
-    if (ret < ARCHIVE_WARN && ret != ARCHIVE_EOF) {
-        had_error = true;
-        if (errorReason.empty()) {
-            const char* err = archive_error_string(a);
-            errorReason = err ? err : "Bilinmeyen Zip Hatası";
-        }
-    }
-    
-    if (!had_error && installedFiles.empty()) {
-        had_error = true;
-        errorReason = "Arşiv içinde uygun oyun klasörü (Title ID) bulunamadı!";
-    }
-
-    archive_read_close(a);
-    archive_read_free(a);
-    return !cancelDownload && !had_error;
+    setDownloadStatus("Çıkartılıyor ve Switch'e kuruluyor...");
+    downloadProgress = 96;
+    PatchInstall::Hooks hooks;
+    hooks.cancelled = []() { return cancelDownload.load(); };
+    hooks.freeBytes = getSdFreeBytes;
+    std::string error = "Bilinmeyen hata";
+    bool ok = PatchInstall::installFromParts(p.title_id, r.parts, hooks, error);
+    FastDownload::clear(dlDir);
+    rmdir(dlDir.c_str());
+    if (ok) return "Tamamlandı!";
+    return cancelDownload ? "İptal Edildi!" : "HATA: " + error;
 }
 
+static CableSession g_cable(getSdFreeBytes);
+
+static void openCableModal() {
+    g_dlVisualProg = 0.0f;
+    g_modalAnim = 0.0f;
+    g_cable.open();
+    activeModal = MODAL_CABLE;
+}
+
+// Kablo penceresinde B / düğme: aktarım sürüyorsa iptal eder, sürmüyorsa pencereyi kapatır
+static void cableModalAction() {
+    if (g_cable.receiver.busy()) g_cable.receiver.cancel();
+    else g_cable.requestClose();
+}
 
 void downloadThreadFunc(void* arg) {
     Patch p = *(Patch*)arg;
@@ -1834,144 +1421,9 @@ void downloadThreadFunc(void* arg) {
     appletSetMediaPlaybackState(true);
     appletSetCpuBoostMode(ApmCpuBoostMode_FastLoad);
 
-    // Clean up old chunks if they exist
-    for (int i=0; i<10; i++) {
-        char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i);
-        remove(path);
-    }
-
-    // Free space check BEFORE downloading (#54: zip + extracted coexist -> need ~2x + 16MB margin)
-    {
-        uint64_t freeB = getSdFreeBytes();
-        uint64_t needB = (p.size_bytes > 0) ? (p.size_bytes * 2ULL + 16ULL * 1024ULL * 1024ULL) : (32ULL * 1024ULL * 1024ULL);
-        if (freeB > 0 && freeB < needB) {
-            unsigned long needMB = (unsigned long)((needB + 1048575ULL) / 1048576ULL);
-            unsigned long freeMB = (unsigned long)(freeB / 1048576ULL);
-            setDownloadStatus("HATA: Yetersiz SD alanı (" + std::to_string(freeMB) + " MB boş, ~" + std::to_string(needMB) + " MB gerekli)");
-            appletSetMediaPlaybackState(false);
-            appletSetCpuBoostMode(ApmCpuBoostMode_Normal);
-            isDownloading = false;
-            return;
-        }
-    }
-
-    DownloadContext dlCtx;
-    CURLcode res = CURLE_FAILED_INIT;
-    long http_code = 0;
-
-    CURL *curl = curl_easy_init();
-    if (curl) {
-        for (int retry = 0; retry < 4 && !cancelDownload; retry++) {
-            if (retry > 0) {
-                setDownloadStatus("Bağlantı koptu, yeniden deneniyor (" + std::to_string(retry) + "/3)...");
-                svcSleepThread(3000000000ull); // 3s wait
-                dlCtx.close();
-                for (int i=0; i<=dlCtx.chunk_index; i++) {
-                    char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i); remove(path);
-                }
-                dlCtx.chunk_index = 0;
-                dlCtx.current_chunk_size = 0;
-                dlCtx.writeError = false;
-                downloadProgress = 0;
-            }
-            dlCtx.resetHash(!p.sha256.empty());
-
-            curl_easy_setopt(curl, CURLOPT_URL, p.url.c_str());
-            curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_chunk_write_cb);
-            curl_easy_setopt(curl, CURLOPT_WRITEDATA, &dlCtx);
-            curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
-            curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferinfo);
-            curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-            applySecureTls(curl);
-            curl_easy_setopt(curl, CURLOPT_BUFFERSIZE, 262144L); // 256 KB receive buffer
-
-            // Hang prevention
-            curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 50L);
-            curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 20L);
-
-            res = curl_easy_perform(curl);
-            curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
-
-            if (dlCtx.writeError) break; // Do not retry when SD card is full!
-            if (res == CURLE_OK && http_code < 400 && !cancelDownload) {
-                break;
-            }
-        }
-        curl_easy_cleanup(curl);
-    }
-
-    bool closeOk = dlCtx.close();
-    bool diskFull = dlCtx.writeError || !closeOk;
-
-        if (cancelDownload) {
-            for (int i=0; i<=dlCtx.chunk_index; i++) {
-                char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i); remove(path);
-            }
-            setDownloadStatus("İptal Edildi!");
-        } else if (diskFull) {
-            for (int i=0; i<=dlCtx.chunk_index; i++) {
-                char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i); remove(path);
-            }
-            setDownloadStatus("HATA: SD kart dolu veya dosyaya yazılamadı!");
-        } else if (res == CURLE_OK && http_code < 400) {
-            // Optional SHA-256 verification when hash is provided in patch list (#35)
-            if (!p.sha256.empty()) {
-                std::string gotHash = dlCtx.finishHashHex();
-                if (gotHash != p.sha256) {
-                    for (int i=0; i<=dlCtx.chunk_index; i++) {
-                        char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i); remove(path);
-                    }
-                    setDownloadStatus("HATA: Dosya bütünlüğü (SHA-256) doğrulanamadı!");
-                    appletSetMediaPlaybackState(false);
-                    appletSetCpuBoostMode(ApmCpuBoostMode_Normal);
-                    isDownloading = false;
-                    return;
-                }
-            }
-
-            mkdir("sdmc:/atmosphere", 0777);
-            mkdir("sdmc:/atmosphere/contents", 0777);
-            setDownloadStatus("Zipten çıkartılıyor...");
-
-            ExtractContext exCtx;
-            if (exCtx.init(dlCtx.chunk_index)) {
-                std::vector<std::string> installedFiles;
-                std::string extractError = "Bilinmeyen hata";
-                bool extracted = extractZip(p, exCtx, "sdmc:/atmosphere/contents", installedFiles, extractError);
-
-                // Cleanup chunks
-                for (int i=0; i<=dlCtx.chunk_index; i++) {
-                    char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i); remove(path);
-                }
-
-                if (cancelDownload) {
-                    cleanupInstalledFilesOnly(installedFiles);
-                    setDownloadStatus("İptal Edildi!");
-                } else if (extracted) {
-                    std::string titleContentDir = "sdmc:/atmosphere/contents/" + p.title_id;
-                    mkdir(titleContentDir.c_str(), 0777);
-                    std::string manifestPath = titleContentDir + "/YamaNX_manifest.txt";
-                    FILE* sig = fopen(manifestPath.c_str(), "w");
-                    if (sig) {
-                        for (const auto& f : installedFiles)
-                            fprintf(sig, "%s\n", f.c_str());
-                        fclose(sig);
-                    }
-                    setDownloadStatus("Tamamlandı!");
-                    downloadProgress = 100;
-                } else {
-                    cleanupInstalledFilesOnly(installedFiles);
-                    setDownloadStatus("HATA: " + extractError);
-                }
-            } else {
-                setDownloadStatus("HATA: Okuma başlatılamadı!");
-            }
-        } else {
-            for (int i=0; i<=dlCtx.chunk_index; i++) {
-                char path[256]; sprintf(path, "sdmc:/YamaNX_temp.z%02d", i); remove(path);
-            }
-            setDownloadStatus("HATA: Bağlantı veya İndirme sorunu!");
-        }
+    std::string result = downloadAndInstall(p);
+    setDownloadStatus(result);
+    if (result == "Tamamlandı!") downloadProgress = 100;
 
     appletSetMediaPlaybackState(false);
     appletSetCpuBoostMode(ApmCpuBoostMode_Normal);
@@ -2397,7 +1849,16 @@ static void drawAmbientBackdrop() {
 }
 
 int main(int argc, char **argv) {
-    socketInitializeDefault(); curl_global_init(CURL_GLOBAL_ALL); romfsInit();
+    setlocale(LC_CTYPE, "C.UTF-8");   // Arşivdeki ™ gibi UTF-8 dosya adları bozulmasın
+    {
+        // Aynı anda 4 indirme bağlantısı ve kapak resimleri için daha geniş ağ belleği
+        SocketInitConfig cfg = *socketGetDefaultInitConfig();
+        cfg.sb_efficiency = 8;
+        if (R_FAILED(socketInitialize(&cfg))) socketInitializeDefault();
+    }
+    curl_global_init(CURL_GLOBAL_ALL); romfsInit();
+    PatchInstall::makeInstaller().recover();   // Kurulum sırasında konsol kapandıysa eski dosyaları geri koy
+    g_cable.receiver.clean();                  // Yarıda kalmış kablo aktarımının parçaları
     if (argc > 0 && argv[0] && argv[0][0] != '\0') {
         std::string a0 = argv[0];
         if (a0.rfind("sdmc:/", 0) == 0) g_currentNroPath = a0;
@@ -2581,8 +2042,10 @@ int main(int argc, char **argv) {
                 showToast("Hata: " + Updater::instance().statusMessage());
                 manualUpdateCheckRequested = false;
             } else if (curUpdaterState == UpdateState::Available) {
-                g_modalAnim = 0.0f;
-                activeModal = MODAL_UPDATE_AVAILABLE;
+                if (activeModal != MODAL_CABLE) {
+                    g_modalAnim = 0.0f;
+                    activeModal = MODAL_UPDATE_AVAILABLE;
+                }
                 manualUpdateCheckRequested = false;
             }
         } else {
@@ -2671,7 +2134,11 @@ int main(int argc, char **argv) {
                         int card1H = 98;
                         int card2Y = card1Y + card1H + 16;
                         int card2H = 98;
-                        if (touchStartX >= sx && touchStartX <= sx + sw && touchStartY >= card1Y && touchStartY <= card1Y + card1H) {
+                        int card3Y = card2Y + card2H + 16;
+                        if (touchStartX >= sx && touchStartX <= sx + sw && touchStartY >= card3Y && touchStartY <= card3Y + 98) {
+                            settingsFocusIndex = 2;
+                            openCableModal();
+                        } else if (touchStartX >= sx && touchStartX <= sx + sw && touchStartY >= card1Y && touchStartY <= card1Y + card1H) {
                             settingsFocusIndex = 0;
                             if (Updater::instance().isUpdateAvailable()) {
                                 g_modalAnim = 0.0f;
@@ -2777,7 +2244,7 @@ int main(int argc, char **argv) {
                 currentScrollOffset = 0;
                 u64 dKeysDown = kDown & (HidNpadButton_Down | HidNpadButton_Up | HidNpadButton_StickRDown | HidNpadButton_StickRUp | HidNpadButton_StickLDown | HidNpadButton_StickLUp);
                 if (dKeysDown & (HidNpadButton_Down | HidNpadButton_StickLDown | HidNpadButton_StickRDown)) {
-                    if (settingsFocusIndex < 1) settingsFocusIndex++;
+                    if (settingsFocusIndex < 2) settingsFocusIndex++;
                 }
                 if (dKeysDown & (HidNpadButton_Up | HidNpadButton_StickLUp | HidNpadButton_StickRUp)) {
                     if (settingsFocusIndex > 0) settingsFocusIndex--;
@@ -2801,8 +2268,12 @@ int main(int argc, char **argv) {
                             g_modalAnim = 0.0f;
                             activeModal = MODAL_SHORTCUT_INFO;
                         }
+                    } else if (settingsFocusIndex == 2) {
+                        openCableModal();
                     }
                 }
+            } else if (isOfflineMode && (currentState == STATE_TUM_YAMALAR || currentState == STATE_YENI_EKLENENLER) && (kDown & HidNpadButton_A)) {
+                openCableModal();   // İnternet yoksa yama kabloyla alınabilir
             } else if (currentState == STATE_HAKKINDA) {
                 targetScrollOffset = 0;
                 currentScrollOffset = 0;
@@ -2985,6 +2456,25 @@ int main(int argc, char **argv) {
                     filterPatches();
                 }
             }
+        } else if (activeModal == MODAL_CABLE) {
+            static uint32_t shownCompleted = 0;
+            Cable::Receiver::View cv = g_cable.receiver.view();
+            if (cv.completed != shownCompleted) {
+                shownCompleted = cv.completed;
+                if (cv.completed > 0) {
+                    for (auto& p : all_patches) if (p.title_id == cv.titleId) p.is_installed = checkInstalled(p.title_id);
+                    filterPatches();
+                }
+            }
+            bool act = (kDown & (HidNpadButton_A | HidNpadButton_B)) != 0;
+            if (g_cable.receiver.busy()) act = (kDown & HidNpadButton_B) != 0;   // A ile yanlışlıkla iptal olmasın
+            if (touchJustReleased && !touchMoved) {
+                int btnW = 200, btnX = (SCREEN_W - btnW) / 2, btnY = (SCREEN_H - CABLE_MODAL_H) / 2 + CABLE_MODAL_H - 64;
+                if (touchStartX >= btnX && touchStartX <= btnX + btnW && touchStartY >= btnY && touchStartY <= btnY + 42) act = true;
+            }
+            if (act && !g_cable.isClosing()) cableModalAction();
+            g_cable.poll();
+            if (!g_cable.isOpen()) activeModal = MODAL_NONE;
         } else if (activeModal == MODAL_UPDATE_AVAILABLE) {
             if (kDown & HidNpadButton_B) {
                 activeModal = MODAL_NONE;
@@ -3526,9 +3016,27 @@ int main(int argc, char **argv) {
                 UiGfx::drawAARoundedBox(renderer, btn2X, btn2Y, btn2W, btn2H, 12, 230, 0, 18, 255);
                 drawTextMidCentered("Kısayol Oluştur (A)", btn2X + btn2W / 2, btn2Y + btn2H / 2, colorWhite, fontBoldSmall);
             }
+
+            // --- Horizontal Card 3: Kabloyla Yama Al ---
+            int c3Y = c2Y + c2H + 16;
+            int c3H = 98;
+            bool focus2 = (settingsFocusIndex == 2);
+            if (focus2) UiGfx::drawAAGlow(renderer, sx, c3Y, sw, c3H, 14, 230, 0, 18, 72);
+            UiGfx::drawAARoundedBox(renderer, sx, c3Y, sw, c3H, 18, 16, 18, 28, 228);
+            UiGfx::drawAARoundedBorder(renderer, sx, c3Y, sw, c3H, 18, focus2,
+                                       255, focus2 ? 51 : 255, focus2 ? 71 : 255, focus2 ? 235 : 28);
+            drawText("Kabloyla Yama Al", sx + 26, c3Y + 22, colorWhite, fontBoldSmall);
+            drawText("Bilgisayar veya telefondaki YamaNX'ten USB kablosuyla yama kur.", sx + 26, c3Y + 50, {161, 169, 194, 255}, fontSmall);
+            int btn3W = 176, btn3H = 40;
+            int btn3X = sx + sw - btn3W - 24;
+            int btn3Y = c3Y + (c3H - btn3H) / 2;
+            UiGfx::drawAAGlow(renderer, btn3X, btn3Y, btn3W, btn3H, 10, 230, 0, 18, 105);
+            UiGfx::drawAARoundedBox(renderer, btn3X, btn3Y, btn3W, btn3H, 12, 230, 0, 18, 255);
+            drawTextMidCentered("Bağlantıyı Aç (A)", btn3X + btn3W / 2, btn3Y + btn3H / 2, colorWhite, fontBoldSmall);
         } else if ((currentState == STATE_TUM_YAMALAR || currentState == STATE_YENI_EKLENENLER) && isOfflineMode) {
             drawTextCentered("İnternet bağlantınızı kontrol edin", SCREEN_W / 2, 310 + (int)contentOffsetY, colorWhite, fontBig);
             drawTextCentered("ve uygulamayı tekrar başlatın.", SCREEN_W / 2, 355 + (int)contentOffsetY, {168, 174, 198, 255}, fontMid);
+            drawTextCentered("İnternetsiz de olur: (A) ile bilgisayar veya telefondan kabloyla yama al.", SCREEN_W / 2, 410 + (int)contentOffsetY, {74, 222, 128, 255}, fontSmall);
         } else if (currentState == STATE_YENI_EKLENENLER && filtered_patches.empty() && !isLoadingPatches) {
             drawTextCentered("Yeni eklenen yama bulunamadı.", SCREEN_W / 2, 330 + (int)contentOffsetY, colorWhite, fontMid);
         } else if (currentState == STATE_FAVORILER && filtered_patches.empty() && !isLoadingPatches) {
@@ -3872,6 +3380,8 @@ int main(int argc, char **argv) {
                 bw = 780; bh = 496;
             } else if (activeModal == MODAL_REVIEWS) {
                 bw = 960; bh = 580;
+            } else if (activeModal == MODAL_CABLE) {
+                bw = CABLE_MODAL_W; bh = CABLE_MODAL_H;
             }
             int animSlideY = (int)((1.0f - g_modalAnim) * 16.0f);
             int bx = (SCREEN_W - bw) / 2;
@@ -4350,6 +3860,85 @@ int main(int argc, char **argv) {
                     UiGfx::drawAARoundedBox(renderer, btnX, btnY, btnW, btnH, 19, isDone ? 22 : 230, isDone ? 163 : 0, isDone ? 74 : 18, 255);
                     drawTextCentered("Tamam (A)", centerX, btnY + 9, colorWhite, fontBoldSmall);
                 }
+            } else if (activeModal == MODAL_CABLE) {
+                int centerX = bx + bw / 2;
+                Cable::Receiver::View cv = g_cable.receiver.view();
+                const SDL_Color muted = {161, 169, 194, 255}, green = {74, 222, 128, 255}, red = {248, 113, 113, 255};
+                bool transferring = cv.state == Cable::ST_RECEIVING || cv.state == Cable::ST_INSTALLING;
+                bool closing = g_cable.isClosing();
+
+                drawTextCentered("Kabloyla Yama Al", centerX, by + 24, colorWhite, fontMid);
+                hlineRGBA(renderer, bx + 32, bx + bw - 32, by + 64, 255, 255, 255, 24);
+
+                if (cv.state == Cable::ST_WAITING) {
+                    drawText("1.  Bilgisayarda, Android'de veya iPhone'da YamaNX'i aç", bx + 48, by + 86, colorWhite, fontSmall);
+                    drawText("2.  Hedef olarak \"Switch (kabloyla)\" seç, yamayı gönder", bx + 48, by + 116, colorWhite, fontSmall);
+                    drawText("3.  Switch'i USB-C kablosuyla doğrudan bağla (dock'ta olmasın)", bx + 48, by + 146, colorWhite, fontSmall);
+                    bool pcOn = g_cable.pcConnected(), phOn = g_cable.phoneConnected;
+                    auto pill = [&](int px, const char* who, bool on, const std::string& err) {
+                        int pw = 316, py = by + 196, ph = 76;
+                        UiGfx::drawAARoundedBox(renderer, px, py, pw, ph, 14, 10, 11, 18, 255);
+                        UiGfx::drawAARoundedBorder(renderer, px, py, pw, ph, 14, false, on ? 34 : 255, on ? 197 : 255, on ? 94 : 255, on ? 150 : 28);
+                        drawText(who, px + 20, py + 14, colorWhite, fontBoldSmall);
+                        std::string st = !err.empty() ? "Açılamadı (" + err + ")" : (on ? "Bağlı, yama bekleniyor" : "Kablo bekleniyor...");
+                        drawText(st.c_str(), px + 20, py + 42, !err.empty() ? red : (on ? green : muted), fontSmall);
+                    };
+                    pill(bx + 48, "PC, Mac veya iPhone", pcOn, g_cable.pcError);
+                    pill(bx + bw - 48 - 316, "Android telefon", phOn, g_cable.phoneError);
+                    if (g_cable.appleReversed())
+                        drawTextCentered("iPhone algılandı ama yön ters. Kabloyu çıkar, iki ucunu yer değiştirip yeniden tak.", centerX, by + 298, {251, 191, 36, 255}, fontTiny);
+                    else
+                        drawTextCentered("Gönderilen yama önce denetlenir; yarıda kalırsa eski dosyalarına dokunulmaz.", centerX, by + 300, muted, fontTiny);
+                } else {
+                    std::string nameCut = truncateUtf8ToWidth(cv.name, fontMid, bw - 96);
+                    drawTextCentered(nameCut.c_str(), centerX, by + 104, colorWhite, fontMid);
+                    std::string st;
+                    SDL_Color stCol = muted;
+                    if (cv.state == Cable::ST_RECEIVING) {
+                        st = "Alınıyor...  " + formatMB((double)cv.received) + " / " + formatMB((double)cv.total) + " MB";
+                        if (cv.speed > 0) st += "  •  " + formatMB(cv.speed) + " MB/sn";
+                    } else if (cv.state == Cable::ST_INSTALLING) {
+                        st = "Alındı, Switch'e kuruluyor...";
+                    } else if (cv.state == Cable::ST_DONE) {
+                        st = "Yama kuruldu! Oyunu açabilir ya da başka yama gönderebilirsin.";
+                        stCol = green;
+                    } else {
+                        stCol = red;
+                        switch (cv.reason) {
+                            case Cable::R_CANCELLED:  st = "İptal edildi. Eski dosyalara dokunulmadı."; break;
+                            case Cable::R_WRITE:      st = "SD karta yazılamadı. Kart dolu ya da sorunlu olabilir."; break;
+                            case Cable::R_INCOMPLETE: st = "Dosya eksik geldi. Yeniden gönder."; break;
+                            default:                  st = cv.error.empty() ? "Kurulamadı." : "Kurulamadı: " + cv.error; break;
+                        }
+                    }
+                    if (transferring && g_cable.receiver.cancelled()) { st = "İptal ediliyor..."; stCol = muted; }
+                    drawTextCentered(wrapText(st, 78).c_str(), centerX, by + 150, stCol, fontSmall);
+
+                    if (cv.state != Cable::ST_FAILED) {
+                        float target = (float)cv.percent;
+                        if (target < g_dlVisualProg - 1.0f) g_dlVisualProg = target;   // Yeni adım baştan başlar
+                        else g_dlVisualProg += (target - g_dlVisualProg) * 0.22f;
+                        int barW = bw - 128, barH = 14, barX = bx + 64, barY = by + 220;
+                        bool done = cv.state == Cable::ST_DONE;
+                        UiGfx::drawAARoundedBox(renderer, barX, barY, barW, barH, 7, 255, 255, 255, 24);
+                        if (g_dlVisualProg > 0.5f) {
+                            int fillW = std::min(barW, std::max(14, (int)(g_dlVisualProg * (float)barW / 100.0f)));
+                            UiGfx::drawAARoundedBox(renderer, barX, barY, fillW, barH, 7, done ? 34 : 230, done ? 197 : 18, done ? 94 : 36, 255);
+                        }
+                        char pct[16];
+                        snprintf(pct, sizeof(pct), "%%%d", cv.percent);
+                        drawTextCentered(pct, centerX, barY + 26, colorWhite, fontBoldSmall);
+                    }
+                }
+
+                int btnW = 200, btnH = 42, btnX = centerX - btnW / 2, btnY = by + bh - 64;
+                if (transferring || closing) {
+                    UiGfx::drawAARoundedBox(renderer, btnX, btnY, btnW, btnH, 21, 255, 255, 255, 24);
+                    UiGfx::drawAARoundedBorder(renderer, btnX, btnY, btnW, btnH, 21, false, 255, 255, 255, 42);
+                } else {
+                    UiGfx::drawAARoundedBox(renderer, btnX, btnY, btnW, btnH, 21, 230, 0, 18, 255);
+                }
+                drawTextMidCentered(closing ? "Kapatılıyor..." : (transferring ? "İptal Et (B)" : "Kapat (B)"), centerX, btnY + btnH / 2, colorWhite, fontBoldSmall);
             } else if (activeModal == MODAL_UPDATE_AVAILABLE) {
                 ReleaseInfo rInfo = Updater::instance().releaseInfo();
                 int centerX = bx + bw / 2;
@@ -4586,6 +4175,7 @@ int main(int argc, char **argv) {
     g_reviewsCv.notify_all();
     Updater::instance().shutdown();
     cancelDownload = true;
+    g_cable.closeNow();
     // Give threads a moment to notice appRunning=false before waiting
     svcSleepThread(100000000ull);
     threadWaitForExit(&patchThread);  threadClose(&patchThread);
