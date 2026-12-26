@@ -104,7 +104,7 @@ jobs:
           python3 - <<'PY'
           # Her oyun için paylaşım kartı (docs/oyun/<oyun>.html), site haritası ve liste kopyası üretir.
           # Discord/WhatsApp kartı bu dosyadan okur; insanlar aynı adreste sitenin kendisini görür.
-          import hashlib, html, json, re, unicodedata, urllib.request
+          import hashlib, html, json, re, shutil, threading, unicodedata, urllib.request
           from concurrent.futures import ThreadPoolExecutor
           from io import BytesIO
           from pathlib import Path
@@ -157,23 +157,140 @@ jobs:
                   games.append(dict(name=p[0], tid=tid, slug=slug, author=author, version=version, size=size))
               return games
 
-          # Kapağı 800x450 küçük resme çevirir (asıl kapaklar WhatsApp için fazla büyük)
+          # ---------- Kart resmi (1000x525) ----------
+          DESIGN = "1"  # Tasarım değişince artır; bütün kartlar yeniden çizilir
+          GF = "https://raw.githubusercontent.com/google/fonts/main/ofl/"
+          FONT_URLS = {
+              "display": GF + "bricolagegrotesque/BricolageGrotesque%5Bopsz%2Cwdth%2Cwght%5D.ttf",
+              "text": GF + "manrope/Manrope%5Bwght%5D.ttf",
+          }
+          FONT_DATA = {}
+          LOCK = threading.Lock()
+          try:
+              from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+          except ImportError:
+              Image = None
+
+          def get(url):
+              req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+              return urllib.request.urlopen(req, timeout=40).read()
+
+          def font_file(kind):
+              if kind not in FONT_DATA:
+                  FONT_DATA[kind] = get(FONT_URLS[kind])
+              return FONT_DATA[kind]
+
+          W, H = 1200, 630
+          RED = (230, 0, 18)
+          CACHE = {}
+          def font(size, display=False, weight=800):
+              k = (size, display, weight)
+              if k not in CACHE:
+                  f = ImageFont.truetype(BytesIO(font_file("display" if display else "text")), size)
+                  f.set_variation_by_axes([96, weight, 100] if display else [weight])
+                  CACHE[k] = f
+              return CACHE[k]
+
+          def clean(s):
+              return re.sub(r"\s+", " ", re.sub("[™®©]", "", s).replace("Ⅰ", "I").replace("Ⅱ", "II").replace("´", "'")).strip()
+
+          def cut(s, f, width):
+              if f.getlength(s) <= width: return s
+              while s and f.getlength(s + "…") > width: s = s[:-1]
+              return s.rstrip(" ,-/") + "…"
+
+          def fit_title(s, width):
+              # Tek satıra sığan en büyük boy; sığmazsa iki satır
+              for size in range(84, 55, -2):
+                  f = font(size, True)
+                  if f.getlength(s) <= width: return [s], f, size
+              words = s.split()
+              for size in range(58, 29, -2):
+                  f = font(size, True)
+                  best = None
+                  for i in range(1, len(words)):
+                      a, b = " ".join(words[:i]), " ".join(words[i:])
+                      w = max(f.getlength(a), f.getlength(b))
+                      if w <= width and (best is None or w < best[0]): best = (w, [a, b])
+                  if best: return best[1], f, size
+              return [cut(s, f, width)], f, size
+
+          def fit_fact(s, width):
+              # Uzun çevirmen adları kesilmesin: önce küçült, sonra satırlara böl
+              for size, rows in ((33, 1), (30, 1), (28, 1), (27, 2), (24, 2), (22, 3), (18, 3)):
+                  f = font(size)
+                  lines = [""]
+                  for w in re.sub(r",(?=\S)", ", ", s).split():
+                      if lines[-1] and f.getlength(lines[-1] + " " + w) > width: lines.append(w)
+                      else: lines[-1] = (lines[-1] + " " + w).strip()
+                  if len(lines) <= rows and all(f.getlength(l) <= width for l in lines): return lines, f, size
+              return [cut(s, f, width)], f, size
+
+          def rounded(size, r):
+              m = Image.new("L", (size[0] * 2, size[1] * 2), 0)
+              ImageDraw.Draw(m).rounded_rectangle((0, 0, size[0] * 2 - 1, size[1] * 2 - 1), r * 2, fill=255)
+              return m.resize(size, Image.LANCZOS)
+
+          def draw_card(cover, logo, name, author, version, size):
+              # Zemin: kapağın bulanık ve karartılmış hâli
+              bg = ImageOps.fit(cover, (300, 158)).filter(ImageFilter.GaussianBlur(14)).resize((W, H), Image.BICUBIC)
+              bg = Image.blend(ImageEnhance.Color(bg).enhance(1.25), Image.new("RGB", (W, H), (9, 9, 13)), 0.72)
+              d = ImageDraw.Draw(bg)
+              # Kapak
+              cw, ch, cx, cy = 704, 396, W - 704 - 48, 48
+              sh = Image.new("L", (W, H), 0)
+              ImageDraw.Draw(sh).rounded_rectangle((cx, cy + 14, cx + cw, cy + ch + 14), 28, fill=170)
+              bg.paste((0, 0, 0), (0, 0), sh.filter(ImageFilter.GaussianBlur(22)))
+              bg.paste((58, 58, 70), (cx - 2, cy - 2), rounded((cw + 4, ch + 4), 26))
+              bg.paste(ImageOps.fit(cover, (cw, ch), Image.LANCZOS), (cx, cy), rounded((cw, ch), 24))
+              # Logo ve bilgiler
+              lg = logo.resize((round(logo.width * 104 / logo.height), 104), Image.LANCZOS)
+              bg.paste(lg, (48, 44), lg)
+              y = 196
+              for k, v in (("ÇEVİRMEN", author), ("SÜRÜM", version), ("BOYUT", size)):
+                  if not v: continue
+                  d.text((50, y), k, font=font(20), fill=(255, 92, 106))
+                  lines, f, fs = fit_fact(clean(v), cx - 50 - 34)
+                  for i, l in enumerate(lines):
+                      d.text((50, y + 26 + round(fs * 1.2) * i), l, font=f, fill=(244, 244, 247))
+                  y += 86 if len(lines) == 1 else 40 + round(fs * 1.2) * len(lines)
+              # Başlık
+              lines, f, fs = fit_title(clean(name), W - 96 - 250)
+              lh = fs * 1.06
+              top = 540 - lh * len(lines) / 2
+              for i, l in enumerate(lines):
+                  d.text((48, top + lh * (i + .5)), l, font=f, fill=(255, 255, 255), anchor="lm")
+              # Türkçe rozeti
+              f = font(34)
+              bw = round(f.getlength("TÜRKÇE")) + 56
+              bx = W - 48 - bw
+              bg.paste(RED, (bx, 540 - 36), rounded((bw, 72), 36))
+              d.text((bx + bw / 2, 540), "TÜRKÇE", font=f, fill=(255, 255, 255), anchor="mm")
+              d.rectangle((0, H - 8, W, H), fill=RED)
+              return bg.resize((1000, 525), Image.LANCZOS)
+
           def card_image(g, hd):
               src = hd.get(g["tid"]) or f"{COVER}{g['tid']}.jpg"
-              path = CARDS / f"{g['tid']}-{hashlib.sha1(src.encode()).hexdigest()[:6]}.jpg"
+              key = "|".join([DESIGN, src, g["name"], g["author"], g["version"], g["size"]])
+              path = CARDS / f"{g['tid']}-{hashlib.sha1(key.encode()).hexdigest()[:8]}.jpg"
               if path.exists():
                   return path
               try:
-                  from PIL import Image, ImageOps
-                  req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0"})
-                  im = Image.open(BytesIO(urllib.request.urlopen(req, timeout=40).read())).convert("RGB")
+                  cover = Image.open(BytesIO(get(src))).convert("RGB")
                   buf = BytesIO()
-                  ImageOps.fit(im, (800, 450), Image.LANCZOS).save(buf, "JPEG", quality=78, optimize=True)
+                  with LOCK:
+                      logo = Image.open("docs/logo-dark.png").convert("RGBA")
+                      card = draw_card(cover, logo, short_name(g), g["author"], g["version"], g["size"])
+                  card.save(buf, "JPEG", quality=82, optimize=True)
                   path.write_bytes(buf.getvalue())
                   return path
               except Exception as e:
-                  print("Kapak alınamadı:", g["name"], e)
-                  return None
+                  print("Kart çizilemedi:", g["name"], repr(e))
+                  old = sorted(CARDS.glob(f"{g['tid']}-*.jpg"))
+                  return old[0] if old else None
+
+          def short_name(g):
+              return re.sub(r"\s*-\s*Türkçe Yama$", "", g["name"], flags=re.I)
 
           PAGE = """<!DOCTYPE html>
           <html lang="tr">
@@ -187,9 +304,8 @@ jobs:
           <link rel="icon" type="image/png" href="/YamaNX/logo-icon.png">
           <meta property="og:type" content="website">
           <meta property="og:locale" content="tr_TR">
-          <meta property="og:site_name" content="YamaNX - Nintendo Switch Türkçe Yama">
           <meta property="og:title" content="{name} Türkçe Yama">
-          <meta property="og:description" content="{card}">
+          <meta property="og:description" content="YamaNX ile Switch, PC, Android ve iOS'a ücretsiz kur.">
           <meta property="og:url" content="{url}">
           <meta property="og:image" content="{image}">
           <meta property="og:image:type" content="image/jpeg">
@@ -227,16 +343,15 @@ jobs:
 
           def page(g, img):
               e = lambda s: html.escape(s, quote=True)
-              name = re.sub(r"\s*-\s*Türkçe Yama$", "", g["name"], flags=re.I)
+              name = short_name(g)
               facts = [(k, v) for k, v in (("Çevirmen", g["author"]), ("Sürüm", g["version"]), ("Boyut", g["size"])) if v]
               line = " · ".join(f"{k}: {v}" for k, v in facts)
               return PAGE.format(
                   name=e(name),
                   url=f"{SITE}oyun/{g['slug']}",
                   desc=e(f"{name} Nintendo Switch Türkçe yaması. " + (line + ". " if line else "") + "YamaNX ile Switch, PC, Android ve iOS'ta ücretsiz ve tek dokunuşla kur."),
-                  card=e((line + "\n" if line else "") + "YamaNX ile ücretsiz ve tek dokunuşla kur."),
                   image=SITE + img.relative_to("docs").as_posix() if img else f"{COVER}{g['tid']}.jpg",
-                  w=800 if img else 210, h=450 if img else 125,
+                  w=1000 if img else 210, h=525 if img else 125,
                   facts="\n".join(f"<li>{k}: {e(v)}</li>" for k, v in facts + [("Title ID", g["tid"])]),
               )
 
@@ -250,6 +365,7 @@ jobs:
               if len(games) < 300:
                   raise SystemExit(f"Liste eksik geldi ({len(games)} oyun), dosyalar değiştirilmedi.")
               CARDS.mkdir(parents=True, exist_ok=True)
+              shutil.rmtree("docs/1_docs", ignore_errors=True)  # Yanlış yere yüklenmiş kopya
               hd = json.loads(Path("docs/hd-covers.json").read_text(encoding="utf-8"))
               hd = {k: v for k, v in hd.items() if isinstance(v, str) and v.startswith("https://")}
               with ThreadPoolExecutor(12) as pool:
@@ -258,16 +374,15 @@ jobs:
                   write(OUT / f"{g['slug']}.html", page(g, img))
               # Listeden kalkan oyunların dosyalarını temizle
               keep = {OUT / f"{g['slug']}.html" for g in games} | {i for i in images if i}
-              failed = {g["tid"] for g, i in zip(games, images) if not i}
               for f in [*OUT.glob("*.html"), *CARDS.glob("*.jpg")]:
-                  if f not in keep and f.name[:16] not in failed:
+                  if f not in keep:
                       f.unlink()
               urls = [SITE] + [f"{SITE}oyun/{g['slug']}" for g in games]
               write(Path("docs/sitemap.xml"),
                     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                     + "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
               write(Path("docs/yamalar.txt"), text)
-              print(f"Hazır: {len(games)} oyun, {sum(1 for i in images if i)} kapak")
+              print(f"Hazır: {len(games)} oyun, {sum(1 for i in images if i)} kart resmi")
 
           main()
           PY
