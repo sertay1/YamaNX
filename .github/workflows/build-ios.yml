@@ -3,8 +3,16 @@ name: Build iOS IPA (MeloNX)
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
+    paths:
+      - 'YamaNX_iOS/**'
+      - '.github/workflows/build-ios.yml'
     tags:
       - 'v*'
+
+permissions:
+  contents: write
 
 jobs:
   build-ipa:
@@ -17,18 +25,27 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 
+      - name: Test cable and download code
+        run: |
+          cd "YamaNX_iOS"
+          swiftc -O -o "$RUNNER_TEMP/sinama" YamaNX/Services/CableClient.swift YamaNX/Services/FastDownload.swift Testler/main.swift
+          python3 Testler/sunucu.py 8765 "$RUNNER_TEMP/dosya" &
+          sleep 3
+          "$RUNNER_TEMP/sinama" http://127.0.0.1:8765 "$RUNNER_TEMP/dosya"
+          kill %1
+
       - name: Prepare Icons and Assets
         run: |
           cd "YamaNX_iOS" || cd "YamaNX - iOS"
           
-          # 1. Simgeyi Apple'ın zorunlu kıldığı 1024x1024 boyutuna otomatik dönüştür
+          # 1. Resize AppIcon to 1024x1024 (Apple requires exact 1024x1024 dimensions)
           ICON_PATH="YamaNX/Assets.xcassets/AppIcon.appiconset/app_icon_1024.png"
           if [ -f "$ICON_PATH" ]; then
             sips -z 1024 1024 "$ICON_PATH" --out "$ICON_PATH"
           fi
           
-          # 2. Eksik görsel uyarılarını engelle
-          LOGO_PATH="YamaNX/Assets.xcassets/Logo.imageset/logo.png"
+          # 2. Ensure QR code image files exist so actool does not warn or fail
+          LOGO_PATH="YamaNX/Assets.xcassets/Logo.imageset/logo_wide.png"
           for QR_DIR in qr_soner.imageset qr_swatalk.imageset qr_sertay.imageset; do
             TARGET_DIR="YamaNX/Assets.xcassets/$QR_DIR"
             mkdir -p "$TARGET_DIR"
@@ -38,7 +55,7 @@ jobs:
             fi
           done
 
-          # 3. AccentColor tanımla
+          # 3. Create AccentColor so actool warning is silenced
           mkdir -p "YamaNX/Assets.xcassets/AccentColor.colorset"
           cat << 'EOF' > "YamaNX/Assets.xcassets/AccentColor.colorset/Contents.json"
           {

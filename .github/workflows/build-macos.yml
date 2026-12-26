@@ -1,0 +1,99 @@
+name: Build macOS App
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'YamaNX_PC/**'
+      - '.github/workflows/build-macos.yml'
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            ad: AppleSilicon
+          - runner: macos-15-intel
+            ad: Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: YamaNX_PC
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install packages
+        run: python -m pip install --quiet eel pywebview requests certifi pillow pyinstaller pyobjc-framework-ImageCaptureCore
+
+      - name: Build YamaNX.app
+        run: |
+          pyinstaller --noconfirm --log-level WARN YamaNX.Mac.spec
+          codesign --force --deep --sign - dist/YamaNX.app
+          codesign --verify --deep --strict dist/YamaNX.app
+          file dist/YamaNX.app/Contents/MacOS/YamaNX
+
+      - name: Self test
+        run: dist/YamaNX.app/Contents/MacOS/YamaNX --sinama
+
+      - name: Open the app and take a picture
+        run: |
+          dist/YamaNX.app/Contents/MacOS/YamaNX > acilis.txt 2>&1 &
+          PID=$!
+          sleep 20
+          screencapture -x ekran.png || true
+          cat acilis.txt
+          kill -0 $PID
+          kill $PID
+          if grep -q "PyWebView hatası" acilis.txt; then exit 1; fi
+
+      - name: Create DMG
+        run: |
+          mkdir dmg
+          cp -R dist/YamaNX.app dmg/
+          ln -s /Applications dmg/Applications
+          for i in 1 2 3; do
+            hdiutil create -volname YamaNX -srcfolder dmg -format UDZO -ov "YamaNX.Mac.${{ matrix.ad }}.dmg" && break
+            sleep 5
+          done
+          hdiutil verify "YamaNX.Mac.${{ matrix.ad }}.dmg"
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: YamaNX-Mac-${{ matrix.ad }}
+          path: YamaNX_PC/YamaNX.Mac.*.dmg
+          if-no-files-found: error
+
+      - name: Upload screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ekran-${{ matrix.ad }}
+          path: |
+            YamaNX_PC/ekran.png
+            YamaNX_PC/acilis.txt
+
+      - name: Attach to Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: YamaNX_PC/YamaNX.Mac.*.dmg
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
