@@ -11,12 +11,13 @@
   <meta name="author" content="SertAy">
   <meta name="robots" content="index, follow">
   <script>
-    // Asıl adres: ana sayfa ya da ?oyun=... ile açılan oyun. Google her oyunu ayrı sayfa saysın diye burada belirlenir.
+    // Asıl adres: ana sayfa ya da açılan oyun (/oyun/hollow-knight). Google her oyunu ayrı sayfa saysın diye burada belirlenir.
     (() => {
-      const oyun = new URLSearchParams(location.search).get("oyun");
+      const yol = location.pathname.match(/\/oyun\/([^/]+?)(?:\.html)?$/);
+      const oyun = yol ? yol[1] : new URLSearchParams(location.search).get("oyun");
       const link = document.createElement("link");
       link.rel = "canonical";
-      link.href = "https://sertay1.github.io/YamaNX/" + (oyun ? "?oyun=" + encodeURIComponent(oyun) : "");
+      link.href = "https://sertay1.github.io/YamaNX/" + (oyun ? "oyun/" + encodeURIComponent(oyun) : "");
       document.head.appendChild(link);
     })();
   </script>
@@ -36,7 +37,7 @@
   <meta name="twitter:title" content="YamaNX — Switch Oyunların Artık Türkçe.">
   <meta name="twitter:description" content="730+ Nintendo Switch Türkçe yaması tek arşivde. Switch, PC, Android ve iOS için YamaNX ile tek dokunuşla kur.">
   <meta name="twitter:image" content="https://sertay1.github.io/YamaNX/og-preview.jpg">
-  <link rel="icon" type="image/png" href="./logo-icon.png">
+  <link rel="icon" type="image/png" href="/YamaNX/logo-icon.png">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -869,9 +870,9 @@
 
     <nav class="nav">
       <div class="wrap">
-        <a class="brand" href="./" aria-label="YamaNX ana sayfa">
-          <img class="brand-logo logo-dark" src="./logo-dark.png" alt="YamaNX">
-          <img class="brand-logo logo-light" src="./logo.png" alt="YamaNX">
+        <a class="brand" href="/YamaNX/" aria-label="YamaNX ana sayfa">
+          <img class="brand-logo logo-dark" src="/YamaNX/logo-dark.png" alt="YamaNX">
+          <img class="brand-logo logo-light" src="/YamaNX/logo.png" alt="YamaNX">
         </a>
 
         <div class="nav-bar">
@@ -996,7 +997,7 @@
       <div>
         <span class="dev-badge">★ YamaNX Geliştiricisi</span>
         <div class="dev-head">
-          <img class="dev-av" src="./logo-icon.png" alt="SertAy">
+          <img class="dev-av" src="/YamaNX/logo-icon.png" alt="SertAy">
           <div>
             <h2>SertAy <span class="dev-verify" title="Doğrulanmış Geliştirici">✓</span></h2>
             <div class="dev-role">YamaNX Yapımcısı · Nintendo Switch &amp; Topluluk Araçları</div>
@@ -1393,8 +1394,9 @@
 
     const GIST_URL = "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt";
     // Google, gist adresini okuyamıyor (robots.txt izin vermiyor); aynı listenin sitedeki kopyası yedek olarak kullanılır
-    const LIST_COPY = "./yamalar.txt";
+    const LIST_COPY = "/YamaNX/yamalar.txt";
     const SITE_URL = "https://sertay1.github.io/YamaNX/";
+    const BASE = "/YamaNX/";
     const COVER = "https://raw.githubusercontent.com/sertay1/YamaNX-Covers/main/";
     const REPO_API = "https://api.github.com/repos/sertay1/YamaNX";
     const FB_DB = firebaseConfig.databaseURL;
@@ -2103,8 +2105,13 @@
       renderMore(true);
     }
 
-    // ---------- Oyun linkleri: açık oyun adres çubuğunda ?oyun=hollow-knight olarak görünür ----------
-    const gameUrl = (p) => `?oyun=${p.slug}`;
+    // ---------- Oyun linkleri: açık oyun adres çubuğunda /YamaNX/oyun/hollow-knight olarak görünür ----------
+    // Bu adreslerdeki dosyaları (Discord/WhatsApp kartı) update-hd-covers.yml üretir; dosya henüz yoksa 404.html buraya yönlendirir.
+    const gameUrl = (p) => `${BASE}oyun/${p.slug}`;
+    function slugInUrl() {
+      const m = location.pathname.match(/\/oyun\/([^/]+?)(?:\.html)?$/);
+      return (m ? m[1] : new URLSearchParams(location.search).get("oyun") || "").trim().toLowerCase();
+    }
     const homeTitle = document.title;
     const descTag = document.querySelector('meta[name="description"]');
     const homeDesc = descTag.content;
@@ -2117,12 +2124,12 @@
       const name = p ? p.name.replace(/\s*-\s*Türkçe Yama$/i, "") : "";
       document.title = p ? `${name} Switch Türkçe Yama | YamaNX` : homeTitle;
       descTag.content = p ? `${name} Nintendo Switch Türkçe yaması${facts ? ": " + facts : ""}. YamaNX ile Switch, PC, Android ve iOS'ta ücretsiz ve tek dokunuşla kur.` : homeDesc;
-      document.querySelector('link[rel="canonical"]').href = SITE_URL + (p ? gameUrl(p) : "");
+      document.querySelector('link[rel="canonical"]').href = SITE_URL + (p ? `oyun/${p.slug}` : "");
     }
     // Geri / ileri tuşu: adresteki oyunu göster, yoksa pencereyi kapat
     window.addEventListener("popstate", () => {
       if (!all.length) return;
-      const slug = new URLSearchParams(location.search).get("oyun");
+      const slug = slugInUrl();
       const p = slug && all.find((x) => x.slug === slug);
       if (p) { if (active !== p) openModal(p, false); }
       else if (active) { closeDlModal(); hideModal(); }
@@ -2923,7 +2930,7 @@
       // Siteden açıldıysa bir adım geri git; doğrudan linkle gelindiyse adresi ana sayfaya çevir
       try {
         if (history.state && history.state.yama) history.back();
-        else history.replaceState(null, "", location.pathname);
+        else history.replaceState(null, "", BASE);
       } catch {}
     }
     function hideModal() {
@@ -3494,7 +3501,7 @@
       $("stars").style.display = "inline-flex";
     }).catch(() => {});
 
-    // ?q=zelda  veya  ?oyun=hollow-knight  veya  ?id=0100E95004038000
+    // ?q=zelda  veya  /oyun/hollow-knight  veya  ?oyun=hollow-knight  veya  ?id=0100E95004038000
     const params = new URLSearchParams(location.search);
     if (params.get("q")) {
       qInput.value = params.get("q");
@@ -3517,18 +3524,19 @@
         // Önce yama listesini ve kapakları Firebase'den bağımsız yükle ve anında göster (#42)
         const [listText, hdRes] = await Promise.all([
           loadList(),
-          fetch("./hd-covers.json").catch(() => null)
+          fetch("/YamaNX/hd-covers.json").catch(() => null)
         ]);
         if (hdRes && hdRes.ok) {
           try { hdCovers = await hdRes.json(); } catch {}
         }
         all = parse(listText);
         qInput.placeholder = `${all.length} oyun arasında ara…`;
-        const slug = (params.get("oyun") || "").trim().toLowerCase();
+        const slug = slugInUrl();
         const hit = all.find((x) => x.slug === slug) || byTid((params.get("id") || "").trim().toUpperCase());
         if (slug && !hit) {
           // Oyunun adı değişmiş ya da kaldırılmış: adıyla arama yap, boş sayfa gösterme
           setPageInfo(null);
+          history.replaceState(null, "", BASE);
           qInput.value = slug.replace(/-/g, " ");
           query = norm(qInput.value);
           clearBtn.style.display = "grid";
