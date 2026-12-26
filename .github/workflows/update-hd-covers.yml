@@ -19,7 +19,61 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Update sitemap and list copy
+        run: |
+          python3 - <<'PY'
+          # Google gist adresini okuyamadığı için listenin kopyası siteye konur;
+          # site haritasına da her oyunun linki (?oyun=...) yazılır.
+          import re, unicodedata, urllib.request
+          from pathlib import Path
+
+          GIST = "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt"
+          SITE = "https://sertay1.github.io/YamaNX/"
+
+          # docs/index.html içindeki slugOf ile aynı kalmalı
+          def slug_of(name):
+              s = re.sub("[™®©'’‘`´]", "", name)
+              s = re.sub("[İIı]", "i", s).lower()
+              s = re.sub("[\u0300-\u036f]", "", unicodedata.normalize("NFKD", s))
+              return re.sub("[^a-z0-9]+", "-", s).strip("-")
+
+          text = urllib.request.urlopen(GIST, timeout=30).read().decode("utf-8")
+          slugs = []
+          seen = set()
+          for raw in text.splitlines():
+              line = raw.strip()
+              if not line or line.startswith("#"):
+                  continue
+              p = [x.strip() for x in line.split("|")]
+              if len(p) < 2:
+                  continue
+              tid = re.sub("[^a-zA-Z0-9]", "", p[1]).lower()
+              if not tid:
+                  continue
+              slug = slug_of(p[0])
+              if not slug or slug in seen:
+                  slug = f"{slug}-{tid}" if slug else tid
+              seen.add(slug)
+              slugs.append(slug)
+
+          # Liste boş ya da yarım geldiyse eldeki dosyaları bozma
+          if len(slugs) < 300:
+              raise SystemExit(f"Liste eksik geldi ({len(slugs)} oyun), dosyalar değiştirilmedi.")
+
+          urls = [SITE] + [f"{SITE}?oyun={s}" for s in slugs]
+          body = "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls)
+          Path("docs/sitemap.xml").write_text(
+              '<?xml version="1.0" encoding="UTF-8"?>\n'
+              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+              f"{body}</urlset>\n",
+              encoding="utf-8",
+          )
+          Path("docs/yamalar.txt").write_text(text, encoding="utf-8")
+          print(f"Site haritası: {len(urls)} adres")
+          PY
+
       - name: Sync missing HD covers from TitleDB
+        if: always()
         run: |
           python3 - <<'PY'
           import json, re, urllib.request
@@ -93,10 +147,11 @@ jobs:
           PY
 
       - name: Commit & push if changed
+        if: always()
         run: |
-          git diff --quiet docs/hd-covers.json && exit 0
+          git add docs
+          git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/hd-covers.json
-          git commit -m "chore: auto-update HD covers"
+          git commit -m "chore: auto-update covers, sitemap and list copy"
           git push
