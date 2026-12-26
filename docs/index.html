@@ -10,7 +10,16 @@
   <meta name="keywords" content="YamaNX, YamaNX indir, Nintendo Switch Türkçe yama, Switch Türkçe yama arşivi, Switch Türkçe yama kurulumu, Ryujinx Türkçe yama, Eden Türkçe yama, iOS Switch Türkçe yama, SertAy">
   <meta name="author" content="SertAy">
   <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://sertay1.github.io/YamaNX/">
+  <script>
+    // Asıl adres: ana sayfa ya da ?oyun=... ile açılan oyun. Google her oyunu ayrı sayfa saysın diye burada belirlenir.
+    (() => {
+      const oyun = new URLSearchParams(location.search).get("oyun");
+      const link = document.createElement("link");
+      link.rel = "canonical";
+      link.href = "https://sertay1.github.io/YamaNX/" + (oyun ? "?oyun=" + encodeURIComponent(oyun) : "");
+      document.head.appendChild(link);
+    })();
+  </script>
   <meta property="og:type" content="website">
   <meta property="og:locale" content="tr_TR">
   <meta property="og:site_name" content="YamaNX">
@@ -294,7 +303,7 @@
     .fresh { margin-bottom: 64px; }
     .rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(300px, 1fr); gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 4px; }
     .rail::-webkit-scrollbar { display: none; }
-    .poster { position: relative; scroll-snap-align: start; cursor: pointer; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: var(--cover-ph); box-shadow: inset 0 0 0 1px var(--line); }
+    .poster { display: block; position: relative; scroll-snap-align: start; cursor: pointer; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: var(--cover-ph); box-shadow: inset 0 0 0 1px var(--line); }
     .poster img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s cubic-bezier(.2,.7,.2,1); }
     .poster:hover img { transform: scale(1.06); }
     .poster-info { position: absolute; inset: auto 0 0 0; padding: 40px 16px 14px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.9)); color: #fff; }
@@ -303,7 +312,7 @@
     .tag-new { position: absolute; top: 12px; left: 12px; padding: 4px 9px; border-radius: 7px; background: var(--red); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .06em; }
 
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 26px 20px; }
-    .card { cursor: pointer; min-width: 0; }
+    .card { display: block; cursor: pointer; min-width: 0; }
     .card-cover { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: var(--cover-ph); box-shadow: inset 0 0 0 1px var(--line); transition: transform .3s cubic-bezier(.2,.7,.2,1), box-shadow .3s; }
     .card-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.2,.7,.2,1); }
     .card-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.22) 50%, transparent 65%); transform: translateX(-130%); pointer-events: none; transition: transform .65s ease; }
@@ -1135,7 +1144,7 @@
       <button class="x" id="m-close" aria-label="Kapat">✕</button>
       <div class="sheet-art"><img id="m-cover" alt=""></div>
       <div class="sheet-body">
-        <div class="sheet-title" id="m-title"></div>
+        <h2 class="sheet-title" id="m-title"></h2>
         <div class="facts">
           <div class="fact"><div class="fact-k">Çevirmen</div><div class="fact-v" id="m-author"></div></div>
           <div class="fact"><div class="fact-k">Sürüm</div><div class="fact-v" id="m-version"></div></div>
@@ -1383,6 +1392,9 @@
     let hotTickerIv = null;
 
     const GIST_URL = "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt";
+    // Google, gist adresini okuyamıyor (robots.txt izin vermiyor); aynı listenin sitedeki kopyası yedek olarak kullanılır
+    const LIST_COPY = "./yamalar.txt";
+    const SITE_URL = "https://sertay1.github.io/YamaNX/";
     const COVER = "https://raw.githubusercontent.com/sertay1/YamaNX-Covers/main/";
     const REPO_API = "https://api.github.com/repos/sertay1/YamaNX";
     const FB_DB = firebaseConfig.databaseURL;
@@ -1904,6 +1916,12 @@
     function esc(s) {
       return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
+    // Oyun linki: "Hollow Knight™" -> hollow-knight  (update-hd-covers.yml içindeki slug ile aynı kalmalı)
+    function slugOf(name) {
+      return String(name || "").replace(/[™®©'’‘`´]/g, "").replace(/[İIı]/g, "i").toLowerCase()
+        .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    }
     const isSize = (s) => /\d\s*(KB|MB|GB|B)\b/i.test(String(s || ""));
     function sizeBytes(s) {
       const m = String(s || "").toUpperCase().replace(",", ".").match(/([\d.]+)\s*(KB|MB|GB|B)/);
@@ -1913,7 +1931,7 @@
 
     // name | titleId | url | yapimci | version | size | açıklama(ops.)
     function parse(text) {
-      const out = [];
+      const out = [], slugs = new Set();
       text.split(/\r?\n/).forEach((raw) => {
         const line = raw.trim();
         if (!line || line.startsWith("#")) return;
@@ -1935,8 +1953,11 @@
           isSize(p[3]) ? (size = p[3]) : (author = p[3]);
         }
         if (!isSize(size)) size = "";
+        let slug = slugOf(p[0]);
+        if (!slug || slugs.has(slug)) slug = (slug ? slug + "-" : "") + titleId.toLowerCase();
+        slugs.add(slug);
         out.push({
-          name: p[0], titleId,
+          name: p[0], titleId, slug,
           author: author || "Bilinmiyor",
           version: version || "—",
           size: size || "—",
@@ -1976,14 +1997,14 @@
       rail.innerHTML = latest.map((p) => {
         const st = ratingStats(p.titleId);
         return `
-        <div class="poster" data-tid="${esc(p.titleId)}" tabindex="0" role="button" aria-label="${esc(p.name)}">
+        <a class="poster" href="${gameUrl(p)}" data-tid="${esc(p.titleId)}" aria-label="${esc(p.name)}">
           ${coverImg(p)}
           <span class="tag-new">YENİ</span>
           <div class="poster-info">
             <div class="poster-name">${esc(p.name)}</div>
             <div class="poster-meta">${esc(p.author)}${p.size !== "—" ? " · " + esc(p.size) : ""}${st.count ? ` · ★ ${st.avg.toFixed(1)}` : ""}</div>
           </div>
-        </div>`;
+        </a>`;
       }).join("");
       const hot = latest.slice(0, 6);
       if (hotTickerIv) { clearInterval(hotTickerIv); hotTickerIv = null; }
@@ -2006,7 +2027,7 @@
     function cardHtml(p) {
       const st = ratingStats(p.titleId);
       return `
-        <article class="card" data-tid="${esc(p.titleId)}" tabindex="0" role="button" aria-label="${esc(p.name)}">
+        <a class="card" href="${gameUrl(p)}" data-tid="${esc(p.titleId)}" aria-label="${esc(p.name)}">
           <div class="card-cover">
             <div class="ph">${esc(p.name)}</div>
             ${coverImg(p)}
@@ -2019,7 +2040,7 @@
             ${p.size !== "—" ? `<i class="dot"></i><span class="sz">${esc(p.size)}</span>` : ""}
             ${st.count ? `<i class="dot"></i><span class="card-rate">★ ${st.avg.toFixed(1)} (${st.count})</span>` : ""}
           </div>
-        </article>`;
+        </a>`;
     }
 
     function renderMore(reset) {
@@ -2082,7 +2103,39 @@
       renderMore(true);
     }
 
-    function openModal(p) {
+    // ---------- Oyun linkleri: açık oyun adres çubuğunda ?oyun=hollow-knight olarak görünür ----------
+    const gameUrl = (p) => `?oyun=${p.slug}`;
+    const homeTitle = document.title;
+    const descTag = document.querySelector('meta[name="description"]');
+    const homeDesc = descTag.content;
+    function setPageInfo(p) {
+      const facts = p ? [
+        p.author !== "Bilinmiyor" && `çevirmen ${p.author}`,
+        p.version !== "—" && `sürüm ${p.version}`,
+        p.size !== "—" && `boyut ${p.size}`
+      ].filter(Boolean).join(", ") : "";
+      const name = p ? p.name.replace(/\s*-\s*Türkçe Yama$/i, "") : "";
+      document.title = p ? `${name} Switch Türkçe Yama | YamaNX` : homeTitle;
+      descTag.content = p ? `${name} Nintendo Switch Türkçe yaması${facts ? ": " + facts : ""}. YamaNX ile Switch, PC, Android ve iOS'ta ücretsiz ve tek dokunuşla kur.` : homeDesc;
+      document.querySelector('link[rel="canonical"]').href = SITE_URL + (p ? gameUrl(p) : "");
+    }
+    // Geri / ileri tuşu: adresteki oyunu göster, yoksa pencereyi kapat
+    window.addEventListener("popstate", () => {
+      if (!all.length) return;
+      const slug = new URLSearchParams(location.search).get("oyun");
+      const p = slug && all.find((x) => x.slug === slug);
+      if (p) { if (active !== p) openModal(p, false); }
+      else if (active) { closeDlModal(); hideModal(); }
+    });
+
+    // nav: true = adresi değiştir, "replace" = geçmişe yeni adım ekleme, false = adrese dokunma
+    function openModal(p, nav = true) {
+      // Safari çok sık adres değişiminde hata verir; adres değişmese de pencere açılmalı
+      try {
+        if (nav === "replace" || (nav && active)) history.replaceState(history.state, "", gameUrl(p));
+        else if (nav) history.pushState({ yama: true }, "", gameUrl(p));
+      } catch {}
+      setPageInfo(p);
       if (unsubComments) { unsubComments(); unsubComments = null; }
       active = p;
       isEditingMine = false;
@@ -2096,6 +2149,7 @@
         else { img.style.visibility = "hidden"; }
       };
       img.src = coverSrc(p.titleId);
+      img.alt = `${p.name} Türkçe yama`;
       $("m-title").textContent = p.name;
       $("m-author").textContent = p.author;
       $("m-version").textContent = p.version;
@@ -2864,6 +2918,16 @@
       syncBodyLock();
     }
     function closeModal() {
+      if (!active) return;
+      hideModal();
+      // Siteden açıldıysa bir adım geri git; doğrudan linkle gelindiyse adresi ana sayfaya çevir
+      try {
+        if (history.state && history.state.yama) history.back();
+        else history.replaceState(null, "", location.pathname);
+      } catch {}
+    }
+    function hideModal() {
+      setPageInfo(null);
       if (unsubComments) { unsubComments(); unsubComments = null; }
       active = null;
       modal.classList.remove("open");
@@ -2974,13 +3038,12 @@
     const onPick = (e) => {
       const el = e.target.closest("[data-tid]");
       const p = el && byTid(el.dataset.tid);
-      if (p) openModal(p);
+      if (!p || e.ctrlKey || e.metaKey || e.shiftKey) return; // Ctrl/Shift ile tıklama yeni sekmede açsın
+      e.preventDefault();
+      openModal(p);
     };
     const onPickKey = (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        const el = e.target.closest("[data-tid]");
-        if (el) { e.preventDefault(); onPick(e); }
-      }
+      if (e.key === " " && e.target.closest("[data-tid]")) onPick(e);
     };
     grid.addEventListener("click", onPick);
     grid.addEventListener("keydown", onPickKey);
@@ -3431,7 +3494,7 @@
       $("stars").style.display = "inline-flex";
     }).catch(() => {});
 
-    // ?q=zelda  veya  ?id=0100E95004038000
+    // ?q=zelda  veya  ?oyun=hollow-knight  veya  ?id=0100E95004038000
     const params = new URLSearchParams(location.search);
     if (params.get("q")) {
       qInput.value = params.get("q");
@@ -3439,24 +3502,41 @@
       clearBtn.style.display = "grid";
     }
 
+    async function loadList() {
+      try {
+        const r = await fetch(GIST_URL, { cache: "no-store" });
+        if (r.ok) return await r.text();
+      } catch {}
+      const r = await fetch(LIST_COPY, { cache: "no-cache" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    }
+
     (async function init() {
       try {
         // Önce yama listesini ve kapakları Firebase'den bağımsız yükle ve anında göster (#42)
-        const [res, hdRes] = await Promise.all([
-          fetch(GIST_URL, { cache: "no-store" }),
+        const [listText, hdRes] = await Promise.all([
+          loadList(),
           fetch("./hd-covers.json").catch(() => null)
         ]);
-        if (!res.ok) throw new Error("HTTP " + res.status);
         if (hdRes && hdRes.ok) {
           try { hdCovers = await hdRes.json(); } catch {}
         }
-        all = parse(await res.text());
+        all = parse(listText);
         qInput.placeholder = `${all.length} oyun arasında ara…`;
+        const slug = (params.get("oyun") || "").trim().toLowerCase();
+        const hit = all.find((x) => x.slug === slug) || byTid((params.get("id") || "").trim().toUpperCase());
+        if (slug && !hit) {
+          // Oyunun adı değişmiş ya da kaldırılmış: adıyla arama yap, boş sayfa gösterme
+          setPageInfo(null);
+          qInput.value = slug.replace(/-/g, " ");
+          query = norm(qInput.value);
+          clearBtn.style.display = "grid";
+        }
         renderMosaic();
         renderRail();
         apply();
-        const hit = byTid((params.get("id") || "").trim().toUpperCase());
-        if (hit) openModal(hit);
+        if (hit) openModal(hit, "replace");
         // Firebase puan/yorum/auth servisini arka planda başlat (engellense bile arşiv tam çalışır)
         initFirebase();
       } catch (err) {
