@@ -11,10 +11,29 @@ on:
     tags:
       - 'v*'
 
+# Yeni yükleme gelince eskisinin derlemesi durur
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
 jobs:
+  test-code:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test cable and download code
+        run: |
+          cd "YamaNX_iOS"
+          swiftc -O -o "$RUNNER_TEMP/sinama" YamaNX/Services/CableClient.swift YamaNX/Services/FastDownload.swift Testler/main.swift
+          python3 Testler/sunucu.py 8765 "$RUNNER_TEMP/dosya" &
+          sleep 3
+          "$RUNNER_TEMP/sinama" http://127.0.0.1:8765 "$RUNNER_TEMP/dosya"
+
   build-ipa:
     runs-on: macos-latest
 
@@ -24,15 +43,6 @@ jobs:
 
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-
-      - name: Test cable and download code
-        run: |
-          cd "YamaNX_iOS"
-          swiftc -O -o "$RUNNER_TEMP/sinama" YamaNX/Services/CableClient.swift YamaNX/Services/FastDownload.swift Testler/main.swift
-          python3 Testler/sunucu.py 8765 "$RUNNER_TEMP/dosya" &
-          sleep 3
-          "$RUNNER_TEMP/sinama" http://127.0.0.1:8765 "$RUNNER_TEMP/dosya"
-          kill %1
 
       - name: Prepare Icons and Assets
         run: |
@@ -92,7 +102,12 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES
+            AD_HOC_CODE_SIGNING_ALLOWED=YES > "$RUNNER_TEMP/derleme.txt" 2>&1 || {
+              tail -60 "$RUNNER_TEMP/derleme.txt"
+              grep -E "error:" "$RUNNER_TEMP/derleme.txt" | sort -u | head -9 | sed 's#^.*/YamaNX_iOS/#::error::#; /^::error::/!s/^/::error::/'
+              exit 1
+            }
+          tail -3 "$RUNNER_TEMP/derleme.txt"
 
       - name: Package IPA
         run: |

@@ -11,6 +11,11 @@ on:
     tags:
       - 'v*'
 
+# Yeni yükleme gelince eskisinin derlemesi durur
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -50,16 +55,25 @@ jobs:
           file dist/YamaNX.app/Contents/MacOS/YamaNX
 
       - name: Self test
-        run: dist/YamaNX.app/Contents/MacOS/YamaNX --sinama
+        timeout-minutes: 4
+        run: |
+          dist/YamaNX.app/Contents/MacOS/YamaNX --sinama > sinama.txt 2>&1 || KOD=$?
+          cat sinama.txt
+          if [ -n "$KOD" ]; then
+            grep HATA sinama.txt | sed 's/^/::error::/'
+            tail -4 sinama.txt | sed 's/^/::error::/'
+            exit 1
+          fi
 
       - name: Open the app and take a picture
+        timeout-minutes: 4
         run: |
           dist/YamaNX.app/Contents/MacOS/YamaNX > acilis.txt 2>&1 &
           PID=$!
           sleep 20
           screencapture -x ekran.png || true
           cat acilis.txt
-          kill -0 $PID
+          kill -0 $PID || { tail -5 acilis.txt | sed 's/^/::error::/'; exit 1; }
           kill $PID
           if grep -q "PyWebView hatası" acilis.txt; then exit 1; fi
 
