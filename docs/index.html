@@ -1783,6 +1783,8 @@
       try { localStorage.setItem(key, JSON.stringify(Array.from(set).slice(-120))); } catch {}
     }
 
+    // Duyurular 30 gün sonra çandan düşer (moderatör panelinde silinene kadar kalır)
+    const annFresh = (a) => !a.ts || (Date.now() - Number(a.ts)) <= 30 * 86400000;
     function updateNotifBadge() {
       const badge = $("notif-badge");
       if (!badge) return;
@@ -1790,7 +1792,7 @@
       const disN = getDismissedSet("yamanx-dis-notices");
       const disA = getDismissedSet("yamanx-dis-anns");
       const unreadNotices = Object.entries(myNoticesDb || {}).filter(([id, n]) => n && n.reason && !disN.has(id)).length;
-      const unreadAnns = Object.entries(announcementsDb || {}).filter(([id, a]) => a && a.text && !disA.has(id) && !(currentUser && a.by === currentUser.uid) && Number(a.ts || 0) > seenAnn).length;
+      const unreadAnns = Object.entries(announcementsDb || {}).filter(([id, a]) => a && a.text && annFresh(a) && !disA.has(id) && !(currentUser && a.by === currentUser.uid) && Number(a.ts || 0) > seenAnn).length;
       const total = unreadNotices + unreadAnns;
       badge.textContent = total > 9 ? "9+" : String(total);
       badge.classList.toggle("show", total > 0);
@@ -1801,7 +1803,7 @@
       const disN = getDismissedSet("yamanx-dis-notices");
       const disA = getDismissedSet("yamanx-dis-anns");
       const notices = Object.entries(myNoticesDb || {}).filter(([id, n]) => n && n.reason && !disN.has(id)).map(([id, n]) => ({ ...n, id })).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      const anns = Object.entries(announcementsDb || {}).filter(([id, a]) => a && a.text && !disA.has(id)).map(([id, a]) => ({ ...a, id })).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      const anns = Object.entries(announcementsDb || {}).filter(([id, a]) => a && a.text && annFresh(a) && !disA.has(id)).map(([id, a]) => ({ ...a, id })).sort((a, b) => (b.ts || 0) - (a.ts || 0));
       clearBtn.style.display = (notices.length || anns.length) ? "inline-flex" : "none";
       if (!notices.length && !anns.length) {
         box.innerHTML = `<div class="cmt-empty">Henüz bildirimin yok.</div>`;
