@@ -705,7 +705,6 @@ Animal Crossing New Horizons|01006F8002326000|https://archive.org/download/YamaN
 Kong Survivor Instinct|0100D400244D4000|https://archive.org/download/YamaNX_Sertay/Kong%20Survivor%20Instinct.zip|Emre / Port: mechastyler|V1.0.1|305.19 MB
 Donkey Kong Country Returns HD|01009D901BC56000|https://archive.org/download/YamaNX_Sertay/Donkey%20Kong%20Country%20Returns%20HD.zip|mechastyler|V1.1.0|19.55 MB
 Ys Origin|0100F90010882000|https://archive.org/download/YamaNX_Sertay/Ys%20Origin.zip|mechastyler|V1.0.1|554.19 MB
-Diablo III Eternal Collection|01001B300B9BE000|https://archive.org/download/YamaNX_Sertay/Diablo%20III%20Eternal%20Collection.zip|Pawnist|V2.7.7.92380|71.68 MB
 Clubhouse Games 51 Worldwide Classics|010047700D540000|https://archive.org/download/YamaNX_Sertay/Clubhouse%20Games%2051%20Worldwide%20Classics.zip|mechastyler|V2.0.1|14.68 MB
 Avatar Legends The Fighting Game|0100CBB027BA4000|https://archive.org/download/YamaNX_Sertay/Avatar%20Legends%20The%20Fighting%20Game.zip|mechastyler|V1.0.3|2917.4 MB
 Devil May Cry|0100E8000D5B8000|https://archive.org/download/YamaNX_Sertay/Devil%20May%20Cry.zip|Salih YILMAZ & Mechastyler|V1.0.0|514.89 MB
@@ -761,3 +760,6 @@ Persona 4 Arena Ultimax|010075A016A3A000|https://archive.org/download/YamaNX_Ser
 Tomodachi Life Living the Dream|010051F0207B2000|https://archive.org/download/YamaNX_Sertay/Tomodachi%20Life%20Living%20the%20Dream.zip|Mustafaincby44 / Update: HAИN ''X'' PARK|V1.0.4|1.50 MB
 Earth Must Die|0100CB0027CEE000|https://archive.org/download/YamaNX_Sertay/Earth%20Must%20Die.zip|HAИN ''X'' PARK|V1.0.0|10.81 MB|Yama Almanca (German / Deutsch) dil slotuna kuruludur.
 Ace Attorney Investigations Collection|010005501E68C000|https://archive.org/download/YamaNX_Sertay/Ace%20Attorney%20Investigations%20Collection.zip|mechastyler|V1.0.0.2|317.08 MB
+Well Dweller|0100217023F6C000|https://archive.org/download/YamaNX_Sertay/Well%20Dweller.zip|Purexperiment / Port: mechastyler|V1.0.3|195.53 MB
+Kingdom Hearts HD 1.5 + 2.5 ReMIX|010090C022978000|https://archive.org/download/YamaNX_Sertay/Kingdom%20Hearts%20HD%201.5%20%2B%202.5%20ReMIX.zip|Sirius Çeviri / Port: mechastyler|V1.0.0|517.34 MB
+Diablo III Eternal Collection|01001B300B9BE000|https://archive.org/download/YamaNX_Sertay/Diablo%20III%20Eternal%20Collection.zip|mechastyler|V2.7.7.92380|8.65 MB
