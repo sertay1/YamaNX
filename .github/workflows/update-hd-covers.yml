@@ -102,7 +102,7 @@ jobs:
         run: |
           python3 -m pip install --quiet --break-system-packages "pillow<13" || echo "Pillow kurulamadı, küçük kapaklar kullanılacak"
           python3 - <<'PY'
-          # Her oyun için paylaşım kartı (docs/oyun/<oyun>.html), site haritası ve liste kopyası üretir.
+          # Her oyun ve çevirmen için paylaşım kartı (docs/oyun/<oyun>.html, docs/cevirmen/<çevirmen>.html), site haritası ve liste kopyası üretir.
           # Discord/WhatsApp kartı bu dosyadan okur; insanlar aynı adreste sitenin kendisini görür.
           import hashlib, html, json, re, shutil, threading, unicodedata, urllib.request
           from concurrent.futures import ThreadPoolExecutor
@@ -114,6 +114,8 @@ jobs:
           COVER = "https://raw.githubusercontent.com/sertay1/YamaNX-Covers/main/"
           OUT = Path("docs/oyun")
           CARDS = OUT / "kart"
+          PEOPLE = Path("docs/cevirmen")
+          PCARDS = PEOPLE / "kart"
 
           # docs/index.html içindeki slugOf ile aynı kalmalı
           def slug_of(name):
@@ -121,6 +123,36 @@ jobs:
               s = re.sub("[İIı]", "i", s).lower()
               s = re.sub("[\u0300-\u036f]", "", unicodedata.normalize("NFKD", s))
               return re.sub("[^a-z0-9]+", "-", s).strip("-")
+
+          # docs/index.html içindeki creditsOf ile aynı kalmalı: "Emre / Port: mechastyler" -> [(Emre, tr), (mechastyler, port)]
+          ROLE_RE = re.compile(r"(^|[\s/,-])(port\s*&\s*update|portlayan|port|update|güncelleme|yapımcı|çevirmen|çeviri)\s*:\s*", re.I)
+          def credits_of(author):
+              out = []
+              s = ROLE_RE.sub("\\1\u0001\\2\u0002", re.sub(r"(Çeviri)\s*-\s*", r"\1/", author))
+              for i, part in enumerate(s.split("\u0001")):
+                  role = "tr"
+                  if i:
+                      label, part = part.split("\u0002")
+                      if re.match("port", label, re.I): role = "port"
+                      elif re.match("update|güncelleme", label, re.I): role = "up"
+                  for name in re.split(r"\s*[,&/]\s*|\s+ve\s+|\s+-(?:\s+|$)", part):
+                      name = re.sub(r"^[-\s]+|[-\s]+$", "", name)
+                      slug = slug_of(name.replace("И", "N"))
+                      if slug and slug != "bilinmiyor" and all(slug != c["slug"] for c in out):
+                          out.append(dict(name=name, slug=slug, role=role))
+              return out
+
+          def people_of(games):
+              people = {}
+              for g in games:
+                  for c in credits_of(g["author"]):
+                      x = people.setdefault(c["slug"], dict(slug=c["slug"], names={}, games=[], tr=0, port=0, up=0))
+                      x["games"].append(g)
+                      x[c["role"]] += 1
+                      x["names"][c["name"]] = x["names"].get(c["name"], 0) + 1
+              for x in people.values():
+                  x["name"] = max(x["names"], key=x["names"].get)
+              return list(people.values())
 
           def is_size(s):
               return bool(re.search(r"\d\s*(KB|MB|GB|B)\b", s, re.I))
@@ -199,14 +231,14 @@ jobs:
               while s and f.getlength(s + "…") > width: s = s[:-1]
               return s.rstrip(" ,-/") + "…"
 
-          def fit_title(s, width):
+          def fit_title(s, width, display=True):
               # Tek satıra sığan en büyük boy; sığmazsa iki satır
               for size in range(84, 55, -2):
-                  f = font(size, True)
+                  f = font(size, display)
                   if f.getlength(s) <= width: return [s], f, size
               words = s.split()
               for size in range(58, 29, -2):
-                  f = font(size, True)
+                  f = font(size, display)
                   best = None
                   for i in range(1, len(words)):
                       a, b = " ".join(words[:i]), " ".join(words[i:])
@@ -289,6 +321,56 @@ jobs:
                   old = sorted(CARDS.glob(f"{g['tid']}-*.jpg"))
                   return old[0] if old else None
 
+          # ---------- Çevirmen kartı ----------
+          def draw_person(covers, logo, name, count):
+              bg = ImageOps.fit(covers[0], (300, 158)).filter(ImageFilter.GaussianBlur(14)).resize((W, H), Image.BICUBIC)
+              bg = Image.blend(ImageEnhance.Color(bg).enhance(1.25), Image.new("RGB", (W, H), (9, 9, 13)), 0.76)
+              d = ImageDraw.Draw(bg)
+              lg = logo.resize((round(logo.width * 104 / logo.height), 104), Image.LANCZOS)
+              bg.paste(lg, (48, 44), lg)
+              # Son yamalarının kapakları
+              cw, ch, gap = 352, 198, 24
+              for i, c in enumerate(covers[:3]):
+                  x = 48 + i * (cw + gap)
+                  bg.paste((58, 58, 70), (x - 2, 188), rounded((cw + 4, ch + 4), 22))
+                  bg.paste(ImageOps.fit(c, (cw, ch), Image.LANCZOS), (x, 190), rounded((cw, ch), 20))
+              d.text((W - 48, 96), "TÜRKÇE YAMA ÇEVİRMENİ", font=font(24), fill=(255, 92, 106), anchor="rm")
+              f = font(36)
+              label = f"{count} YAMA"
+              bw = round(f.getlength(label)) + 60
+              bx = W - 48 - bw
+              bg.paste(RED, (bx, 505 - 38), rounded((bw, 76), 38))
+              d.text((bx + bw / 2, 505), label, font=f, fill=(255, 255, 255), anchor="mm")
+              # Başlık yazı tipinde Kiril harfleri yok (HAИN "X" PARK)
+              lines, f, fs = fit_title(clean(name), bx - 48 - 40, not re.search("[\u0370-\u1fff]", name))
+              lh = fs * 1.06
+              for i, l in enumerate(lines):
+                  d.text((48, 505 - lh * len(lines) / 2 + lh * (i + .5)), l, font=f, fill=(255, 255, 255), anchor="lm")
+              d.rectangle((0, H - 8, W, H), fill=RED)
+              return bg.resize((1000, 525), Image.LANCZOS)
+
+          def person_image(x, hd):
+              last = x["games"][-1:-4:-1]
+              srcs = [hd.get(g["tid"]) or f"{COVER}{g['tid']}.jpg" for g in last]
+              key = "|".join([DESIGN, x["name"], str(len(x["games"])), *srcs])
+              path = PCARDS / f"{x['slug']}-{hashlib.sha1(key.encode()).hexdigest()[:8]}.jpg"
+              if path.exists():
+                  return path
+              try:
+                  covers = []
+                  for src in srcs:
+                      try: covers.append(Image.open(BytesIO(get(src))).convert("RGB"))
+                      except Exception as e: print("Kapak alınamadı:", src, repr(e))
+                  buf = BytesIO()
+                  with LOCK:
+                      logo = Image.open("docs/logo-dark.png").convert("RGBA")
+                      draw_person(covers, logo, x["name"], len(x["games"])).save(buf, "JPEG", quality=82, optimize=True)
+                  path.write_bytes(buf.getvalue())
+                  return path
+              except Exception as e:
+                  print("Çevirmen kartı çizilemedi:", x["name"], repr(e))
+                  return None
+
           def short_name(g):
               return re.sub(r"\s*-\s*Türkçe Yama$", "", g["name"], flags=re.I)
 
@@ -355,6 +437,42 @@ jobs:
                   facts="\n".join(f"<li>{k}: {e(v)}</li>" for k, v in facts + [("Title ID", g["tid"])]),
               )
 
+          def person_page(x, img):
+              e = lambda s: html.escape(s, quote=True)
+              n = len(x["games"])
+              rows = "\n".join(f'<li><a href="/YamaNX/oyun/{g["slug"]}">{e(short_name(g))}</a></li>' for g in reversed(x["games"]))
+              t = PAGE.format(
+                  name=e(x["name"]),
+                  url=f"{SITE}cevirmen/{x['slug']}",
+                  desc=e(f"{x['name']} tarafından hazırlanan {n} Nintendo Switch Türkçe yaması. YamaNX ile Switch, PC, Android ve iOS'ta ücretsiz ve tek dokunuşla kur."),
+                  image=SITE + (img.relative_to("docs").as_posix() if img else "og-preview.jpg"),
+                  w=1000 if img else 1200, h=525 if img else 630,
+                  facts=rows,
+              )
+              for old, new in (
+                  (f"<title>{e(x['name'])} Switch Türkçe Yama | YamaNX</title>", f"<title>{e(x['name'])} Türkçe Yamaları ({n} Switch oyunu) | YamaNX</title>"),
+                  (f'content="{e(x["name"])} Türkçe Yama">', f'content="{e(x["name"])}: {n} Türkçe Yama">'),
+                  (f"<h1>{e(x['name'])} Nintendo Switch Türkçe Yama</h1>", f"<h1>{e(x['name'])} Türkçe Yamaları</h1>"),
+              ):
+                  assert old in t, old
+                  t = t.replace(old, new)
+              return t
+
+          # Çevirmen sayfaları; burada hata olursa oyun kartları etkilenmez
+          def build_people(games, hd):
+              PCARDS.mkdir(parents=True, exist_ok=True)
+              people = people_of(games)
+              with ThreadPoolExecutor(8) as pool:
+                  images = list(pool.map(lambda x: person_image(x, hd), people))
+              for x, img in zip(people, images):
+                  write(PEOPLE / f"{x['slug']}.html", person_page(x, img))
+              keep = {PEOPLE / f"{x['slug']}.html" for x in people} | {i for i in images if i}
+              for f in [*PEOPLE.glob("*.html"), *PCARDS.glob("*.jpg")]:
+                  if f not in keep:
+                      f.unlink()
+              print(f"Hazır: {len(people)} çevirmen, {sum(1 for i in images if i)} kart resmi")
+              return [f"{SITE}cevirmen/{x['slug']}" for x in people]
+
           def write(path, text):
               path.write_bytes(text.encode("utf-8"))
 
@@ -378,6 +496,10 @@ jobs:
                   if f not in keep:
                       f.unlink()
               urls = [SITE] + [f"{SITE}oyun/{g['slug']}" for g in games]
+              try:
+                  urls += build_people(games, hd)
+              except Exception as e:
+                  print("Çevirmen sayfaları üretilemedi:", repr(e))
               write(Path("docs/sitemap.xml"),
                     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                     + "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
