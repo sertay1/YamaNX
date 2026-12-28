@@ -551,7 +551,7 @@
     .cmt-stat.err { color: var(--red-2); }
     .cmt-stat.ok { color: #22C55E; }
     .cmt-send { height: 38px; padding: 0 18px; font-size: 13.5px; }
-    .cmt-list { display: grid; gap: 10px; margin-top: 14px; max-height: 340px; overflow-y: auto; padding-right: 2px; }
+    .cmt-list { display: grid; gap: 10px; margin-top: 14px; max-height: 430px; overflow-y: auto; padding-right: 2px; }
     .cmt-item { padding: 13px 15px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); transition: border-color .2s; }
     .cmt-item.mine { border-color: rgba(230, 0, 18, 0.32); }
     @keyframes staffShift {
@@ -629,6 +629,73 @@
     .ann-popup-body { margin-top: 10px; font-size: 14.5px; color: var(--soft); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
     .ann-popup-foot { margin-top: 20px; display: flex; justify-content: center; }
     .ann-popup-foot .btn-red { height: 44px; padding: 0 28px; font-size: 14.5px; }
+
+    /* ---------- BEĞENİ, CEVAP, FAVORİ, ÇEVİRMEN SAYFASI ---------- */
+    .cmt-act.on { color: var(--red-2); border-color: rgba(255, 51, 71, 0.45); background: rgba(230, 0, 18, 0.1); }
+    .cmt-act:disabled { opacity: .55; cursor: default; }
+    .cmt-likes { display: inline-flex; align-items: center; padding: 4px 6px; font-size: 11.5px; font-weight: 700; color: var(--faint); }
+    .reps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 10px 0 0 33px; padding-left: 10px; border-left: 2px solid var(--line-2); }
+    .rep { padding: 6px 8px; border-radius: 10px; }
+    .rep .cmt-top { margin-bottom: 2px; }
+    .rep .cmt-who { font-size: 12.5px; }
+    .rep .cmt-txt { padding-left: 0; font-size: 13px; }
+    .rep-side { display: flex; align-items: center; gap: 8px; flex: none; }
+    .rep-del { font-size: 11px; font-weight: 700; color: var(--faint); padding: 2px 4px; }
+    .rep-del:hover { color: var(--red-2); }
+    .rep-more { justify-self: start; padding: 4px 8px; font-size: 12px; font-weight: 700; color: var(--red-2); }
+    .rep-form { display: grid; gap: 7px; margin: 10px 0 0 33px; }
+    .rep-form textarea.cmt-in { min-height: 54px; }
+    .rep-form .btn-red { height: 34px; padding: 0 15px; font-size: 12.5px; }
+    @keyframes cmtFlash {
+      0%, 65% { box-shadow: 0 0 0 2px var(--red-2); background-color: rgba(230, 0, 18, 0.12); }
+      100% { box-shadow: 0 0 0 2px transparent; }
+    }
+    .flash { animation: cmtFlash 2.6s ease-out; }
+    .notif-item.act { cursor: pointer; transition: border-color .2s; }
+    .notif-item.act:hover, .notif-item.act:focus-visible { border-color: var(--red-2); }
+    .notif-item.unread { border-left: 3px solid var(--red-2); }
+    .notif-quote { margin-top: 5px; font-size: 13px; color: var(--muted); line-height: 1.45; word-break: break-word; }
+
+    .fav-heart {
+      position: absolute; top: 8px; left: 8px; z-index: 2; width: 34px; height: 34px; border-radius: 50%;
+      display: grid; place-items: center; background: rgba(0, 0, 0, 0.62); backdrop-filter: blur(6px); color: #fff;
+      opacity: 0; transition: opacity .2s, transform .2s, color .2s;
+    }
+    .fav-heart svg, .fav-btn svg, .fav-chip svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; flex: none; }
+    .card:hover .fav-heart, .fav-heart:focus-visible, .fav-heart.on { opacity: 1; }
+    .fav-heart:hover { transform: scale(1.12); }
+    .fav-heart.on { color: #FF4D5E; }
+    .fav-heart.on svg, .fav-btn.on svg, .fav-chip.on svg { fill: currentColor; }
+    @media (hover: none) { .fav-heart { opacity: .92; } }
+    .sheet-actions .fav-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; padding: 0 18px;
+      border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--text);
+      font-weight: 800; font-size: 14px; white-space: nowrap; transition: border-color .2s, color .2s;
+    }
+    .sheet-actions .fav-btn:hover, .sheet-actions .fav-btn.on { border-color: rgba(255, 51, 71, 0.5); color: var(--red-2); }
+    .sec-side { display: flex; align-items: center; gap: 12px; flex: none; }
+    .fav-chip {
+      display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--line-2); color: var(--soft); font-weight: 800; font-size: 13px;
+      white-space: nowrap; transition: border-color .2s, color .2s, background .2s;
+    }
+    .fav-chip:hover { border-color: var(--red-2); color: var(--text); }
+    .fav-chip.on { background: var(--red); border-color: var(--red); color: #fff; }
+
+    .person-link { color: inherit; text-decoration: underline; text-decoration-color: var(--red-2); text-underline-offset: 3px; text-decoration-thickness: 2px; }
+    .person-link:hover { color: var(--red-2); }
+    .view-bar {
+      display: flex; align-items: center; gap: 18px; padding: 20px 22px; margin-bottom: 24px; border-radius: 22px;
+      background: linear-gradient(135deg, rgba(230, 0, 18, 0.13), var(--surface) 58%); border: 1px solid var(--line-2); scroll-margin-top: 100px;
+    }
+    .view-bar[hidden] { display: none; }
+    .view-av { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; flex: none; background: var(--red); color: #fff; font-family: var(--display); font-weight: 800; font-size: 27px; }
+    .view-info { flex: 1; min-width: 0; }
+    .view-kind { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--red-2); }
+    .view-name { font-family: var(--display); font-size: 27px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; overflow-wrap: anywhere; }
+    .view-stats { margin-top: 3px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+    .view-acts { display: flex; gap: 8px; flex: none; }
+    .view-acts .mini { height: 38px; padding: 0 15px; font-size: 13px; }
 
     /* ---------- HESABIM & PRO MOD PANEL (SABİT BOYUT) ---------- */
     .mod-sheet {
@@ -851,11 +918,28 @@
       .ban-acts { flex-direction: column; }
       .ban-acts .btn-red, .ban-acts .btn-ghost { width: 100%; justify-content: center; }
     }
+    @media (max-width: 640px) {
+      .reps, .rep-form { margin-left: 6px; }
+      .cmt-act { padding: 6px 11px; }
+      .rep-del { padding: 6px; }
+      .fav-heart { top: 6px; left: 6px; width: 32px; height: 32px; }
+      .sheet-actions .fav-btn { height: 48px; padding: 0 15px; }
+      .sec-side { gap: 9px; }
+      .sec-side .sec-sub { font-size: 12.5px; }
+      .fav-chip { padding: 7px 11px; font-size: 12px; }
+      .view-bar { flex-wrap: wrap; gap: 13px; padding: 16px; border-radius: 18px; scroll-margin-top: 130px; }
+      .view-av { width: 48px; height: 48px; border-radius: 15px; font-size: 22px; }
+      .view-info { flex: 1 1 0; }
+      .view-name { font-size: 21px; }
+      .view-acts { width: 100%; }
+      .view-acts .mini { flex: 1; }
+    }
     @media (max-width: 350px) {
       .dev-links { grid-template-columns: 1fr; }
     }
     @media (prefers-reduced-motion: reduce) {
       .announce, .btn-red::after, .pulse::after { animation: none; }
+      .flash { animation: none; box-shadow: 0 0 0 2px var(--red-2); }
       .m-track { animation-duration: 70s; }
     }
   </style>
@@ -961,9 +1045,16 @@
     </section>
 
     <section>
+      <div class="view-bar" id="view-bar" hidden></div>
       <div class="sec-head">
         <div class="sec-title" id="grid-title">Tüm Yamalar</div>
-        <div class="sec-sub" id="count"></div>
+        <div class="sec-side">
+          <span class="sec-sub" id="count"></span>
+          <button class="fav-chip" id="fav-chip" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/></svg>
+            <span id="fav-chip-lbl">Favorilerim</span>
+          </button>
+        </div>
       </div>
       <div class="grid" id="grid">
         <div class="state"><div class="spinner"></div>Yama arşivi yükleniyor…</div>
@@ -1104,7 +1195,11 @@
         </details>
         <details>
           <summary>Puan vermek ve yorum yapmak için neden Google girişi isteniyor?</summary>
-          <div class="ans">Google girişi yalnızca bot ve spam yorumları engellemek içindir. E-posta adresiniz veya Google profil bilgileriniz veritabanında saklanmaz ve paylaşılmaz; yalnızca seçtiğiniz kullanıcı adı ve yorumunuz görünür. Puan ve yorumunuzu dilediğiniz zaman silebilirsiniz.</div>
+          <div class="ans">Google girişi yalnızca bot ve spam yorumları engellemek içindir. E-posta adresiniz veya Google profil bilgileriniz veritabanında saklanmaz ve paylaşılmaz; yalnızca seçtiğiniz kullanıcı adı, yorumlarınız, cevaplarınız ve beğenileriniz görünür. Favorilerinizi sizden başkası göremez. Puan ve yorumunuzu dilediğiniz zaman silebilirsiniz.</div>
+        </details>
+        <details>
+          <summary>Favoriye aldığım yama güncellenince nasıl haberim olur?</summary>
+          <div class="ans">Oyunun üstündeki kalbe basıp favorilerinize ekleyin. Yaması güncellendiğinde siteye bir sonraki girişinizde bildirim çanında görünür. Bunun için Google ile giriş yapmanız yeterlidir; favorileriniz tüm cihazlarınızda aynı olur.</div>
         </details>
         <details>
           <summary>Bu siteden oyun (NSP / XCI / ROM) indirebilir miyim?</summary>
@@ -1161,6 +1256,7 @@
         </div>
         <div class="sheet-actions">
           <button class="btn-red" type="button" data-dl-chooser="1">YamaNX ile Kur</button>
+          <button class="fav-btn" id="m-fav" type="button" aria-pressed="false"></button>
         </div>
         <p class="sheet-disclaimer">Yalnızca Türkçe dil yamasıdır — oyun dosyası (ROM/NSP) içermez.</p>
 
@@ -1306,6 +1402,7 @@
       <div class="mod-tools">
         <div class="mod-tabs" id="mod-tabs">
           <button class="mod-tab on" data-mtab="evals">⭐ Değerlendirmeler</button>
+          <button class="mod-tab" data-mtab="replies">💬 Cevaplar</button>
           <button class="mod-tab" data-mtab="users">👥 Kullanıcılar</button>
           <button class="mod-tab" data-mtab="banned">🚫 Banlılar</button>
           <button class="mod-tab" data-mtab="announce">📣 Duyurular</button>
@@ -1415,6 +1512,17 @@
     let userProfile = null, myUserComments = {}, lastCommentAt = 0;
     let isEditingMine = false, activeModTab = "evals", modQuery = "", modCache = null;
     let unsubComments = null, unsubUserBan = null, unsubUserNotices = null, activePopupTs = 0;
+    // Beğeni ve cevaplar: Firebase kuralları bu bölümleri açmamışsa socialOn false kalır, site eskisi gibi çalışır
+    let likesDb = {}, currentReplies = {}, socialOn = false, unsubReplies = null;
+    let cmtReady = false, fbFailed = false;
+    const FB_DOWN = '<div class="cmt-empty">Yorum servisine şu an ulaşılamıyor.</div>';
+    let replyTo = null, replyDraft = "", replyBusy = false, focusCmt = null, flashAt = null;
+    let myReplyIdx = {}, threadReplies = {}, userSubs = [], notifSeenBefore = 0;
+    const openThreads = new Set(), threadSubs = new Map();
+    let actState = { seen: 0, cleared: 0 }, favs = {}, favRemote = false;
+    let pendingFav = ""; // Giriş yapmadan kalbe basıldıysa oyunun Title ID'si, "Favorilerim"e basıldıysa "list"
+    let view = null; // null | { type: "fav" } | { type: "person", slug }
+    let people = new Map();
 
     let toastTimer = null;
     function showToast(msg, type = "ok") {
@@ -1533,6 +1641,7 @@
       try {
         await fbMod.signInWithPopup(fbAuth, googleProvider);
       } catch (err) {
+        pendingFav = "";
         if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
           await fbMod.signInWithRedirect(fbAuth, googleProvider);
         } else if (err && err.code !== "auth/popup-closed-by-user") {
@@ -1581,9 +1690,11 @@
     // KVKK: Kullanıcının kendi hesabını, kullanıcı adını, tüm yorum ve puanlarını kalıcı olarak silmesi (#45)
     async function deleteMyAccountAndData() {
       if (!currentUser) return;
+      const left = Math.ceil((30000 - (Date.now() - lastCommentAt)) / 1000);
+      if (!isAdmin && lastCommentAt && left > 0) { showToast(`Az önce yorum yazdın; ${left} sn sonra tekrar dene.`, "err"); return; }
       const ok = await uiConfirm(
         "Hesabını ve tüm verilerini sil?",
-        "Kullanıcı adın, tüm puanların, yorumların ve bildirimlerin kalıcı olarak silinecek ve oturumun kapatılacak. Bu işlem geri alınamaz.",
+        "Kullanıcı adın, tüm puanların, yorumların, cevapların, beğenilerin, favorilerin ve bildirimlerin kalıcı olarak silinecek ve oturumun kapatılacak. Bu işlem geri alınamaz.",
         "Kalıcı Olarak Sil"
       );
       if (!ok) return;
@@ -1610,6 +1721,7 @@
             touched.add(tid);
           }
         }
+        await addSocialCleanup(patch, uid, Object.keys(myCmts), true);
         await fbReq("/.json", "PATCH", patch);
         for (const tid of touched) {
           if (ratingsDb[tid]) delete ratingsDb[tid][uid];
@@ -1638,7 +1750,7 @@
 
     function updateAuthUI() {
       applyBanWall();
-      const btn = $("auth-btn"), modBtn = $("mod-open"), notifBtn = $("notif-btn");
+      const btn = $("auth-btn"), modBtn = $("mod-open");
       if (currentUser) {
         btn.classList.remove("nav-auth-cta");
         const label = (userProfile && userProfile.name) ? userProfile.name : "Hesabım";
@@ -1651,8 +1763,7 @@
         btn.title = "Google ile giriş yap";
       }
       modBtn.style.display = (isAdmin && !isBanned) ? "inline-flex" : "none";
-      if (notifBtn) notifBtn.style.display = (currentUser && !isBanned) ? "inline-flex" : "none";
-      if ((!currentUser || isBanned) && notifModal.classList.contains("open")) closeNotifModal();
+      syncBell();
       if (active) {
         renderRatingUI(active.titleId);
         renderCommentFormState(active.titleId);
@@ -1666,6 +1777,7 @@
         const wasLoggedOut = !currentUser;
         if (unsubUserBan) { unsubUserBan(); unsubUserBan = null; }
         if (unsubUserNotices) { unsubUserNotices(); unsubUserNotices = null; }
+        stopUserSocial();
         currentUser = user;
         isAdmin = false;
         isBanned = false;
@@ -1703,6 +1815,7 @@
             if (notifModal.classList.contains("open")) renderNotifList();
           }, () => {});
         }
+        startUserSocial(user);
         updateAuthUI();
         updateNotifBadge();
         if (user && !isBanned && !userProfile && wasLoggedOut && !active) {
@@ -1736,6 +1849,13 @@
         }
         if (accModal.classList.contains("open")) renderAccPanel();
       }, () => {});
+
+      watch("likes", (v) => {
+        likesDb = v || {};
+        if (!socialOn) { socialOn = true; syncThreads(); }
+        refreshNotifs();
+        if (active) renderCommentList(active.titleId);
+      }, () => { socialOn = false; });
 
       fbMod.onValue(fbMod.ref(fbDb, "profiles"), (snap) => {
         profilesDb = snap.val() || {};
@@ -1780,7 +1900,11 @@
         googleProvider.setCustomParameters({ prompt: "select_account" });
         attachFirebaseAuth();
         startRealtimePublic();
-      } catch {}
+        if (active && !unsubComments) listenComments(active);
+      } catch {
+        fbFailed = true;
+        if (active && !unsubComments) $("c-list").innerHTML = FB_DOWN;
+      }
     }
 
     function getSeenTs(key) {
@@ -1807,7 +1931,7 @@
       const disA = getDismissedSet("yamanx-dis-anns");
       const unreadNotices = Object.entries(myNoticesDb || {}).filter(([id, n]) => n && n.reason && !disN.has(id)).length;
       const unreadAnns = Object.entries(announcementsDb || {}).filter(([id, a]) => a && a.text && annFresh(a) && !disA.has(id) && !(currentUser && a.by === currentUser.uid) && Number(a.ts || 0) > seenAnn).length;
-      const total = unreadNotices + unreadAnns;
+      const total = unreadNotices + unreadAnns + activityItems().filter((x) => x.ts > actState.seen).length;
       badge.textContent = total > 9 ? "9+" : String(total);
       badge.classList.toggle("show", total > 0);
     }
@@ -1816,48 +1940,62 @@
       const box = $("notif-list"), clearBtn = $("notif-clear");
       const disN = getDismissedSet("yamanx-dis-notices");
       const disA = getDismissedSet("yamanx-dis-anns");
-      const notices = Object.entries(myNoticesDb || {}).filter(([id, n]) => n && n.reason && !disN.has(id)).map(([id, n]) => ({ ...n, id })).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      const anns = Object.entries(announcementsDb || {}).filter(([id, a]) => a && a.text && annFresh(a) && !disA.has(id)).map(([id, a]) => ({ ...a, id })).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      clearBtn.style.display = (notices.length || anns.length) ? "inline-flex" : "none";
-      if (!notices.length && !anns.length) {
-        box.innerHTML = `<div class="cmt-empty">Henüz bildirimin yok.</div>`;
-        return;
+      const row = (ts, cls, attr, tag, title, body, del) => ({ ts: Number(ts || 0), html: `
+        <div class="notif-item ${cls}" ${attr}>
+          <div class="cmt-top">
+            <div class="cmt-who">${tag}${title}</div>
+            <div style="display:flex;align-items:center;gap:8px;flex:none">
+              <span class="cmt-time">${ts ? esc(timeAgo(ts)) : ""}</span>
+              <button class="cmt-act danger" type="button" ${del} title="Bildirimi sil" aria-label="Bildirimi sil">✕</button>
+            </div>
+          </div>
+          ${body}
+        </div>` });
+      const rows = [];
+      for (const [id, n] of Object.entries(myNoticesDb || {})) {
+        if (!n || !n.reason || disN.has(id)) continue;
+        const what = n.type === "reply_deleted" ? "Cevabın" : "Yorumun/değerlendirmen";
+        rows.push(row(n.ts, "warn", "", '<span class="cmt-tag ban">⚠️ Moderatör Uyarısı</span>', n.game ? `<span>${esc(n.game)}</span>` : "",
+          `<div class="notif-body">${what} yönetici tarafından kaldırıldı.\n<strong>Sebep:</strong> ${esc(n.reason)}</div>`, `data-ndel="notice" data-nid="${esc(id)}"`));
       }
-      const nHtml = notices.map((n) => `
-        <div class="notif-item warn">
-          <div class="cmt-top">
-            <div class="cmt-who">
-              <span class="cmt-tag ban">⚠️ Moderatör Uyarısı</span>
-              ${n.game ? `<span>${esc(n.game)}</span>` : ""}
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;flex:none">
-              <span class="cmt-time">${n.ts ? esc(timeAgo(n.ts)) : ""}</span>
-              <button class="cmt-act danger" type="button" data-ndel="notice" data-nid="${esc(n.id)}" title="Bildirimi sil">✕</button>
-            </div>
-          </div>
-          <div class="notif-body">Yorumun/değerlendirmen yönetici tarafından kaldırıldı.\n<strong>Sebep:</strong> ${esc(n.reason)}</div>
-        </div>`).join("");
-      const aHtml = anns.map((a) => `
-        <div class="notif-item ${a.popup ? "popup-ann" : ""}">
-          <div class="cmt-top">
-            <div class="cmt-who">
-              <span class="cmt-tag ${a.popup ? "me" : "staff"}">${a.popup ? "📢 Önemli Duyuru" : "🔔 Duyuru"}</span>
-              <span class="notif-title">${esc(a.title || "YamaNX Duyurusu")}</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;flex:none">
-              <span class="cmt-time">${a.ts ? esc(timeAgo(a.ts)) : ""}</span>
-              <button class="cmt-act danger" type="button" data-ndel="ann" data-nid="${esc(a.id)}" title="Bildirimi sil">✕</button>
-            </div>
-          </div>
-          <div class="notif-body">${esc(a.text)}</div>
-        </div>`).join("");
-      box.innerHTML = nHtml + aHtml;
+      for (const [id, a] of Object.entries(announcementsDb || {})) {
+        if (!a || !a.text || !annFresh(a) || disA.has(id)) continue;
+        rows.push(row(a.ts, a.popup ? "popup-ann" : "", "", `<span class="cmt-tag ${a.popup ? "me" : "staff"}">${a.popup ? "📢 Önemli Duyuru" : "🔔 Duyuru"}</span>`,
+          `<span class="notif-title">${esc(a.title || "YamaNX Duyurusu")}</span>`, `<div class="notif-body">${esc(a.text)}</div>`, `data-ndel="ann" data-nid="${esc(id)}"`));
+      }
+      for (const x of activityItems()) {
+        const p = byTid(x.tid), key = esc(`${x.id}@${x.ts}`);
+        const game = `<strong>${esc(p ? p.name : "Kaldırılmış oyun")}</strong>`;
+        const quote = (t) => `<div class="notif-quote">“${esc(t.length > 110 ? t.slice(0, 110) + "…" : t)}”</div>`;
+        let tag, text, extra = "";
+        if (x.type === "like") {
+          const who = `<strong>${esc(displayNameForUid(x.who[0], "Bir kullanıcı"))}</strong>${x.who.length > 1 ? ` ve ${x.who.length - 1} kişi daha` : ""}`;
+          tag = '<span class="cmt-tag me">👍 Beğeni</span>';
+          text = `${who}, ${game} yamasındaki yorumunu beğendi`;
+          extra = quote(String((myUserComments[x.tid] || {}).text || ""));
+        } else if (x.type === "reply") {
+          tag = '<span class="cmt-tag ok">💬 Cevap</span>';
+          text = `<strong>${esc(displayNameForUid(x.from, "Bir kullanıcı"))}</strong>, ${game} yamasında ${x.mine ? "yorumuna" : "katıldığın konuşmaya"} cevap verdi`;
+          extra = quote(x.text);
+        } else {
+          tag = '<span class="cmt-tag staff">♥ Favori Güncellendi</span>';
+          text = `${game} yaması güncellendi`;
+          extra = `<div class="notif-quote">${esc(x.text)}</div>`;
+        }
+        rows.push(row(x.ts, `act ${x.ts > notifSeenBefore ? "unread" : ""}`, `role="button" tabindex="0" data-nact="${key}"`, tag, "",
+          `<div class="notif-body">${text}</div>${extra}`, `data-ndel="act" data-nid="${key}"`));
+      }
+      clearBtn.style.display = rows.length ? "inline-flex" : "none";
+      box.innerHTML = rows.length ? rows.sort((a, b) => b.ts - a.ts).map((r) => r.html).join("") : `<div class="cmt-empty">Henüz bildirimin yok.</div>`;
     }
 
     function openNotifModal() {
-      if (!currentUser || isBanned) return;
+      if (!bellOn()) return;
       const maxAnnTs = Math.max(0, ...Object.values(announcementsDb || {}).map((a) => Number((a && a.ts) || 0)));
       if (maxAnnTs > getSeenTs("yamanx-seen-ann-ts")) setSeenTs("yamanx-seen-ann-ts", maxAnnTs);
+      notifSeenBefore = actState.seen;
+      const maxAct = Math.max(0, ...activityItems().map((x) => x.ts));
+      if (maxAct > actState.seen) { actState.seen = maxAct; saveActState(); }
       updateNotifBadge();
       renderNotifList();
       notifModal.classList.add("open");
@@ -1897,6 +2035,400 @@
       }
       annModal.classList.remove("open");
       syncBodyLock();
+    }
+
+    // ---------- Beğeni, cevap ve etkinlik bildirimleri ----------
+    // Bildirimler ayrıca yazılmaz: kullanıcının kendi yorumlarına gelen beğeni ve cevaplardan üretilir.
+    // Böylece kimse başkasına sahte bildirim gönderemez; beğeni geri alınınca ya da cevap silinince bildirim de kalkar.
+    const watch = (path, cb, onErr = () => {}) => fbMod.onValue(fbMod.ref(fbDb, path), (snap) => cb(snap.val()), onErr);
+    const bellOn = () => !isBanned && Boolean(currentUser);
+    function syncBell() {
+      $("notif-btn").style.display = bellOn() ? "inline-flex" : "none";
+      if (!bellOn() && notifModal.classList.contains("open")) closeNotifModal();
+    }
+    function refreshNotifs() {
+      updateNotifBadge();
+      if (notifModal.classList.contains("open")) renderNotifList();
+    }
+    const actKey = () => `yamanx-act-${currentUser ? currentUser.uid : "guest"}`;
+    function loadActState() {
+      let s = {};
+      try { s = JSON.parse(localStorage.getItem(actKey()) || "{}") || {}; } catch {}
+      actState = { seen: Number(s.seen) || 0, cleared: Number(s.cleared) || 0 };
+    }
+    function saveActState() {
+      try { localStorage.setItem(actKey(), JSON.stringify(actState)); } catch {}
+      if (currentUser && socialOn) fbReq(`/notifState/${currentUser.uid}.json`, "PUT", actState).catch(() => {});
+    }
+
+    function stopUserSocial() {
+      userSubs.forEach((off) => off());
+      threadSubs.forEach((off) => off());
+      userSubs = [];
+      threadSubs.clear();
+      myReplyIdx = {};
+      threadReplies = {};
+      favRemote = false;
+    }
+    function startUserSocial(user) {
+      if ((currentUser && currentUser.uid) !== (user ? user.uid : null) && (currentUser || user)) return; // Bu arada hesap değişti
+      stopUserSocial();
+      const before = favs;
+      favs = {};
+      loadActState();
+      redrawFavs(before);
+      if (!user) {
+        if (view && view.type === "fav") setView(null);
+        return;
+      }
+      userSubs = [
+        watch(`userComments/${user.uid}`, (v) => { myUserComments = v || {}; syncThreads(); refreshNotifs(); }),
+        watch(`userReplies/${user.uid}`, (v) => { myReplyIdx = v || {}; syncThreads(); }),
+        watch(`notifState/${user.uid}`, (v) => {
+          if (!v) return;
+          actState = { seen: Math.max(actState.seen, Number(v.seen) || 0), cleared: Math.max(actState.cleared, Number(v.cleared) || 0) };
+          refreshNotifs();
+        }),
+        watch(`favorites/${user.uid}`, (v) => onRemoteFavs(v || {}), () => { pendingFav = ""; })
+      ];
+    }
+    // Kendi yorumlarının ve cevap yazdığın yorumların altını dinle
+    function syncThreads() {
+      const want = new Set();
+      if (socialOn && currentUser) {
+        for (const [t, c] of Object.entries(myUserComments || {})) if (c && c.text) want.add(`${t}/${currentUser.uid}`);
+        for (const [t, byC] of Object.entries(myReplyIdx || {})) for (const c of Object.keys(byC || {})) want.add(`${t}/${c}`);
+      }
+      for (const [k, off] of threadSubs) if (!want.has(k)) { off(); threadSubs.delete(k); delete threadReplies[k]; }
+      for (const k of want) {
+        if (threadSubs.has(k)) continue;
+        threadSubs.set(k, () => {});
+        threadSubs.set(k, watch(`replies/${k}`, (v) => { threadReplies[k] = v || {}; refreshNotifs(); }));
+      }
+    }
+
+    function activityItems() {
+      const out = [], me = currentUser && currentUser.uid;
+      const fresh = (ts) => ts > actState.cleared && (Date.now() - ts) <= 30 * 86400000;
+      if (me && socialOn) {
+        for (const [tid, c] of Object.entries(myUserComments || {})) {
+          if (!c || !c.text) continue;
+          const who = Object.entries((likesDb[tid] || {})[me] || {}).filter(([u, ts]) => u !== me && fresh(Number(ts))).sort((a, b) => b[1] - a[1]);
+          if (who.length) out.push({ id: `l_${tid}`, type: "like", tid, cuid: me, ts: Number(who[0][1]), who: who.map((x) => x[0]) });
+        }
+        for (const [k, items] of Object.entries(threadReplies)) {
+          const [tid, cuid] = k.split("/");
+          const all = Object.entries(items).filter(([, r]) => r && r.text);
+          // Başkasının yorumunda yalnızca ilk cevabımdan sonra yazılanlar bildirilir
+          const from = cuid === me ? 0 : Math.min(...all.filter(([, r]) => r.uid === me).map(([, r]) => r.ts));
+          for (const [rid, r] of all) {
+            if (r.uid !== me && r.ts > from && fresh(r.ts)) out.push({ id: `r_${rid}`, type: "reply", tid, cuid, rid, ts: r.ts, from: r.uid, text: String(r.text), mine: cuid === me });
+          }
+        }
+      }
+      for (const [tid, f] of Object.entries(favs)) {
+        if (!f || !f.u || !fresh(f.u)) continue;
+        const ver = f.pv && f.pv !== f.v ? `Sürüm: ${f.pv} → ${f.v}` : "";
+        const size = f.ps && f.ps !== f.s ? `Boyut: ${f.ps} → ${f.s}` : "";
+        out.push({ id: `f_${tid}`, type: "fav", tid, ts: f.u, text: [ver, size].filter(Boolean).join(" · ") || "Yeni dosya yüklendi" });
+      }
+      const dis = getDismissedSet("yamanx-dis-acts");
+      return out.filter((x) => !dis.has(`${x.id}@${x.ts}`)).sort((a, b) => b.ts - a.ts).slice(0, 60);
+    }
+
+    function openActivity(key) {
+      const x = activityItems().find((i) => `${i.id}@${i.ts}` === key);
+      const p = x && byTid(x.tid);
+      if (!p) { showToast("Bu oyun artık listede yok.", "err"); return; }
+      closeNotifModal();
+      focusCmt = x.type === "fav" ? null : { tid: x.tid, cuid: x.cuid, rid: x.rid || "" };
+      if (active === p) renderCommentList(p.titleId);
+      else openModal(p);
+    }
+
+    // Beğenmek ve cevaplamak için giriş ve kullanıcı adı gerekir
+    function canTakePart() {
+      if (!currentUser) { doGoogleSignIn(); return false; }
+      if (isBanned) return false;
+      if (!userProfile || !userProfile.name) {
+        showToast("Önce tek seferlik kullanıcı adını belirle.", "err");
+        openAccModal(true);
+        return false;
+      }
+      return true;
+    }
+
+    async function toggleLike(tid, cuid) {
+      if (!canTakePart() || cuid === currentUser.uid) return;
+      const me = currentUser.uid;
+      const had = Boolean(((likesDb[tid] || {})[cuid] || {})[me]);
+      const put = (on) => {
+        const byC = likesDb[tid] || (likesDb[tid] = {});
+        const byU = byC[cuid] || (byC[cuid] = {});
+        if (on) byU[me] = Date.now(); else delete byU[me];
+        if (active && active.titleId === tid) renderCommentList(tid);
+      };
+      put(!had);
+      try {
+        await fbReq(`/likes/${tid}/${cuid}/${me}.json`, had ? "DELETE" : "PUT", had ? undefined : { ".sv": "timestamp" });
+      } catch {
+        put(had);
+        if (await recheckBan()) return;
+        showToast("Beğeni kaydedilemedi.", "err");
+      }
+    }
+
+    async function sendReply() {
+      if (!active || !replyTo || replyBusy || !canTakePart()) return;
+      const tid = active.titleId, cuid = replyTo, me = currentUser.uid, text = replyDraft.trim();
+      const stat = (msg) => { const s = $("rep-stat"); if (s) { s.className = "cmt-stat err"; s.textContent = msg; } };
+      if (text.length < 2 || text.length > 280) { stat("Cevap en az 2 karakter olmalı."); return; }
+      const left = Math.ceil((30000 - (Date.now() - lastCommentAt)) / 1000);
+      if (!isAdmin && lastCommentAt && left > 0) { stat(`Spam koruması: ${left} sn bekle.`); return; }
+      replyBusy = true;
+      if ($("rep-send")) $("rep-send").disabled = true;
+      const rid = Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join("");
+      try {
+        await fbReq("/.json", "PATCH", {
+          [`replies/${tid}/${cuid}/${rid}`]: { uid: me, text, ts: { ".sv": "timestamp" } },
+          [`userReplies/${me}/${tid}/${cuid}/${rid}`]: true,
+          [`cooldowns/${me}`]: { ".sv": "timestamp" }
+        });
+        lastCommentAt = Date.now();
+        replyTo = null;
+        replyDraft = "";
+        openThreads.add(cuid);
+        if (active && active.titleId === tid) renderCommentList(tid);
+        showToast("Cevabın yayınlandı ✓", "ok");
+      } catch {
+        if (await recheckBan()) return;
+        stat("Gönderilemedi (30 sn bekleme süresi veya bağlantı hatası).");
+      } finally {
+        replyBusy = false;
+        if ($("rep-send")) $("rep-send").disabled = false;
+      }
+    }
+
+    async function deleteReply(tid, cuid, rid, ruid, reason = "") {
+      await fbReq("/.json", "PATCH", {
+        [`replies/${tid}/${cuid}/${rid}`]: null,
+        [`userReplies/${ruid}/${tid}/${cuid}/${rid}`]: null
+      });
+      if (isAdmin && ruid !== currentUser.uid) {
+        const game = byTid(tid), gName = game ? game.name : tid, why = String(reason || "").trim();
+        await logModAction("delete_reply", ruid, displayNameForUid(ruid), tid, why ? `${gName} — Sebep: ${why}` : gName);
+        if (why) await sendUserNotice(ruid, "reply_deleted", gName, why);
+      }
+    }
+    // Sebebi sorar ve siler; vazgeçilirse false döner
+    async function askDeleteReply({ tid, uid, rid, ruid, name }) {
+      const own = currentUser && currentUser.uid === ruid;
+      const reason = own
+        ? ((await uiConfirm("Cevabı Sil", "Bu cevabın silinsin mi?", "Sil")) ? "" : null)
+        : await uiPrompt({
+            title: "Cevabı Sil",
+            desc: `"${name}" kullanıcısının cevabı silinecek. İstersen bildirim kutusuna düşecek bir sebep yazabilirsin (boş bırakabilirsin):`,
+            placeholder: "Sebep (isteğe bağlı — boş bırakılabilir)",
+            okText: "Sil",
+            chips: ["Hakaret / Küfür", "Spam / Reklam", "Konu Dışı"]
+          });
+      if (reason === null) return false;
+      try {
+        await deleteReply(tid, uid, rid, ruid, reason);
+        showToast("Cevap silindi ✓", "ok");
+        return true;
+      } catch { showToast("Silinemedi.", "err"); return false; }
+    }
+
+    // Hesap silme, ban ve veri temizliğinde: kullanıcının beğenileri, cevapları ve yorumlarının altındakiler
+    async function addSocialCleanup(patch, uid, cmtTids, full) {
+      if (!socialOn) return;
+      const [allReplies, idx] = await Promise.all([
+        isAdmin ? fbReq("/replies.json") : null,
+        isAdmin ? null : fbReq(`/userReplies/${uid}.json`)
+      ]);
+      for (const [t, byC] of Object.entries(likesDb || {})) {
+        for (const [c, byU] of Object.entries(byC || {})) {
+          if (c === uid) patch[`likes/${t}/${c}`] = null;
+          else if (byU && byU[uid]) patch[`likes/${t}/${c}/${uid}`] = null;
+        }
+      }
+      const ownThreads = new Set(cmtTids);
+      for (const [t, byC] of Object.entries(allReplies || {})) {
+        if (byC && byC[uid]) ownThreads.add(t);
+        for (const [c, items] of Object.entries(byC || {})) {
+          if (c === uid) continue;
+          for (const [rid, r] of Object.entries(items || {})) if (r && r.uid === uid) patch[`replies/${t}/${c}/${rid}`] = null;
+        }
+      }
+      for (const [t, byC] of Object.entries(idx || {})) {
+        for (const [c, items] of Object.entries(byC || {})) {
+          if (c === uid && ownThreads.has(t)) continue;
+          for (const rid of Object.keys(items || {})) patch[`replies/${t}/${c}/${rid}`] = null;
+        }
+      }
+      for (const t of ownThreads) patch[`replies/${t}/${uid}`] = null;
+      patch[`userReplies/${uid}`] = null;
+      if (full) {
+        patch[`favorites/${uid}`] = null;
+        patch[`notifState/${uid}`] = null;
+      }
+    }
+
+    // ---------- Favoriler: yalnızca giriş yapanlara açık, hesapta tutulur ----------
+    const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/></svg>';
+    const favSnap = (p) => ({ v: p.version.slice(0, 80), s: p.size.slice(0, 40), a: p.author.slice(0, 160) });
+    function renderFavBtn() {
+      const on = Boolean(active && favs[active.titleId]), b = $("m-fav");
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on);
+      b.innerHTML = `${HEART}<span>${on ? "Favoride" : "Favorile"}</span>`;
+    }
+    // Değişen kartları, sayacı ve çanı yenile
+    function redrawFavs(before) {
+      const changed = [...new Set([...Object.keys(before), ...Object.keys(favs)])].filter((t) => Boolean(before[t]) !== Boolean(favs[t]));
+      const n = Object.keys(favs).filter(byTid).length;
+      $("fav-chip-lbl").textContent = n ? `Favorilerim (${n})` : "Favorilerim";
+      if (active) renderFavBtn();
+      if (changed.length && view && view.type === "fav") apply();
+      else changed.forEach(refreshCard);
+      syncBell();
+      refreshNotifs();
+    }
+    function onRemoteFavs(remote) {
+      const before = favs, first = !favRemote, want = pendingFav;
+      favRemote = true;
+      favs = remote;
+      redrawFavs(before);
+      checkFavUpdates();
+      if (!first || !want) return;
+      // Giriş yapmadan basılan kalbi girişten sonra tamamla
+      pendingFav = "";
+      if (isBanned) return;
+      if (want === "list") setView({ type: "fav" });
+      else if (byTid(want) && !favs[want]) toggleFav(byTid(want));
+    }
+    function favSignIn(want) {
+      pendingFav = want;
+      showToast(want === "list" ? "Favorilerini görmek için giriş yap" : "Giriş yapınca favorilerine eklenecek ♥", "ok");
+      doGoogleSignIn();
+    }
+    async function toggleFav(p) {
+      if (!currentUser) { favSignIn(p.titleId); return; }
+      if (!favRemote) { showToast("Favoriler şu an yüklenemedi, biraz sonra tekrar dene.", "err"); return; }
+      const tid = p.titleId, before = { ...favs }, on = !favs[tid];
+      favs = { ...favs };
+      if (on) favs[tid] = { ...favSnap(p), t: Date.now() }; else delete favs[tid];
+      redrawFavs(before);
+      try {
+        await fbReq(`/favorites/${currentUser.uid}/${tid}.json`, on ? "PUT" : "DELETE", on ? favs[tid] : undefined);
+        showToast(on ? "Favorilere eklendi ♥" : "Favorilerden çıkarıldı", "ok");
+      } catch {
+        const now = favs;
+        favs = { ...favs };
+        if (before[tid]) favs[tid] = before[tid]; else delete favs[tid];
+        redrawFavs(now);
+        showToast("Favori kaydedilemedi.", "err");
+      }
+    }
+    // Favoriye alındığı günkü sürüm, boyut ve çevirmenle listedeki farklıysa yama güncellenmiştir
+    function checkFavUpdates() {
+      if (!all.length || !currentUser || !favRemote) return;
+      const patch = {};
+      for (const [tid, f] of Object.entries(favs)) {
+        const p = byTid(tid);
+        if (!p || !f) continue;
+        const now = favSnap(p);
+        if (now.v === f.v && now.s === f.s && now.a === f.a) continue;
+        patch[tid] = { ...now, t: Number(f.t) || Date.now(), pv: String(f.v || "—"), ps: String(f.s || "—"), u: Date.now() };
+      }
+      if (!Object.keys(patch).length) return;
+      favs = { ...favs, ...patch };
+      fbReq(`/favorites/${currentUser.uid}.json`, "PATCH", patch).catch(() => {});
+      refreshNotifs();
+    }
+
+    // ---------- Çevirmen sayfası: /YamaNX/cevirmen/swatalk ----------
+    // "Emre / Port: mechastyler" -> Emre (çeviri), mechastyler (port)   (update-hd-covers.yml içindeki credits_of ile aynı kalmalı)
+    const ROLE_RE = /(^|[\s\/,-])(port\s*&\s*update|portlayan|port|update|güncelleme|yapımcı|çevirmen|çeviri)\s*:\s*/gi;
+    const personSlug = (name) => slugOf(name.replace(/И/g, "N"));
+    function creditsOf(author) {
+      const out = [];
+      author.replace(/(Çeviri)\s*-\s*/g, "$1/").replace(ROLE_RE, "$1\u0001$2\u0002").split("\u0001").forEach((part, i) => {
+        let role = "tr", names = part;
+        if (i) {
+          const [label, rest] = part.split("\u0002");
+          names = rest;
+          if (/^port/i.test(label)) role = "port";
+          else if (/^(update|güncelleme)/i.test(label)) role = "up";
+        }
+        for (const raw of names.split(/\s*[,&\/]\s*|\s+ve\s+|\s+-(?:\s+|$)/)) {
+          const name = raw.replace(/^[-\s]+|[-\s]+$/g, "");
+          const slug = personSlug(name);
+          if (slug && slug !== "bilinmiyor" && !out.some((c) => c.slug === slug)) out.push({ name, slug, role });
+        }
+      });
+      return out;
+    }
+    function buildPeople() {
+      people = new Map();
+      for (const p of all) {
+        for (const c of p.credits) {
+          const x = people.get(c.slug) || { slug: c.slug, name: "", names: {}, count: 0, tr: 0, port: 0, up: 0 };
+          x.count++;
+          x[c.role]++;
+          x.names[c.name] = (x.names[c.name] || 0) + 1;
+          people.set(c.slug, x);
+        }
+      }
+      // Büyük/küçük harf farklı yazılmışsa en çok kullanılan yazım gösterilir
+      for (const x of people.values()) x.name = Object.entries(x.names).sort((a, b) => b[1] - a[1])[0][0];
+    }
+    const personUrl = (slug) => `${BASE}cevirmen/${slug}`;
+    const personIn = () => (view && view.type === "person" && people.get(view.slug)) || null;
+    const viewUrl = () => (personIn() ? personUrl(view.slug) : BASE);
+    const personText = (x) => [x.tr && `${x.tr} çeviri`, x.port && `${x.port} port`, x.up && `${x.up} güncelleme`].filter(Boolean).join(" · ");
+    function authorHtml(p) {
+      let rest = p.author, html = "";
+      for (const c of p.credits) {
+        const i = rest.indexOf(c.name);
+        if (i < 0) continue;
+        html += `${esc(rest.slice(0, i))}<a class="person-link" href="${personUrl(c.slug)}" data-person="${esc(c.slug)}" title="${esc(c.name)} adlı çevirmenin tüm yamaları">${esc(c.name)}</a>`;
+        rest = rest.slice(i + c.name.length);
+      }
+      return html + esc(rest);
+    }
+    function renderViewBar() {
+      const bar = $("view-bar"), x = personIn(), favOn = Boolean(view && view.type === "fav");
+      $("fav-chip").classList.toggle("on", favOn);
+      $("fav-chip").setAttribute("aria-pressed", favOn);
+      qInput.placeholder = x ? `${x.name} yamalarında ara…` : favOn ? "Favorilerinde ara…" : `${all.length} oyun arasında ara…`;
+      bar.hidden = !x;
+      bar.innerHTML = x ? `
+        <div class="view-av">${esc(x.name[0].toLocaleUpperCase("tr"))}</div>
+        <div class="view-info">
+          <div class="view-kind">Çevirmen</div>
+          <h2 class="view-name">${esc(x.name)}</h2>
+          <div class="view-stats">${x.count} yama${x.count === x.tr ? "" : ` · ${personText(x)}`}</div>
+        </div>
+        <div class="view-acts">
+          <button class="mini" type="button" data-vact="copy">🔗 Linki Kopyala</button>
+          <button class="mini" type="button" data-vact="home">Tüm Yamalar</button>
+        </div>` : "";
+    }
+    // nav false: adres zaten doğru (geri tuşu ya da doğrudan link)
+    function setView(v, nav = true) {
+      view = v;
+      if (nav) {
+        try { if (location.pathname !== viewUrl() || location.search) history.pushState(null, "", viewUrl()); } catch {}
+      }
+      qInput.value = "";
+      query = "";
+      clearBtn.style.display = "none";
+      if (!active) setPageInfo(null);
+      renderViewBar();
+      apply();
+      if (v) (personIn() ? $("view-bar") : gridTitle).scrollIntoView({ behavior: "smooth", block: personIn() ? "start" : "center" });
     }
 
     function ratingStats(tid) {
@@ -1963,7 +2495,7 @@
           author: author || "Bilinmiyor",
           version: version || "—",
           size: size || "—",
-          note, bytes: sizeBytes(size), idx: out.length,
+          note, bytes: sizeBytes(size), idx: out.length, credits: creditsOf(author),
           key: norm(`${p[0]} ${titleId} ${author}`)
         });
       });
@@ -2033,6 +2565,7 @@
           <div class="card-cover">
             <div class="ph">${esc(p.name)}</div>
             ${coverImg(p)}
+            <button class="fav-heart ${favs[p.titleId] ? "on" : ""}" type="button" data-fav="${esc(p.titleId)}" aria-pressed="${Boolean(favs[p.titleId])}" aria-label="${esc(p.name)} favori" title="${favs[p.titleId] ? "Favorilerden çıkar" : "Favorilere ekle"}">${HEART}</button>
             ${p.note ? '<span class="note-dot">NOT</span>' : ""}
             ${st.count ? `<span class="rate-badge">★ ${st.avg.toFixed(1)}</span>` : ""}
           </div>
@@ -2047,6 +2580,16 @@
 
     function renderMore(reset) {
       if (reset) { grid.innerHTML = ""; shown = 0; }
+      if (!list.length && view && view.type === "fav" && !query) {
+        grid.innerHTML = `
+          <div class="state">
+            <b>Henüz favorin yok</b>
+            Bir oyunun kalbine basıp favorilerine ekle; yaması güncellenince bildirim çanından haber verelim.
+          </div>`;
+        moreWrap.style.display = "none";
+        $("req-bar").style.display = "none";
+        return;
+      }
       if (!list.length) {
         grid.innerHTML = `
           <div class="state">
@@ -2085,7 +2628,8 @@
     }
 
     function apply() {
-      const l = query ? all.filter((p) => p.key.includes(query)) : all.slice();
+      const base = !view ? all : view.type === "fav" ? all.filter((p) => favs[p.titleId]) : all.filter((p) => p.credits.some((c) => c.slug === view.slug));
+      const l = query ? base.filter((p) => p.key.includes(query)) : base.slice();
       const byName = (a, b) => a.name.localeCompare(b.name, "tr");
       const dir = sortDir[sort] || 1;
       if (sort === "az") l.sort((a, b) => dir * byName(a, b));
@@ -2098,8 +2642,8 @@
       });
       else l.sort((a, b) => dir * (a.bytes - b.bytes) || byName(a, b));
       list = l;
-      fresh.hidden = Boolean(query) || !all.length;
-      gridTitle.textContent = query ? "Arama Sonuçları" : "Tüm Yamalar";
+      fresh.hidden = Boolean(query || view) || !all.length;
+      gridTitle.textContent = query ? "Arama Sonuçları" : !view ? "Tüm Yamalar" : view.type === "fav" ? "Favorilerim" : "Yamaları";
       count.textContent = `${l.length} yama`;
       updateSortLabels();
       renderMore(true);
@@ -2112,10 +2656,21 @@
       const m = location.pathname.match(/\/oyun\/([^/]+?)(?:\.html)?$/);
       return (m ? m[1] : new URLSearchParams(location.search).get("oyun") || "").trim().toLowerCase();
     }
+    function personInUrl() {
+      const m = location.pathname.match(/\/cevirmen\/([^/]+?)(?:\.html)?$/);
+      return (m ? m[1] : new URLSearchParams(location.search).get("cevirmen") || "").trim().toLowerCase();
+    }
     const homeTitle = document.title;
     const descTag = document.querySelector('meta[name="description"]');
     const homeDesc = descTag.content;
     function setPageInfo(p) {
+      const who = !p && personIn();
+      if (who) {
+        document.title = `${who.name} Türkçe Yamaları (${who.count} Switch oyunu) | YamaNX`;
+        descTag.content = `${who.name} tarafından hazırlanan ${who.count} Nintendo Switch Türkçe yaması. YamaNX ile Switch, PC, Android ve iOS'ta ücretsiz ve tek dokunuşla kur.`;
+        document.querySelector('link[rel="canonical"]').href = `${SITE_URL}cevirmen/${who.slug}`;
+        return;
+      }
       const facts = p ? [
         p.author !== "Bilinmiyor" && `çevirmen ${p.author}`,
         p.version !== "—" && `sürüm ${p.version}`,
@@ -2131,8 +2686,10 @@
       if (!all.length) return;
       const slug = slugInUrl();
       const p = slug && all.find((x) => x.slug === slug);
-      if (p) { if (active !== p) openModal(p, false); }
-      else if (active) { closeDlModal(); hideModal(); }
+      if (p) { if (active !== p) openModal(p, false); return; }
+      if (active) { closeDlModal(); hideModal(); }
+      const who = personInUrl(), cur = personIn();
+      if ((people.has(who) ? who : "") !== (cur ? cur.slug : "")) setView(people.has(who) ? { type: "person", slug: who } : null, false);
     });
 
     // nav: true = adresi değiştir, "replace" = geçmişe yeni adım ekleme, false = adrese dokunma
@@ -2144,9 +2701,16 @@
       } catch {}
       setPageInfo(p);
       if (unsubComments) { unsubComments(); unsubComments = null; }
+      if (unsubReplies) { unsubReplies(); unsubReplies = null; }
       active = p;
       isEditingMine = false;
       currentComments = {};
+      currentReplies = {};
+      replyTo = null;
+      replyDraft = "";
+      openThreads.clear();
+      if (focusCmt && focusCmt.tid !== p.titleId) focusCmt = null;
+      renderFavBtn();
       const img = $("m-cover");
       img.style.visibility = "visible";
       let triedFb = false;
@@ -2158,7 +2722,7 @@
       img.src = coverSrc(p.titleId);
       img.alt = `${p.name} Türkçe yama`;
       $("m-title").textContent = p.name;
-      $("m-author").textContent = p.author;
+      $("m-author").innerHTML = authorHtml(p);
       $("m-version").textContent = p.version;
       $("m-size").textContent = p.size;
       $("m-tid").textContent = p.titleId;
@@ -2169,23 +2733,32 @@
       $("c-list").innerHTML = `<div class="cmt-empty">Yorumlar yükleniyor…</div>`;
       $("c-count").textContent = "";
       renderCommentFormState(p.titleId);
-      // Canlı yorum dinleyicisi (yeni yorum/puan/silme F5 olmadan anında güncellenir)
-      if (fbDb && fbMod) {
-        unsubComments = fbMod.onValue(fbMod.ref(fbDb, `comments/${p.titleId}`), (snap) => {
-          if (!active || active.titleId !== p.titleId) return;
-          currentComments = snap.val() || {};
-          renderRatingUI(p.titleId);
-          renderCommentFormState(p.titleId);
-          renderCommentList(p.titleId);
-        }, () => {
-          if (!active || active.titleId !== p.titleId) return;
-          $("c-list").innerHTML = `<div class="cmt-empty">Yorumlar şu an yüklenemedi.</div>`;
-        });
-      } else {
-        $("c-list").innerHTML = `<div class="cmt-empty">Yorum servisine şu an ulaşılamıyor.</div>`;
-      }
+      if (fbDb && fbMod) listenComments(p);
+      else if (fbFailed) $("c-list").innerHTML = FB_DOWN;
       modal.classList.add("open");
       document.body.classList.add("locked");
+    }
+
+    // Canlı yorum dinleyicisi (yeni yorum/puan/silme F5 olmadan anında güncellenir).
+    // Oyun linkiyle gelindiğinde pencere Firebase'den önce açılır; bağlantı kurulunca initFirebase burayı çağırır.
+    function listenComments(p) {
+      cmtReady = false;
+      unsubComments = fbMod.onValue(fbMod.ref(fbDb, `comments/${p.titleId}`), (snap) => {
+        if (!active || active.titleId !== p.titleId) return;
+        cmtReady = true;
+        currentComments = snap.val() || {};
+        renderRatingUI(p.titleId);
+        renderCommentFormState(p.titleId);
+        renderCommentList(p.titleId);
+      }, () => {
+        if (!active || active.titleId !== p.titleId) return;
+        $("c-list").innerHTML = `<div class="cmt-empty">Yorumlar şu an yüklenemedi.</div>`;
+      });
+      unsubReplies = watch(`replies/${p.titleId}`, (v) => {
+        if (!active || active.titleId !== p.titleId) return;
+        currentReplies = v || {};
+        renderCommentList(p.titleId);
+      });
     }
 
     function timeAgo(ts) {
@@ -2332,6 +2905,7 @@
     }
 
     function renderCommentList(tid) {
+      if (!cmtReady) return; // Yorumlar henüz gelmedi
       const listEl = $("c-list"), cntEl = $("c-count");
       const uidSet = new Set();
       for (const [u, c] of Object.entries(currentComments || {})) { if (c && c.text) uidSet.add(u); }
@@ -2359,6 +2933,12 @@
       if (rOnlyCnt) parts.push(`${rOnlyCnt} puan`);
       cntEl.textContent = parts.join(" · ");
 
+      // Canlı yenilemede yazılmakta olan cevabın imleci kaybolmasın
+      const oldTa = $("rep-text");
+      const caret = oldTa && document.activeElement === oldTa ? [oldTa.selectionStart, oldTa.selectionEnd] : null;
+      if (replyTo && !(currentComments[replyTo] && currentComments[replyTo].text)) { replyTo = null; replyDraft = ""; }
+      if (focusCmt && focusCmt.tid === tid && focusCmt.rid) openThreads.add(focusCmt.cuid);
+
       if (!items.length) {
         listEl.innerHTML = `<div class="cmt-empty">Henüz yorum veya puan yok. Bu yamayı denediysen ilk değerlendirmeyi sen bırak!</div>`;
         return;
@@ -2370,8 +2950,11 @@
         const name = (c && c.name) || displayNameForUid(uid, c ? "Oyuncu" : "");
         const init = (name[0] || "O").toUpperCase();
         const isRateOnly = !c;
+        const likers = c && socialOn ? Object.keys((likesDb[tid] || {})[uid] || {}) : [];
+        const liked = Boolean(currentUser && likers.includes(currentUser.uid));
+        const likeTip = likers.length ? esc(likers.slice(0, 12).map((u) => displayNameForUid(u, "Bir kullanıcı")).join(", ") + (likers.length > 12 ? "…" : "") + " beğendi") : "Bu yorumu beğen";
         return `
-          <div class="cmt-item ${isRateOnly ? "rate-only " : ""}${staff ? "is-staff" : isMine ? "mine" : ""}">
+          <div class="cmt-item ${isRateOnly ? "rate-only " : ""}${staff ? "is-staff" : isMine ? "mine" : ""}" ${c ? `data-cuid="${esc(uid)}"` : ""}>
             <div class="cmt-top">
               <div class="cmt-who">
                 <span class="cmt-av ${staff ? "staff" : ""}">${staff ? "★" : esc(init)}</span>
@@ -2384,14 +2967,77 @@
               <span class="cmt-time">${c ? esc(timeAgo(c.ts)) : "Sadece puan verdi"}</span>
             </div>
             ${c ? `<div class="cmt-txt">${esc(c.text)}</div>` : ""}
-            ${(isMine || canAdmin) ? `
+            ${(isMine || canAdmin || (c && socialOn)) ? `
               <div class="cmt-acts">
+                ${c && socialOn ? (isMine
+                  ? (likers.length ? `<span class="cmt-likes" title="${likeTip}">👍 ${likers.length}</span>` : "")
+                  : `<button class="cmt-act ${liked ? "on" : ""}" data-act="like" data-uid="${esc(uid)}" aria-pressed="${liked}" title="${likeTip}">👍 ${liked ? "Beğendin" : "Beğen"}${likers.length ? ` · ${likers.length}` : ""}</button>`) : ""}
+                ${c && socialOn ? `<button class="cmt-act ${replyTo === uid ? "on" : ""}" data-act="reply" data-uid="${esc(uid)}">💬 Cevapla</button>` : ""}
                 ${isMine && c ? `<button class="cmt-act" data-act="edit" data-uid="${esc(uid)}">✎ Düzenle</button>` : ""}
-                <button class="cmt-act danger" data-act="del" data-uid="${esc(uid)}" data-tid="${esc(tid)}" data-name="${esc(name)}">🗑 Sil</button>
+                ${isMine || canAdmin ? `<button class="cmt-act danger" data-act="del" data-uid="${esc(uid)}" data-tid="${esc(tid)}" data-name="${esc(name)}">🗑 Sil</button>` : ""}
                 ${canAdmin ? `<button class="cmt-act danger" data-act="ban" data-uid="${esc(uid)}" data-tid="${esc(tid)}" data-name="${esc(name)}">🚫 Banla</button>` : ""}
               </div>` : ""}
+            ${c && socialOn ? repliesHtml(uid) : ""}
           </div>`;
       }).join("");
+
+      const ta = $("rep-text");
+      if (ta) {
+        ta.value = replyDraft;
+        if (caret) { ta.focus({ preventScroll: true }); ta.setSelectionRange(caret[0], caret[1]); }
+      }
+      const find = (f) => f && listEl.querySelector(f.rid ? `[data-rid="${CSS.escape(f.rid)}"]` : `[data-cuid="${CSS.escape(f.cuid)}"]`);
+      if (focusCmt && focusCmt.tid === tid && find(focusCmt)) {
+        const f = focusCmt;
+        focusCmt = null;
+        flashAt = { ...f, until: Date.now() + 2900 };
+        // Pencerenin açılma hareketi bitsin, sonra yoruma kay
+        setTimeout(() => {
+          const el = active && active.titleId === f.tid && find(f);
+          if (el) el.scrollIntoView({ behavior: "instant", block: "center" });
+        }, 320);
+      }
+      if (flashAt && flashAt.tid === tid && flashAt.until > Date.now()) {
+        const el = find(flashAt);
+        if (el) el.classList.add("flash");
+      }
+    }
+
+    // Bir yorumun cevapları ve açıksa cevap kutusu
+    function repliesHtml(cuid) {
+      const items = Object.entries(currentReplies[cuid] || {}).filter(([, r]) => r && r.text).sort((a, b) => a[1].ts - b[1].ts);
+      const hidden = openThreads.has(cuid) || items.length <= 3 ? 0 : items.length - 2;
+      const rows = items.slice(hidden).map(([rid, r]) => {
+        const mine = currentUser && currentUser.uid === r.uid, staff = isStaffUid(r.uid);
+        const name = displayNameForUid(r.uid, "Oyuncu");
+        return `
+          <div class="rep" data-rid="${esc(rid)}">
+            <div class="cmt-top">
+              <div class="cmt-who">
+                <span class="${staff ? "cmt-name-staff" : ""}">${esc(name)}</span>
+                ${staff ? '<span class="cmt-tag staff">✓ Geliştirici</span>' : ""}
+                ${mine ? '<span class="cmt-tag me">Sen</span>' : ""}
+              </div>
+              <div class="rep-side">
+                <span class="cmt-time">${esc(timeAgo(r.ts))}</span>
+                ${mine || isAdmin ? `<button class="rep-del" type="button" data-act="rdel" data-uid="${esc(cuid)}" data-rid="${esc(rid)}" data-ruid="${esc(r.uid)}" data-name="${esc(name)}">Sil</button>` : ""}
+              </div>
+            </div>
+            <div class="cmt-txt">${esc(r.text)}</div>
+          </div>`;
+      }).join("");
+      const form = replyTo === cuid ? `
+        <div class="rep-form">
+          <textarea class="cmt-in" id="rep-text" maxlength="280" placeholder="Cevabını yaz…" aria-label="Cevabın"></textarea>
+          <div class="cmt-foot">
+            <span class="cmt-stat" id="rep-stat">${replyDraft.length} / 280</span>
+            <div style="display:flex;gap:6px">
+              <button class="mini" type="button" data-act="rcancel">Vazgeç</button>
+              <button class="btn-red" id="rep-send" type="button" data-act="rsend" ${replyBusy ? "disabled" : ""}>Cevapla</button>
+            </div>
+          </div>
+        </div>` : "";
+      return (rows ? `<div class="reps">${hidden ? `<button class="rep-more" type="button" data-act="rmore" data-uid="${esc(cuid)}">Önceki ${hidden} cevabı göster</button>` : ""}${rows}</div>` : "") + form;
     }
 
     async function logModAction(action, targetUid, targetName, tid = "", detail = "") {
@@ -2426,6 +3072,10 @@
         [`comments/${tid}/${uid}`]: null,
         [`userComments/${uid}/${tid}`]: null
       };
+      if (socialOn) {
+        patch[`likes/${tid}/${uid}`] = null;
+        patch[`replies/${tid}/${uid}`] = null;
+      }
       await fbReq("/.json", "PATCH", patch);
       if (isAdmin && currentUser && uid !== currentUser.uid) {
         const game = byTid(tid);
@@ -2479,6 +3129,7 @@
           touchedTids.add(t);
         }
       }
+      await addSocialCleanup(patch, uid, [], false);
       await fbReq("/.json", "PATCH", patch);
       await logModAction("ban", uid, safeName, "", `${safeReason} (${delCmts} yorum, ${delRates} puan temizlendi)`);
       for (const t of touchedTids) {
@@ -2538,6 +3189,7 @@
       for (const [t, byU] of Object.entries(allRates || {})) {
         if (byU && byU[uid] !== undefined) { patch[`ratings/${t}/${uid}`] = null; delRates++; touchedTids.add(t); }
       }
+      await addSocialCleanup(patch, uid, [], true);
       await fbReq("/.json", "PATCH", patch);
       delete profilesDb[uid];
       await logModAction("purge_user", uid, name || "Eski Anonim", "", `Verileri temizlendi (${delCmts} yorum, ${delRates} puan)`);
@@ -2660,13 +3312,14 @@
       const box = $("mod-list");
       box.innerHTML = `<div class="cmt-empty">Veriler yükleniyor…</div>`;
       try {
-        const [comments, ratings, profiles, banned, logs, announcements] = await Promise.all([
+        const [comments, ratings, profiles, banned, logs, announcements, replies] = await Promise.all([
           fbReq("/comments.json").catch(() => ({})),
           fbReq("/ratings.json").catch(() => ({})),
           fbReq("/profiles.json").catch(() => ({})),
           fbReq("/banned.json").catch(() => ({})),
           fbReq('/modLogs.json?orderBy="ts"&limitToLast=80').catch(() => ({})),
-          fbReq("/announcements.json").catch(() => ({}))
+          fbReq("/announcements.json").catch(() => ({})),
+          fbReq("/replies.json").catch(() => ({}))
         ]);
         modCache = {
           comments: comments || {},
@@ -2674,7 +3327,8 @@
           profiles: profiles || {},
           banned: banned || {},
           logs: logs || {},
-          announcements: announcements || {}
+          announcements: announcements || {},
+          replies: replies || {}
         };
         ratingsDb = modCache.ratings;
         profilesDb = modCache.profiles;
@@ -2766,6 +3420,32 @@
               </div>
             </div>`;
         }).join("");
+      } else if (activeModTab === "replies") {
+        let rows = [];
+        for (const [tid, byC] of Object.entries(modCache.replies)) {
+          for (const [cuid, items] of Object.entries(byC || {})) {
+            for (const [rid, r] of Object.entries(items || {})) if (r && r.text) rows.push({ tid, cuid, rid, ...r, name: displayNameForUid(r.uid), to: displayNameForUid(cuid) });
+          }
+        }
+        if (q) rows = rows.filter((r) => { const g = byTid(r.tid); return norm(`${r.name} ${r.to} ${r.text} ${r.uid} ${r.tid} ${g ? g.name : ""}`).includes(q); });
+        rows.sort((a, b) => b.ts - a.ts);
+        box.innerHTML = rows.length ? rows.slice(0, 120).map((r) => {
+          const game = byTid(r.tid), isSelf = currentUser && currentUser.uid === r.uid;
+          return `
+            <div class="mod-row">
+              <span class="mod-game" data-open-tid="${esc(r.tid)}">🎮 ${esc(game ? game.name : r.tid)}</span>
+              <div class="cmt-top">
+                <div class="cmt-who"><span>${esc(r.name)}</span><span class="cmt-tag">→ ${esc(r.to)}</span></div>
+                <span class="cmt-time">${esc(timeAgo(r.ts))}</span>
+              </div>
+              <div class="cmt-txt">${esc(r.text)}</div>
+              <div class="mod-uid" data-copy-uid="${esc(r.uid)}" title="UID kopyala">UID: ${esc(r.uid)}</div>
+              <div class="cmt-acts">
+                <button class="cmt-act danger" data-mact="del-reply" data-tid="${esc(r.tid)}" data-cuid="${esc(r.cuid)}" data-rid="${esc(r.rid)}" data-uid="${esc(r.uid)}" data-name="${esc(r.name)}">🗑 Sil</button>
+                ${!isSelf ? `<button class="cmt-act danger" data-mact="ban" data-tid="${esc(r.tid)}" data-uid="${esc(r.uid)}" data-name="${esc(r.name)}">🚫 Banla &amp; Tümünü Sil</button>` : ""}
+              </div>
+            </div>`;
+        }).join("") : `<div class="cmt-empty">${q ? "Aramayla eşleşen cevap yok." : "Henüz cevap yazılmamış."}</div>`;
       } else if (activeModTab === "announce") {
         const anns = Object.entries(announcementsDb || {})
           .filter(([, a]) => a && a.text)
@@ -2887,6 +3567,7 @@
           unban: '<span class="cmt-tag ok">✓ Ban Kaldırıldı</span>',
           delete_comment: '<span class="cmt-tag">🗑 Değerlendirme Silindi</span>',
           delete_rating: '<span class="cmt-tag">⭐ Puan Silindi</span>',
+          delete_reply: '<span class="cmt-tag">💬 Cevap Silindi</span>',
           purge_user: '<span class="cmt-tag anon">🧹 Veri Temizlendi</span>',
           announce: '<span class="cmt-tag me">📣 Duyuru</span>',
           rename: '<span class="cmt-tag staff">✎ Ad Değiştirildi</span>'
@@ -2930,12 +3611,14 @@
       // Siteden açıldıysa bir adım geri git; doğrudan linkle gelindiyse adresi ana sayfaya çevir
       try {
         if (history.state && history.state.yama) history.back();
-        else history.replaceState(null, "", BASE);
+        else history.replaceState(null, "", viewUrl());
       } catch {}
     }
     function hideModal() {
       setPageInfo(null);
       if (unsubComments) { unsubComments(); unsubComments = null; }
+      if (unsubReplies) { unsubReplies(); unsubReplies = null; }
+      focusCmt = null;
       active = null;
       modal.classList.remove("open");
       syncBodyLock();
@@ -3043,6 +3726,13 @@
       apply();
     });
     const onPick = (e) => {
+      const heart = e.target.closest("[data-fav]");
+      if (heart) {
+        e.preventDefault();
+        const game = byTid(heart.dataset.fav);
+        if (game) toggleFav(game);
+        return;
+      }
       const el = e.target.closest("[data-tid]");
       const p = el && byTid(el.dataset.tid);
       if (!p || e.ctrlKey || e.metaKey || e.shiftKey) return; // Ctrl/Shift ile tıklama yeni sekmede açsın
@@ -3050,7 +3740,7 @@
       openModal(p);
     };
     const onPickKey = (e) => {
-      if (e.key === " " && e.target.closest("[data-tid]")) onPick(e);
+      if (e.key === " " && e.target.closest("[data-tid]") && !e.target.closest("[data-fav]")) onPick(e);
     };
     grid.addEventListener("click", onPick);
     grid.addEventListener("keydown", onPickKey);
@@ -3081,6 +3771,25 @@
     });
     $("prev").addEventListener("click", () => rail.scrollBy({ left: -rail.clientWidth * 0.8, behavior: "smooth" }));
     $("next").addEventListener("click", () => rail.scrollBy({ left: rail.clientWidth * 0.8, behavior: "smooth" }));
+    $("fav-chip").addEventListener("click", () => {
+      if (!currentUser) favSignIn("list");
+      else setView(view && view.type === "fav" ? null : { type: "fav" });
+    });
+    $("m-fav").addEventListener("click", () => active && toggleFav(active));
+    $("m-author").addEventListener("click", (e) => {
+      const a = e.target.closest("[data-person]");
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      hideModal();
+      setView({ type: "person", slug: a.dataset.person });
+    });
+    $("view-bar").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-vact]"), x = personIn();
+      if (!b || !x) return;
+      if (b.dataset.vact === "home") { setView(null); return; }
+      navigator.clipboard?.writeText(`${SITE_URL}cevirmen/${x.slug}`)?.catch(() => {});
+      showToast("Çevirmen sayfasının linki kopyalandı ✓", "ok");
+    });
     $("m-close").addEventListener("click", closeModal);
     modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
     $("m-copy").addEventListener("click", (e) => active && copy(e.currentTarget, active.titleId));
@@ -3183,6 +3892,12 @@
       for (const id of Object.keys(announcementsDb || {})) disA.add(id);
       saveDismissedSet("yamanx-dis-anns", disA);
       saveDismissedSet("yamanx-dis-notices", new Set());
+      const lastAct = Math.max(0, ...activityItems().map((x) => x.ts));
+      if (lastAct > actState.cleared) {
+        actState = { seen: Math.max(actState.seen, lastAct), cleared: lastAct };
+        saveDismissedSet("yamanx-dis-acts", new Set());
+        saveActState();
+      }
       if (currentUser && Object.keys(myNoticesDb || {}).length) {
         try {
           await fbReq(`/notices/${currentUser.uid}.json`, "DELETE");
@@ -3195,9 +3910,17 @@
     });
     $("notif-list").addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-ndel]");
-      if (!btn) return;
+      if (!btn) {
+        const act = e.target.closest("[data-nact]");
+        if (act) openActivity(act.dataset.nact);
+        return;
+      }
       const { ndel, nid } = btn.dataset;
-      if (ndel === "ann") {
+      if (ndel === "act") {
+        const disX = getDismissedSet("yamanx-dis-acts");
+        disX.add(nid);
+        saveDismissedSet("yamanx-dis-acts", disX);
+      } else if (ndel === "ann") {
         const disA = getDismissedSet("yamanx-dis-anns");
         disA.add(nid);
         saveDismissedSet("yamanx-dis-anns", disA);
@@ -3215,6 +3938,9 @@
       }
       updateNotifBadge();
       renderNotifList();
+    });
+    $("notif-list").addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-nact]")) { e.preventDefault(); openActivity(e.target.dataset.nact); }
     });
     $("ann-p-close").addEventListener("click", closeAnnModal);
     $("ann-p-ok").addEventListener("click", closeAnnModal);
@@ -3318,6 +4044,8 @@
             showToast(reason.trim() ? "Silindi ve kullanıcıya bildirim gönderildi ✓" : "Değerlendirme silindi ✓", "ok");
             await loadModData();
           }
+        } else if (mact === "del-reply") {
+          if (await askDeleteReply({ tid, uid: btn.dataset.cuid, rid: btn.dataset.rid, ruid: uid, name })) await loadModData();
         } else if (mact === "purge") {
           if (await uiConfirm("Kullanıcının Tüm Verisini Sil", `"${name}" hesabının (UID: ${uid}) tüm puanları, yorumları ve profil kaydı veritabanından tamamen temizlenecek.\n\nEski/anonim test kayıtlarını silmek için idealdir.`, "Tamamen Temizle")) {
             const res = await purgeUser(uid, name);
@@ -3385,7 +4113,26 @@
       const btn = e.target.closest("[data-act]");
       if (!btn || !active) return;
       const { act, uid, tid, name } = btn.dataset;
-      if (act === "edit" && currentUser && currentUser.uid === uid) {
+      if (act === "like") {
+        toggleLike(active.titleId, uid);
+      } else if (act === "reply") {
+        if (!canTakePart()) return;
+        if (replyTo !== uid) replyDraft = "";
+        replyTo = replyTo === uid ? null : uid;
+        renderCommentList(active.titleId);
+        if ($("rep-text")) { $("rep-text").focus({ preventScroll: true }); $("rep-text").closest(".rep-form").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+      } else if (act === "rcancel") {
+        replyTo = null;
+        replyDraft = "";
+        renderCommentList(active.titleId);
+      } else if (act === "rsend") {
+        sendReply();
+      } else if (act === "rmore") {
+        openThreads.add(uid);
+        renderCommentList(active.titleId);
+      } else if (act === "rdel") {
+        await askDeleteReply({ tid: active.titleId, uid, rid: btn.dataset.rid, ruid: btn.dataset.ruid, name });
+      } else if (act === "edit" && currentUser && currentUser.uid === uid) {
         const mine = currentComments[uid];
         if (!mine) return;
         isEditingMine = true;
@@ -3430,6 +4177,13 @@
       }
     });
 
+    $("c-list").addEventListener("input", (e) => {
+      if (e.target.id !== "rep-text") return;
+      replyDraft = e.target.value;
+      $("rep-stat").className = "cmt-stat";
+      $("rep-stat").textContent = `${replyDraft.length} / 280`;
+    });
+
     $("c-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!active || !currentUser || isBanned || !userProfile?.name) return;
@@ -3471,6 +4225,11 @@
           [`userComments/${uid}/${tid}`]: ucObj,
           [`cooldowns/${uid}`]: { ".sv": "timestamp" }
         };
+        // Yorum uygulamadan silindiyse altında kalan eski beğeni ve cevaplar yeni yoruma geçmesin
+        if (!wasExisting && socialOn) {
+          if ((likesDb[tid] || {})[uid]) patch[`likes/${tid}/${uid}`] = null;
+          if (currentReplies[uid]) patch[`replies/${tid}/${uid}`] = null;
+        }
         await fbReq("/.json", "PATCH", patch);
         lastCommentAt = Date.now();
         myUserComments[tid] = { ...ucObj, ts: Date.now() };
@@ -3530,21 +4289,30 @@
           try { hdCovers = await hdRes.json(); } catch {}
         }
         all = parse(listText);
-        qInput.placeholder = `${all.length} oyun arasında ara…`;
-        const slug = slugInUrl();
+        buildPeople();
+        const slug = slugInUrl(), who = personInUrl();
+        if (people.has(who)) view = { type: "person", slug: who };
+        renderViewBar();
         const hit = all.find((x) => x.slug === slug) || byTid((params.get("id") || "").trim().toUpperCase());
-        if (slug && !hit) {
-          // Oyunun adı değişmiş ya da kaldırılmış: adıyla arama yap, boş sayfa gösterme
+        if ((slug && !hit) || (who && !view)) {
+          // Oyunun ya da çevirmenin adı değişmiş: adıyla arama yap, boş sayfa gösterme
           setPageInfo(null);
           history.replaceState(null, "", BASE);
-          qInput.value = slug.replace(/-/g, " ");
+          qInput.value = (slug || who).replace(/-/g, " ");
           query = norm(qInput.value);
           clearBtn.style.display = "grid";
         }
         renderMosaic();
         renderRail();
         apply();
+        redrawFavs({});
+        checkFavUpdates();
         if (hit) openModal(hit, "replace");
+        else if (view) {
+          setPageInfo(null);
+          if (location.pathname !== viewUrl()) history.replaceState(null, "", viewUrl());
+          $("view-bar").scrollIntoView({ block: "start" });
+        }
         // Firebase puan/yorum/auth servisini arka planda başlat (engellense bile arşiv tam çalışır)
         initFirebase();
       } catch (err) {
