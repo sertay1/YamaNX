@@ -580,6 +580,8 @@
     .cmt-tag.me { background: rgba(230, 0, 18, 0.14); color: var(--red-2); }
     .cmt-tag.staff { background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(45, 212, 191, 0.18)); border: 1px solid rgba(52, 211, 153, 0.48); color: #4ADE80; }
     [data-theme="light"] .cmt-tag.staff { color: #047857; }
+    .cmt-tag.tr { background: rgba(88, 101, 242, 0.18); color: #9AA5FF; }
+    [data-theme="light"] .cmt-tag.tr { color: #3F4BD1; }
     .cmt-tag.ok { background: rgba(34, 197, 94, 0.14); color: #22C55E; }
     .cmt-tag.ban { background: rgba(255, 51, 71, 0.16); color: var(--red-2); }
     .cmt-tag.anon { background: rgba(148, 163, 184, 0.14); color: var(--faint); }
@@ -760,6 +762,14 @@
     .acc-nick-row { display: flex; gap: 8px; }
     .acc-nick-row .btn-red { height: 42px; padding: 0 18px; font-size: 13.5px; flex: none; }
     .acc-hint { margin-top: 7px; font-size: 12px; color: var(--faint); }
+    .acc-tr:not([hidden]) { display: grid; gap: 4px; }
+    .acc-tr-who { font-size: 13.5px; font-weight: 700; margin-bottom: 6px; overflow-wrap: anywhere; }
+    .tr-sw { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; padding: 9px 0; text-align: left; color: var(--text); font-size: 13.5px; font-weight: 700; border-top: 1px solid var(--line); }
+    .tr-sw small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--faint); }
+    .tr-sw i { position: relative; flex: none; width: 42px; height: 24px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line-2); transition: background .2s, border-color .2s; }
+    .tr-sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
+    .tr-sw[aria-checked="true"] i { background: #16A34A; border-color: #16A34A; }
+    .tr-sw[aria-checked="true"] i::after { transform: translateX(18px); background: #fff; }
     .acc-hint.ok { color: #22C55E; }
     .acc-hint.err { color: var(--red-2); }
 
@@ -1393,6 +1403,7 @@
         </div>
         <div class="acc-hint" id="acc-nick-hint">Bir kez kaydetmen yeterli; her cihazda otomatik hatırlanır.</div>
       </div>
+      <div class="acc-profile acc-tr" id="acc-tr" hidden></div>
       <div class="acc-links">
       <button class="fav-chip acc-favs" id="acc-favs" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/></svg>
@@ -1588,6 +1599,10 @@
     let pendingFav = ""; // Giriş yapmadan kalbe basıldıysa oyunun Title ID'si, "Favorilerim"e basıldıysa "list"
     let waits = {}, waitRemote = false, pendingWait = null; // Beklenen oyunlar; pendingWait: girişten sonra tamamlanacak seçim
     let gameDb = null, gameDbJob = null, archive = null;
+    // Çevirmen rolü: rolü yönetici verir; kurallar yüklenmemişse trRemote false kalır, site eskisi gibi çalışır
+    let translators = {}, trRemote = false, trState = {}, trReady = false, ratingsReady = false;
+    let trCmts = {}, trTimer = null, trList = { of: null, s: "", list: [] };
+    const trSubs = new Map();
     let view = null; // null | { type: "fav" } | { type: "person", slug }
     let people = new Map();
 
@@ -1600,30 +1615,31 @@
       toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
     }
 
-    let dlgResolve = null;
+    let dlgResolve = null, dlgSuggest = null;
+    function drawDlgChips(chips) {
+      const el = $("dlg-chips");
+      el.innerHTML = chips.map((c) => `<button class="dlg-chip" type="button" data-chip="${esc(c)}">${esc(c)}</button>`).join("");
+      el.style.display = chips.length ? "flex" : "none";
+    }
     function closeDlg(val) {
       dlgModal.classList.remove("open");
       syncBodyLock();
       if (dlgResolve) { const r = dlgResolve; dlgResolve = null; r(val); }
     }
-    function openDialog({ title, desc = "", input = false, value = "", placeholder = "", okText = "Onayla", chips = [], hideCancel = false }) {
+    // suggest: yazdıkça önerileri yenileyen işlev; virgülden sonraki son ad için öneri verir
+    function openDialog({ title, desc = "", input = false, value = "", placeholder = "", okText = "Onayla", chips = [], hideCancel = false, suggest = null }) {
       return new Promise((resolve) => {
         dlgResolve = resolve;
         $("dlg-title").textContent = title;
         $("dlg-desc").textContent = desc;
         $("dlg-desc").style.display = desc ? "block" : "none";
         $("dlg-cancel").style.display = hideCancel ? "none" : "inline-flex";
-        const inp = $("dlg-input"), chipsEl = $("dlg-chips");
+        const inp = $("dlg-input");
+        dlgSuggest = suggest;
         inp.style.display = input ? "block" : "none";
         inp.value = value;
         inp.placeholder = placeholder;
-        if (chips && chips.length) {
-          chipsEl.innerHTML = chips.map((c) => `<button class="dlg-chip" type="button" data-chip="${esc(c)}">${esc(c)}</button>`).join("");
-          chipsEl.style.display = "flex";
-        } else {
-          chipsEl.innerHTML = "";
-          chipsEl.style.display = "none";
-        }
+        drawDlgChips(suggest ? suggest(value) : chips);
         $("dlg-ok").textContent = okText;
         dlgModal.classList.add("open");
         document.body.classList.add("locked");
@@ -1905,6 +1921,8 @@
         const prev = ratingsDb || {};
         const next = snap.val() || {};
         ratingsDb = next;
+        ratingsReady = true;
+        checkTr();
         if (all.length) {
           // Yalnızca puanı değişen kartları güncelle (#41)
           const allTids = new Set([...Object.keys(prev), ...Object.keys(next)]);
@@ -1931,6 +1949,15 @@
         refreshNotifs();
         if (active) renderCommentList(active.titleId);
       }, () => { socialOn = false; });
+
+      watch("translators", (v) => {
+        translators = v || {};
+        trRemote = true;
+        checkTr();
+        renderAccTr();
+        if (active) renderCommentList(active.titleId);
+        if (modModal.classList.contains("open") && activeModTab === "users") renderModTab();
+      }, () => { trRemote = false; });
 
       fbMod.onValue(fbMod.ref(fbDb, "profiles"), (snap) => {
         profilesDb = snap.val() || {};
@@ -2052,6 +2079,20 @@
           tag = '<span class="cmt-tag ok">💬 Cevap</span>';
           text = `<strong>${esc(displayNameForUid(x.from, "Bir kullanıcı"))}</strong>, ${game} yamasında ${x.mine ? "yorumuna" : "katıldığın konuşmaya"} cevap verdi`;
           extra = quote(x.text);
+        } else if (x.type === "tcmt") {
+          const st = Number(x.stars) || 0;
+          tag = '<span class="cmt-tag tr">✍ Yamana Yorum</span>';
+          text = `<strong>${esc(displayNameForUid(x.cuid, x.name || "Bir kullanıcı"))}</strong>, <strong>${esc(p ? shortName(p) : "")}</strong> ${x.edited ? "yamandaki yorumunu güncelledi" : "yamana yorum yaptı"}${st >= 1 && st <= 5 ? ` <span class="cmt-stars">★ ${st}</span>` : ""}`;
+          extra = quote(x.text);
+        } else if (x.type === "trate") {
+          const st = ratingStats(x.tid);
+          tag = '<span class="cmt-tag tr">★ Yamana Puan</span>';
+          text = `<strong>${esc(p ? shortName(p) : "")}</strong> yamana ${x.n > 1 ? `${x.n} puan` : "puan"} geldi`;
+          extra = `<div class="notif-quote">Ortalama ${st.avg.toFixed(1).replace(".", ",")} · toplam ${st.count} puan</div>`;
+        } else if (x.type === "role") {
+          tag = '<span class="cmt-tag tr">🌐 Çevirmen Rolü</span>';
+          text = `Artık YamaNX'te <strong>${esc(x.text)}</strong> adıyla çevirmensin! Yamalarına gelen yorum ve puanlar buraya düşecek.`;
+          extra = '<div class="notif-quote">İstediğin zaman Hesabım bölümünden kapatabilirsin.</div>';
         } else if (x.type === "wait") {
           tag = '<span class="cmt-tag ok">🎉 Beklediğin Yama</span>';
           text = `Beklediğin <strong>${esc(p ? shortName(p) : x.text)}</strong> yaması geldi!`;
@@ -2150,6 +2191,11 @@
       favRemote = false;
       waits = {};
       waitRemote = false;
+      trSubs.forEach((off) => off());
+      trSubs.clear();
+      trCmts = {};
+      trState = {};
+      trReady = false;
     }
     function startUserSocial(user) {
       if ((currentUser && currentUser.uid) !== (user ? user.uid : null) && (currentUser || user)) return; // Bu arada hesap değişti
@@ -2159,6 +2205,7 @@
       loadActState();
       redrawFavs(before);
       redrawWaits();
+      renderAccTr();
       if (!user) {
         if (view && view.type === "fav") setView(null);
         return;
@@ -2172,7 +2219,8 @@
           refreshNotifs();
         }),
         watch(`favorites/${user.uid}`, (v) => onRemoteFavs(v || {}), () => { pendingFav = ""; }),
-        watch(`waits/${user.uid}`, (v) => onRemoteWaits(v || {}), () => { pendingWait = null; })
+        watch(`waits/${user.uid}`, (v) => onRemoteWaits(v || {}), () => { pendingWait = null; }),
+        watch(`trState/${user.uid}`, (v) => { trState = v || {}; trReady = true; checkTr(); renderAccTr(); })
       ];
     }
     // Kendi yorumlarının ve cevap yazdığın yorumların altını dinle
@@ -2218,16 +2266,40 @@
       for (const [tid, w] of Object.entries(waits)) {
         if (w && w.u && fresh(w.u)) out.push({ id: `w_${tid}`, type: "wait", tid: w.g || tid, ts: w.u, text: String(w.n) });
       }
+      const role = myRole();
+      if (role) {
+        if (fresh(role.t)) out.push({ id: "t_role", type: "role", tid: "", ts: Number(role.t), text: String(role.n) });
+        const since = Math.max(Number(role.t) || 0, Number(trState.cs) || 0), withCmt = new Set();
+        if (trReady && !trState.offC) {
+          for (const [tid, byU] of Object.entries(trCmts)) {
+            for (const [u, c] of Object.entries(byU || {})) {
+              if (u === me || !c || !c.text) continue;
+              withCmt.add(`${tid}/${u}`);
+              if (c.ts > since && fresh(c.ts)) out.push({ id: `tc_${tid}_${u}`, type: "tcmt", tid, cuid: u, ts: Number(c.ts), name: c.name, text: String(c.text), stars: c.stars, edited: Boolean(c.edited) });
+            }
+          }
+        }
+        // Yorum yazanın puanı yorum bildiriminde görünür, ayrıca bildirilmez
+        if (trReady && !trState.offR) {
+          const mine = new Set(trPatches().map((p) => p.titleId));
+          for (const [tid, byU] of Object.entries(trState.k || {})) {
+            if (!mine.has(tid)) continue;
+            const ts = Object.entries(byU || {}).filter(([u, x]) => x && fresh(x) && (ratingsDb[tid] || {})[u] && !withCmt.has(`${tid}/${u}`)).map(([, x]) => Number(x));
+            if (ts.length) out.push({ id: `tr_${tid}`, type: "trate", tid, ts: Math.max(...ts), n: ts.length });
+          }
+        }
+      }
       const dis = getDismissedSet("yamanx-dis-acts");
       return out.filter((x) => !dis.has(`${x.id}@${x.ts}`)).sort((a, b) => b.ts - a.ts).slice(0, 60);
     }
 
     function openActivity(key) {
       const x = activityItems().find((i) => `${i.id}@${i.ts}` === key);
+      if (x && x.type === "role") { closeNotifModal(); openAccModal(); return; }
       const p = x && byTid(x.tid);
       if (!p) { showToast("Bu oyun artık listede yok.", "err"); return; }
       closeNotifModal();
-      focusCmt = x.type === "fav" || x.type === "wait" ? null : { tid: x.tid, cuid: x.cuid, rid: x.rid || "" };
+      focusCmt = x.cuid ? { tid: x.tid, cuid: x.cuid, rid: x.rid || "" } : null;
       if (active === p) renderCommentList(p.titleId);
       else openModal(p);
     }
@@ -2329,6 +2401,10 @@
     // Hesap silme, ban ve veri temizliğinde: kullanıcının beğenileri, cevapları ve yorumlarının altındakiler
     async function addSocialCleanup(patch, uid, cmtTids, full) {
       if (full && waitRemote) patch[`waits/${uid}`] = null;
+      if (translators[uid]) {
+        patch[`translators/${uid}`] = null;
+        patch[`trState/${uid}`] = null;
+      }
       if (!socialOn) return;
       const [allReplies, idx] = await Promise.all([
         isAdmin ? fbReq("/replies.json") : null,
@@ -2576,6 +2652,121 @@
     function closeWaitModal() {
       waitModal.classList.remove("open");
       syncBodyLock();
+    }
+
+    // ---------- Çevirmen rolü: adı geçen yamalara gelen yorum ve puanların bildirimi ----------
+    // translators/<uid> = { s: "swatalk,...", n: "Swatalk", t: verildiği an }   Yalnızca yönetici yazar.
+    // trState/<uid> = { offC, offR: kapatılan bildirimler, cs: yorumların açıldığı an, i: hangi adlarla başlatıldı, k: { oyun: { puanlayan: görüldüğü an } } }
+    const slugsOf = (r) => String((r && r.s) || "").split(",").filter(Boolean);
+    const myRole = () => (currentUser && !isBanned && translators[currentUser.uid]) || null;
+    function trPatches() {
+      const r = myRole(), s = (r && r.s) || "";
+      if (trList.of !== all || trList.s !== s) {
+        const slugs = slugsOf(r);
+        trList = { of: all, s, list: slugs.length ? all.filter((p) => p.credits.some((c) => slugs.includes(c.slug))) : [] };
+      }
+      return trList.list;
+    }
+    function trTag(uid, tid = "") {
+      const r = translators[uid];
+      if (!r) return "";
+      const p = tid && byTid(tid), slugs = slugsOf(r);
+      const own = Boolean(p && p.credits.some((c) => c.role === "tr" && slugs.includes(c.slug)));
+      return `<span class="cmt-tag tr" title="Yamalardaki adı: ${esc(r.n)}">🌐 ${own ? "Bu yamanın çevirmeni" : "Çevirmen"}</span>`;
+    }
+    function checkTr() {
+      const role = myRole(), me = currentUser && currentUser.uid;
+      const mine = role && trReady && ratingsReady && all.length ? trPatches() : [];
+      // Yorum için puan şart; yalnızca başkasının puan verdiği yamaların yorumları dinlenir
+      const raters = (tid) => Object.entries(ratingsDb[tid] || {}).filter(([u, v]) => u !== me && v >= 1 && v <= 5).map(([u]) => u);
+      const want = new Set(trState.offC ? [] : mine.map((p) => p.titleId).filter((t) => raters(t).length));
+      for (const [t, off] of trSubs) if (!want.has(t)) { off(); trSubs.delete(t); delete trCmts[t]; }
+      for (const t of want) {
+        if (trSubs.has(t)) continue;
+        trSubs.set(t, () => {});
+        trSubs.set(t, watch(`comments/${t}`, (v) => { trCmts[t] = v || {}; queueTr(); }));
+      }
+      if (mine.length) {
+        // Puanların tarihi tutulmaz; ilk görüldükleri an yazılır. Rol verilmeden ya da bildirim kapalıyken gelenler 0 olur, bildirilmez
+        const first = trState.i !== role.s, known = trState.k || {}, k = { ...known }, patch = {};
+        const at = first || trState.offR ? 0 : Date.now(), root = `trState/${me}`;
+        for (const p of mine) {
+          for (const u of raters(p.titleId)) {
+            if ((known[p.titleId] || {})[u] !== undefined) continue;
+            k[p.titleId] = { ...k[p.titleId], [u]: at };
+            patch[`${root}/k/${p.titleId}/${u}`] = at;
+          }
+        }
+        if (first) patch[`${root}/i`] = role.s;
+        if (Object.keys(patch).length) {
+          trState = { ...trState, k, i: role.s };
+          fbReq("/.json", "PATCH", patch).catch(() => {});
+        }
+      }
+      queueTr();
+    }
+    // Onlarca yamanın yorumu art arda gelirken çanı her seferinde yeniden çizme
+    function queueTr() {
+      clearTimeout(trTimer);
+      trTimer = setTimeout(refreshNotifs, 60);
+    }
+    function renderAccTr() {
+      const box = $("acc-tr"), r = myRole();
+      box.hidden = !r;
+      if (!r) { box.innerHTML = ""; return; }
+      const names = slugsOf(r).map((s) => (people.has(s) ? `<a class="person-link" href="${personUrl(s)}" data-person="${esc(s)}">${esc(people.get(s).name)}</a>` : esc(s))).join(", ");
+      const sw = (key, label, desc) => `<button class="tr-sw" type="button" role="switch" aria-checked="${!trState[key]}" data-trpref="${key}"><span>${label}<small>${desc}</small></span><i></i></button>`;
+      box.innerHTML = `
+        <div class="acc-profile-lbl">🌐 Çevirmen Hesabı</div>
+        <div class="acc-tr-who">${names} · ${trPatches().length} yama</div>
+        ${sw("offC", "Yorum bildirimleri", "Yamalarına yorum yapılınca haber ver")}
+        ${sw("offR", "Puan bildirimleri", "Yamalarına yorumsuz puan verilince haber ver")}`;
+    }
+    async function toggleTrPref(key) {
+      if (!myRole() || !trReady) return;
+      const before = { ...trState }, off = !trState[key];
+      const patch = { [key]: off || null };
+      // Kapalıyken gelenler açınca topluca düşmesin
+      if (key === "offC" && !off) patch.cs = Date.now();
+      const put = (s) => { trState = s; checkTr(); renderAccTr(); };
+      put({ ...trState, ...patch });
+      try {
+        await fbReq(`/trState/${currentUser.uid}.json`, "PATCH", patch);
+        showToast(`${key === "offC" ? "Yorum" : "Puan"} bildirimleri ${off ? "kapatıldı" : "açıldı"} ✓`, "ok");
+      } catch {
+        put({ ...trState, offC: before.offC, offR: before.offR, cs: before.cs });
+        showToast("Ayar kaydedilemedi.", "err");
+      }
+    }
+    // Yönetici: adı yamalardaki çevirmen listesinden eşleştirip rolü verir
+    function suggestPeople(raw) {
+      const done = raw.split(",").slice(0, -1).map((x) => personSlug(x.trim())), q = personSlug(raw.split(",").pop().trim());
+      return [...people.values()].filter((x) => !done.includes(x.slug) && x.slug.includes(q))
+        .sort((a, b) => (b.slug === q) - (a.slug === q) || b.slug.startsWith(q) - a.slug.startsWith(q) || b.count - a.count)
+        .slice(0, 8).map((x) => x.name);
+    }
+    async function setTranslator(uid, name, raw) {
+      if (!isAdmin || !currentUser) throw new Error("Admin yetkisi gerekli.");
+      if (!trRemote) throw new Error("Önce yeni Firebase kurallarını yayınlaman gerekiyor.");
+      const found = [];
+      for (const part of raw.split(",").map((x) => x.trim()).filter(Boolean)) {
+        const x = people.get(personSlug(part));
+        if (!x) throw new Error(`"${part}" adı yamalarda geçmiyor. Önerilerden seç.`);
+        const other = Object.entries(translators).find(([u, r]) => u !== uid && slugsOf(r).includes(x.slug));
+        if (other) throw new Error(`"${x.name}" zaten ${displayNameForUid(other[0])} hesabına bağlı.`);
+        if (!found.includes(x)) found.push(x);
+      }
+      if (!found.length) throw new Error("Yamalardaki adını seçmelisin.");
+      const s = found.map((x) => x.slug).join(","), n = found.map((x) => x.name).join(", ");
+      if (s.length > 200 || n.length > 200) throw new Error("Çok fazla ad seçtin.");
+      await fbReq(`/translators/${uid}.json`, "PUT", { s, n, t: { ".sv": "timestamp" } });
+      await logModAction("translator", uid, name, "", `Çevirmen rolü verildi: ${n}`);
+      return n;
+    }
+    async function dropTranslator(uid, name) {
+      if (!isAdmin || !currentUser) throw new Error("Admin yetkisi gerekli.");
+      await fbReq("/.json", "PATCH", { [`translators/${uid}`]: null, [`trState/${uid}`]: null });
+      await logModAction("translator", uid, name, "", "Çevirmen rolü alındı");
     }
 
     // ---------- Çevirmen sayfası: /YamaNX/cevirmen/swatalk ----------
@@ -3191,6 +3382,7 @@
                 <span class="cmt-av ${staff ? "staff" : ""}">${staff ? "★" : esc(init)}</span>
                 <span class="${staff ? "cmt-name-staff" : ""}">${esc(name)}</span>
                 ${staff ? '<span class="cmt-tag staff">✓ Geliştirici</span>' : ""}
+                ${trTag(uid, tid)}
                 ${isMine ? '<span class="cmt-tag me">Sen</span>' : ""}
                 ${c && c.edited ? '<span class="cmt-tag">düzenlendi</span>' : ""}
                 ${stars >= 1 && stars <= 5 ? `<span class="cmt-stars">${"★".repeat(stars)}<span class="cmt-stars-off">${"★".repeat(5 - stars)}</span></span>` : ""}
@@ -3247,6 +3439,7 @@
               <div class="cmt-who">
                 <span class="${staff ? "cmt-name-staff" : ""}">${esc(name)}</span>
                 ${staff ? '<span class="cmt-tag staff">✓ Geliştirici</span>' : ""}
+                ${trTag(r.uid, active ? active.titleId : "")}
                 ${mine ? '<span class="cmt-tag me">Sen</span>' : ""}
               </div>
               <div class="rep-side">
@@ -3522,6 +3715,7 @@
         : userProfile
           ? "Yönetici olarak adını değiştirdiğinde tüm eski yorumların da otomatik güncellenir."
           : "Hoş geldin! Yorumların için tek seferlik kullanıcı adını belirle (daha sonra değiştirilemez).";
+      renderAccTr();
       accModal.classList.add("open");
       document.body.classList.add("locked");
       if (focusNick && !locked) setTimeout(() => nickIn.focus(), 120);
@@ -3758,7 +3952,7 @@
           if (!u.name && b.name) u.name = b.name;
         }
         let users = Array.from(map.values()).sort((a, b) => (b.cmts + b.rates) - (a.cmts + a.rates));
-        if (q) users = users.filter((u) => norm(`${u.name} ${u.uid}`).includes(q));
+        if (q) users = users.filter((u) => norm(`${u.name} ${u.uid} ${translators[u.uid] ? `çevirmen ${translators[u.uid].n}` : ""}`).includes(q));
         if (!users.length) {
           box.innerHTML = `<div class="cmt-empty">Kullanıcı bulunamadı.</div>`;
           return;
@@ -3772,12 +3966,15 @@
                 <div class="cmt-who">
                   <span class="${isSelf ? "cmt-name-staff" : ""}">${esc(u.name || "Eski Anonim Kullanıcı")}</span>
                   ${isSelf ? '<span class="cmt-tag staff">✓ Admin</span>' : banned ? '<span class="cmt-tag ban">Banlı</span>' : u.hasProfile ? '<span class="cmt-tag ok">Aktif</span>' : '<span class="cmt-tag anon">Eski Anonim</span>'}
+                  ${translators[u.uid] ? `<span class="cmt-tag tr">🌐 ${esc(translators[u.uid].n)}</span>` : ""}
                 </div>
                 <span class="cmt-time">${u.cmts} yorum · ${u.rates} puan</span>
               </div>
               <div class="mod-uid" data-copy-uid="${esc(u.uid)}" title="UID kopyala">UID: ${esc(u.uid)}</div>
               <div class="cmt-acts">
                 ${u.hasProfile || isSelf ? `<button class="cmt-act" data-mact="rename" data-uid="${esc(u.uid)}" data-name="${esc(u.name || "")}">✎ Ad Değiştir</button>` : ""}
+                ${u.hasProfile && !banned ? `<button class="cmt-act" data-mact="tr-set" data-uid="${esc(u.uid)}" data-name="${esc(u.name)}">🌐 ${translators[u.uid] ? "Çevirmen Adını Değiştir" : "Çevirmen Yap"}</button>` : ""}
+                ${translators[u.uid] ? `<button class="cmt-act danger" data-mact="tr-drop" data-uid="${esc(u.uid)}" data-name="${esc(u.name || "Kullanıcı")}">Çevirmenliği Al</button>` : ""}
                 ${!isSelf ? `<button class="cmt-act danger" data-mact="purge" data-uid="${esc(u.uid)}" data-name="${esc(u.name || "Eski Anonim")}">🧹 Verilerini Sil</button>` : ""}
                 ${!isSelf ? (banned
                   ? `<button class="cmt-act" data-mact="unban" data-uid="${esc(u.uid)}" data-name="${esc(u.name || "Kullanıcı")}">✓ Banı Kaldır</button>`
@@ -3820,6 +4017,7 @@
           delete_rating: '<span class="cmt-tag">⭐ Puan Silindi</span>',
           delete_reply: '<span class="cmt-tag">💬 Cevap Silindi</span>',
           purge_user: '<span class="cmt-tag anon">🧹 Veri Temizlendi</span>',
+          translator: '<span class="cmt-tag tr">🌐 Çevirmen Rolü</span>',
           announce: '<span class="cmt-tag me">📣 Duyuru</span>',
           rename: '<span class="cmt-tag staff">✎ Ad Değiştirildi</span>'
         };
@@ -4114,9 +4312,13 @@
     $("dlg-input").addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); closeDlg($("dlg-input").value); }
     });
+    $("dlg-input").addEventListener("input", (e) => { if (dlgSuggest) drawDlgChips(dlgSuggest(e.target.value)); });
     $("dlg-chips").addEventListener("click", (e) => {
-      const ch = e.target.closest("[data-chip]");
-      if (ch) { $("dlg-input").value = ch.dataset.chip; $("dlg-input").focus(); }
+      const ch = e.target.closest("[data-chip]"), inp = $("dlg-input");
+      if (!ch) return;
+      inp.value = dlgSuggest ? [...inp.value.split(",").slice(0, -1).map((x) => x.trim()), ch.dataset.chip].join(", ") : ch.dataset.chip;
+      inp.focus();
+      if (dlgSuggest) drawDlgChips(dlgSuggest(inp.value));
     });
 
     // Auth, Hesabım, Ban Ekranı & Pro Moderasyon olayları
@@ -4227,6 +4429,15 @@
     $("ann-p-ok").addEventListener("click", closeAnnModal);
     annModal.addEventListener("click", (e) => { if (e.target === annModal) closeAnnModal(); });
 
+    $("acc-tr").addEventListener("click", (e) => {
+      const sw = e.target.closest("[data-trpref]"), a = e.target.closest("[data-person]");
+      if (sw) { toggleTrPref(sw.dataset.trpref); return; }
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      closeAccModal();
+      if (active) hideModal();
+      setView({ type: "person", slug: a.dataset.person });
+    });
     $("c-as-change").addEventListener("click", () => openAccModal(true));
     $("acc-list").addEventListener("click", async (e) => {
       const openEl = e.target.closest("[data-acc-open]");
@@ -4306,6 +4517,27 @@
           if (nextName !== null && nextName.trim()) {
             const cnt = await renameUser(uid, name, nextName);
             showToast(`Ad güncellendi (${cnt} yorum güncellendi) ✓`, "ok");
+            await loadModData();
+          }
+        } else if (mact === "tr-set") {
+          const had = translators[uid];
+          const raw = await uiPrompt({
+            title: had ? "Çevirmen Adını Değiştir" : "Çevirmen Yap",
+            desc: `"${name}" yamalarda hangi adla geçiyor? Yazıp önerilerden seç. Birden fazla adı varsa araya virgül koy.\n\nÖnce Discord'dan gerçekten o çevirmen olduğunu doğrula.`,
+            value: had ? had.n : "",
+            placeholder: "Yamalardaki adı (örn. Swatalk)",
+            okText: "Kaydet",
+            suggest: suggestPeople
+          });
+          if (raw !== null) {
+            const n = await setTranslator(uid, name, raw);
+            showToast(`${name} artık çevirmen: ${n} ✓`, "ok");
+            await loadModData();
+          }
+        } else if (mact === "tr-drop") {
+          if (await uiConfirm("Çevirmenliği Al", `"${name}" kullanıcısının çevirmen etiketi kalkacak ve yama bildirimleri kesilecek. Yorumları silinmez.`, "Rolü Al")) {
+            await dropTranslator(uid, name);
+            showToast("Çevirmen rolü alındı ✓", "ok");
             await loadModData();
           }
         } else if (mact === "del") {
@@ -4589,6 +4821,8 @@
         redrawFavs({});
         checkFavUpdates();
         checkWaits();
+        checkTr();
+        renderAccTr();
         if (hit) openModal(hit, "replace");
         else if (view) {
           setPageInfo(null);
