@@ -285,6 +285,8 @@
     .search svg { width: 20px; height: 20px; color: var(--faint); }
     .search input { flex: 1; min-width: 0; height: 46px; background: none; border: 0; outline: none; color: var(--text); font: 600 16px "Manrope", sans-serif; }
     .search input::placeholder { color: var(--faint); font-weight: 500; }
+    .search input:placeholder-shown { text-overflow: ellipsis; }
+    @media (max-width: 820px) { .search .kbd { display: none; } }
     .kbd { font: 600 12px "JetBrains Mono", monospace; color: var(--faint); border: 1px solid var(--line-2); border-radius: 6px; padding: 2px 7px; }
     .clear { display: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: 13px; }
     .seg { display: flex; padding: 4px; gap: 2px; background: var(--surface-2); border-radius: 15px; flex: none; }
@@ -665,7 +667,7 @@
     .card:hover .fav-heart, .fav-heart:focus-visible, .fav-heart.on { opacity: 1; }
     .fav-heart:hover { transform: scale(1.12); }
     .fav-heart.on { color: #FF4D5E; }
-    .fav-heart.on svg, .fav-btn.on svg, .fav-chip.on svg { fill: currentColor; }
+    .fav-heart.on svg, .fav-btn.on svg { fill: currentColor; }
     @media (hover: none) { .fav-heart { opacity: .92; } }
     .sheet-actions .fav-btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; padding: 0 18px;
@@ -673,14 +675,26 @@
       font-weight: 800; font-size: 14px; white-space: nowrap; transition: border-color .2s, color .2s;
     }
     .sheet-actions .fav-btn:hover, .sheet-actions .fav-btn.on { border-color: rgba(255, 51, 71, 0.5); color: var(--red-2); }
-    .sec-side { display: flex; align-items: center; gap: 12px; flex: none; }
+    .dock-fav {
+      display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px; border-radius: 15px; flex: none;
+      background: rgba(230, 0, 18, 0.12); border: 1px solid rgba(255, 51, 71, 0.42); color: var(--text);
+      font-weight: 800; font-size: 13.5px; white-space: nowrap; transition: background .2s, border-color .2s, color .2s;
+    }
+    .dock-fav svg { width: 18px; height: 18px; fill: var(--red-2); flex: none; }
+    .dock-fav:hover { background: rgba(230, 0, 18, 0.2); border-color: var(--red-2); }
+    .dock-fav b { min-width: 20px; padding: 1px 6px; border-radius: 99px; background: var(--red); color: #fff; font-size: 11.5px; line-height: 18px; text-align: center; }
+    .dock-fav b:empty { display: none; }
+    .dock-fav.on { background: var(--red); border-color: var(--red); color: #fff; }
+    .dock-fav.on svg { fill: #fff; }
+    .dock-fav.on b { background: #fff; color: var(--red); }
     .fav-chip {
       display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px;
       background: var(--surface); border: 1px solid var(--line-2); color: var(--soft); font-weight: 800; font-size: 13px;
       white-space: nowrap; transition: border-color .2s, color .2s, background .2s;
     }
     .fav-chip:hover { border-color: var(--red-2); color: var(--text); }
-    .fav-chip.on { background: var(--red); border-color: var(--red); color: #fff; }
+    .fav-chip.acc-favs { width: 100%; justify-content: center; padding: 12px 14px; margin-bottom: 18px; }
+    .acc-favs svg { color: var(--red-2); fill: currentColor; }
 
     .person-link { color: inherit; text-decoration: underline; text-decoration-color: var(--red-2); text-underline-offset: 3px; text-decoration-thickness: 2px; }
     .person-link:hover { color: var(--red-2); }
@@ -920,13 +934,23 @@
     }
     @media (max-width: 640px) {
       .reps, .rep-form { margin-left: 6px; }
+      .nav-item.nav-auth-cta { white-space: nowrap; }
+      .nav-item.nav-auth-cta svg { display: none; }
+      .dlg-acts .mini { align-items: center; justify-content: center; }
+    }
+    @media (max-width: 365px) {
+      nav .nav-item[href*="github.com"] { display: none; }
+    }
+    @media (max-width: 640px) {
       .cmt-act { padding: 6px 11px; }
       .rep-del { padding: 6px; }
       .fav-heart { top: 6px; left: 6px; width: 32px; height: 32px; }
       .sheet-actions .fav-btn { height: 48px; padding: 0 15px; }
-      .sec-side { gap: 9px; }
-      .sec-side .sec-sub { font-size: 12.5px; }
-      .fav-chip { padding: 7px 11px; font-size: 12px; }
+      .dock-inner { flex-direction: row; flex-wrap: wrap; align-items: center; }
+      .dock-inner .search { flex: 1 1 0; padding-right: 4px; }
+      .dock-inner .seg { flex: 1 0 100%; }
+      .dock-fav { height: 40px; padding: 0 12px; gap: 6px; font-size: 12.5px; border-radius: 13px; }
+      .dock-fav svg { width: 16px; height: 16px; }
       .view-bar { flex-wrap: wrap; gap: 13px; padding: 16px; border-radius: 18px; scroll-margin-top: 130px; }
       .view-av { width: 48px; height: 48px; border-radius: 15px; font-size: 22px; }
       .view-info { flex: 1 1 0; }
@@ -1020,6 +1044,10 @@
         <button class="clear" id="clear" type="button" aria-label="Temizle">✕</button>
         <span class="kbd">/</span>
       </label>
+      <button class="dock-fav" id="fav-chip" type="button" aria-pressed="false" title="Favori yamaların">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/></svg>
+        <span>Favoriler</span><b id="fav-n"></b>
+      </button>
       <div class="seg" id="seg">
         <button class="on" data-sort="az">A–Z</button>
         <button data-sort="newest">En Yeni</button>
@@ -1048,13 +1076,7 @@
       <div class="view-bar" id="view-bar" hidden></div>
       <div class="sec-head">
         <div class="sec-title" id="grid-title">Tüm Yamalar</div>
-        <div class="sec-side">
-          <span class="sec-sub" id="count"></span>
-          <button class="fav-chip" id="fav-chip" type="button" aria-pressed="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/></svg>
-            <span id="fav-chip-lbl">Favorilerim</span>
-          </button>
-        </div>
+        <div class="sec-sub" id="count"></div>
       </div>
       <div class="grid" id="grid">
         <div class="state"><div class="spinner"></div>Yama arşivi yükleniyor…</div>
@@ -1199,7 +1221,7 @@
         </details>
         <details>
           <summary>Favoriye aldığım yama güncellenince nasıl haberim olur?</summary>
-          <div class="ans">Oyunun üstündeki kalbe basıp favorilerinize ekleyin. Yaması güncellendiğinde siteye bir sonraki girişinizde bildirim çanında görünür. Bunun için Google ile giriş yapmanız yeterlidir; favorileriniz tüm cihazlarınızda aynı olur.</div>
+          <div class="ans">Oyunun üstündeki kalbe basıp favorilerinize ekleyin. Listenizi arama çubuğundaki "Favoriler" düğmesinden veya Hesabım penceresinden açabilirsiniz. Yaması güncellendiğinde siteye bir sonraki girişinizde bildirim çanında görünür. Bunun için Google ile giriş yapmanız yeterlidir; favorileriniz tüm cihazlarınızda aynı olur.</div>
         </details>
         <details>
           <summary>Bu siteden oyun (NSP / XCI / ROM) indirebilir miyim?</summary>
@@ -1348,6 +1370,10 @@
         </div>
         <div class="acc-hint" id="acc-nick-hint">Bir kez kaydetmen yeterli; her cihazda otomatik hatırlanır.</div>
       </div>
+      <button class="fav-chip acc-favs" id="acc-favs" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/></svg>
+        <span id="acc-favs-lbl">Favorilerim</span>
+      </button>
       <div class="cmt-head" style="margin-top:0">
         <h3>Değerlendirmelerim</h3>
         <span id="acc-total-cnt"></span>
@@ -1649,6 +1675,13 @@
           if (msg) { msg.textContent = "Giriş başarısız: " + err.code; msg.className = "rate-msg err"; }
         }
       }
+    }
+
+    // Google'a doğrudan göndermeden önce neden giriş gerektiğini söyle
+    async function askSignIn(why) {
+      const ok = await uiConfirm("Giriş yapman gerekiyor", `${why} Google hesabınla birkaç saniyede giriş yapabilirsin; e-posta adresin kimseye görünmez.`, "Google ile Giriş Yap");
+      if (ok) doGoogleSignIn();
+      else pendingFav = "";
     }
 
     async function saveNickname(rawName) {
@@ -1991,6 +2024,7 @@
 
     function openNotifModal() {
       if (!bellOn()) return;
+      if (!currentUser) { askSignIn("Bildirimlerini görmek için giriş yap: yorumuna cevap gelince ve favori yaman güncellenince haberin olur."); return; }
       const maxAnnTs = Math.max(0, ...Object.values(announcementsDb || {}).map((a) => Number((a && a.ts) || 0)));
       if (maxAnnTs > getSeenTs("yamanx-seen-ann-ts")) setSeenTs("yamanx-seen-ann-ts", maxAnnTs);
       notifSeenBefore = actState.seen;
@@ -2041,10 +2075,10 @@
     // Bildirimler ayrıca yazılmaz: kullanıcının kendi yorumlarına gelen beğeni ve cevaplardan üretilir.
     // Böylece kimse başkasına sahte bildirim gönderemez; beğeni geri alınınca ya da cevap silinince bildirim de kalkar.
     const watch = (path, cb, onErr = () => {}) => fbMod.onValue(fbMod.ref(fbDb, path), (snap) => cb(snap.val()), onErr);
-    const bellOn = () => !isBanned && Boolean(currentUser);
+    const bellOn = () => !isBanned;
     function syncBell() {
       $("notif-btn").style.display = bellOn() ? "inline-flex" : "none";
-      if (!bellOn() && notifModal.classList.contains("open")) closeNotifModal();
+      if ((!bellOn() || !currentUser) && notifModal.classList.contains("open")) closeNotifModal();
     }
     function refreshNotifs() {
       updateNotifBadge();
@@ -2147,8 +2181,8 @@
     }
 
     // Beğenmek ve cevaplamak için giriş ve kullanıcı adı gerekir
-    function canTakePart() {
-      if (!currentUser) { doGoogleSignIn(); return false; }
+    function canTakePart(why) {
+      if (!currentUser) { askSignIn(why); return false; }
       if (isBanned) return false;
       if (!userProfile || !userProfile.name) {
         showToast("Önce tek seferlik kullanıcı adını belirle.", "err");
@@ -2159,7 +2193,7 @@
     }
 
     async function toggleLike(tid, cuid) {
-      if (!canTakePart() || cuid === currentUser.uid) return;
+      if (!canTakePart("Yorumları beğenmek için giriş yap.") || cuid === currentUser.uid) return;
       const me = currentUser.uid;
       const had = Boolean(((likesDb[tid] || {})[cuid] || {})[me]);
       const put = (on) => {
@@ -2179,7 +2213,7 @@
     }
 
     async function sendReply() {
-      if (!active || !replyTo || replyBusy || !canTakePart()) return;
+      if (!active || !replyTo || replyBusy || !canTakePart("Yorumlara cevap yazmak için giriş yap.")) return;
       const tid = active.titleId, cuid = replyTo, me = currentUser.uid, text = replyDraft.trim();
       const stat = (msg) => { const s = $("rep-stat"); if (s) { s.className = "cmt-stat err"; s.textContent = msg; } };
       if (text.length < 2 || text.length > 280) { stat("Cevap en az 2 karakter olmalı."); return; }
@@ -2288,7 +2322,8 @@
     function redrawFavs(before) {
       const changed = [...new Set([...Object.keys(before), ...Object.keys(favs)])].filter((t) => Boolean(before[t]) !== Boolean(favs[t]));
       const n = Object.keys(favs).filter(byTid).length;
-      $("fav-chip-lbl").textContent = n ? `Favorilerim (${n})` : "Favorilerim";
+      $("fav-n").textContent = n || "";
+      $("acc-favs-lbl").textContent = n ? `Favorilerim (${n})` : "Favorilerim";
       if (active) renderFavBtn();
       if (changed.length && view && view.type === "fav") apply();
       else changed.forEach(refreshCard);
@@ -2310,8 +2345,7 @@
     }
     function favSignIn(want) {
       pendingFav = want;
-      showToast(want === "list" ? "Favorilerini görmek için giriş yap" : "Giriş yapınca favorilerine eklenecek ♥", "ok");
-      doGoogleSignIn();
+      askSignIn(want === "list" ? "Favorilerini görmek için giriş yap." : "Bu yamayı favorilerine eklemek için giriş yap; yama güncellenince haber verelim.");
     }
     async function toggleFav(p) {
       if (!currentUser) { favSignIn(p.titleId); return; }
@@ -2402,7 +2436,7 @@
       const bar = $("view-bar"), x = personIn(), favOn = Boolean(view && view.type === "fav");
       $("fav-chip").classList.toggle("on", favOn);
       $("fav-chip").setAttribute("aria-pressed", favOn);
-      qInput.placeholder = x ? `${x.name} yamalarında ara…` : favOn ? "Favorilerinde ara…" : `${all.length} oyun arasında ara…`;
+      qInput.placeholder = x ? `${x.name} yamalarında ara…` : favOn ? "Favorilerinde ara…" : `${all.length} oyunda ara…`;
       bar.hidden = !x;
       bar.innerHTML = x ? `
         <div class="view-av">${esc(x.name[0].toLocaleUpperCase("tr"))}</div>
@@ -2811,7 +2845,7 @@
 
     async function submitRating(stars) {
       if (!active) return;
-      if (!currentUser) { doGoogleSignIn(); return; }
+      if (!currentUser) { askSignIn("Yamaya puan vermek için giriş yap."); return; }
       if (isBanned) return;
       if (!userProfile || !userProfile.name) {
         showToast("Puan vermeden önce tek seferlik kullanıcı adını belirle.", "err");
@@ -3775,6 +3809,11 @@
       if (!currentUser) favSignIn("list");
       else setView(view && view.type === "fav" ? null : { type: "fav" });
     });
+    $("acc-favs").addEventListener("click", () => {
+      closeAccModal();
+      if (active) hideModal();
+      setView({ type: "fav" });
+    });
     $("m-fav").addEventListener("click", () => active && toggleFav(active));
     $("m-author").addEventListener("click", (e) => {
       const a = e.target.closest("[data-person]");
@@ -4116,7 +4155,7 @@
       if (act === "like") {
         toggleLike(active.titleId, uid);
       } else if (act === "reply") {
-        if (!canTakePart()) return;
+        if (!canTakePart("Yorumlara cevap yazmak için giriş yap.")) return;
         if (replyTo !== uid) replyDraft = "";
         replyTo = replyTo === uid ? null : uid;
         renderCommentList(active.titleId);
