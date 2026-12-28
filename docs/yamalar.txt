@@ -767,3 +767,4 @@ Reigns Kings & Queens|0100CCE00A4F2000|https://archive.org/download/YamaNX_Serta
 DEAD OR ALIVE Xtreme 3 Scarlet|01009CC00C97C000|https://archive.org/download/YamaNX_Sertay/DEAD%20OR%20ALIVE%20Xtreme%203%20Scarlet.zip|mechastyler|V1.0.6|43.68 MB
 The Wolf Among Us Remastered|0100E000276F6000|https://archive.org/download/YamaNX_Sertay/The%20Wolf%20Among%20Us%20Remastered.zip|HAИN ''X'' PARK|V1.0.1|17.95 MB
 Five Hearts Under One Roof|01008A3022CDC000|https://archive.org/download/YamaNX_Sertay/Five%20Hearts%20Under%20One%20Roof.zip|HAИN ''X'' PARK|V1.0.0|1.48 MB
+Professor Layton and the New World of Steam|01007E301AA90000|https://archive.org/download/YamaNX_Sertay/Professor%20Layton%20and%20the%20New%20World%20of%20Steam.zip|Yapımcı: ebuone / Port: mechastyler|V1.0.2|64.63 MB
