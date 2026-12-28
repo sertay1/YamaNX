@@ -690,6 +690,24 @@
     .fav-chip.acc-favs { width: 100%; justify-content: center; padding: 12px 14px; margin-bottom: 18px; }
     .acc-favs svg { color: var(--red-2); fill: currentColor; }
 
+    .state-actions .btn-red { height: 42px; padding: 0 18px; font-size: 14px; }
+    .req-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+    .req-bar .btn-ghost { height: 40px; padding: 0 16px; font-size: 13.5px; }
+    .acc-links { display: flex; gap: 10px; margin-bottom: 18px; }
+    .acc-links .fav-chip.acc-favs { flex: 1; min-width: 0; margin: 0; }
+    .wait-sheet { padding: 24px 26px 20px; width: min(560px, 100%); display: flex; flex-direction: column; overflow: hidden; }
+    .wait-desc { color: var(--muted); font-size: 13.5px; line-height: 1.55; margin-bottom: 14px; }
+    .wait-sheet .mod-list { margin-top: 14px; height: 42vh; flex: 0 1 auto; gap: 8px; }
+    .wait-sheet .mini { white-space: nowrap; flex: none; }
+    .wait-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px 11px 15px; border-radius: 13px; background: var(--bg); border: 1px solid var(--line); }
+    .wait-row div { min-width: 0; font-weight: 700; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+    .wait-row small { display: block; margin-top: 2px; font-weight: 600; font-size: 11.5px; color: var(--faint); }
+    .wait-row .mini { display: inline-flex; }
+    .wait-row .mini.go { background: var(--red); border-color: var(--red); color: #fff; }
+    .wait-row .mini.on { color: var(--red-2); border-color: rgba(255, 51, 71, 0.5); }
+    .wait-foot { margin-top: 14px; font-size: 12.5px; color: var(--muted); text-align: center; }
+    .wait-foot a, .wait-sheet .cmt-empty a { color: var(--red-2); font-weight: 800; }
+
     .person-link { color: inherit; text-decoration: underline; text-decoration-color: var(--red-2); text-underline-offset: 3px; text-decoration-thickness: 2px; }
     .person-link:hover { color: var(--red-2); }
     .view-bar {
@@ -850,7 +868,12 @@
       .card-name { font-size: 13.5px; margin-top: 8px; }
       .card-meta { font-size: 12px; }
       .req-bar { flex-direction: column; align-items: stretch; text-align: center; padding: 18px 16px; }
-      .req-bar .btn-red { width: 100%; height: 44px; }
+      .req-bar .btn-red, .req-bar .btn-ghost { width: 100%; height: 44px; justify-content: center; }
+      .wait-sheet { padding: 24px 18px calc(18px + env(safe-area-inset-bottom)); }
+      .wait-sheet .cmt-in { font-size: 16px; }
+      .wait-sheet .mod-list { height: 50dvh; }
+      .acc-links { gap: 8px; }
+      .acc-links .fav-chip.acc-favs { padding: 12px 8px; }
       .how { margin-top: 64px; padding: 26px 18px; border-radius: 22px; }
       .how h2 { font-size: 26px; }
       .how-lead { font-size: 14.5px; }
@@ -1076,8 +1099,11 @@
         <button class="btn-ghost" id="more-btn">Daha Fazla Göster</button>
       </div>
       <div class="req-bar" id="req-bar">
-        <p><strong>Aradığın oyun listede yok mu?</strong> Yeni yama isteği veya eksik bildirimleri için Discord sunucuma katılabilirsin.</p>
-        <a class="btn-red" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">Discord'dan Yama İste →</a>
+        <p><strong>Aradığın oyun listede yok mu?</strong> Oyununu seç, yaması eklenince haber verelim. Yama istemek için Discord sunucuma katılabilirsin.</p>
+        <div class="req-acts">
+          <button class="btn-ghost" type="button" data-wait-open>🔔 Gelince Haber Ver</button>
+          <a class="btn-red" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">Discord'dan Yama İste →</a>
+        </div>
       </div>
     </section>
 
@@ -1208,11 +1234,15 @@
         </details>
         <details>
           <summary>Puan vermek ve yorum yapmak için neden Google girişi isteniyor?</summary>
-          <div class="ans">Google girişi yalnızca bot ve spam yorumları engellemek içindir. E-posta adresiniz veya Google profil bilgileriniz veritabanında saklanmaz ve paylaşılmaz; yalnızca seçtiğiniz kullanıcı adı, yorumlarınız, cevaplarınız ve beğenileriniz görünür. Favorilerinizi sizden başkası göremez. Puan ve yorumunuzu dilediğiniz zaman silebilirsiniz.</div>
+          <div class="ans">Google girişi yalnızca bot ve spam yorumları engellemek içindir. E-posta adresiniz veya Google profil bilgileriniz veritabanında saklanmaz ve paylaşılmaz; yalnızca seçtiğiniz kullanıcı adı, yorumlarınız, cevaplarınız ve beğenileriniz görünür. Favorilerinizi sizden başkası göremez; beklediğiniz oyunları yalnızca site yöneticisi görebilir. Puan ve yorumunuzu dilediğiniz zaman silebilirsiniz.</div>
         </details>
         <details>
           <summary>Favoriye aldığım yama güncellenince nasıl haberim olur?</summary>
           <div class="ans">Oyunun üstündeki kalbe basıp favorilerinize ekleyin. Listenizi arama çubuğunun sağındaki kalpten veya Hesabım penceresinden açabilirsiniz. Yaması güncellendiğinde siteye bir sonraki girişinizde bildirim çanında görünür. Bunun için Google ile giriş yapmanız yeterlidir; favorileriniz tüm cihazlarınızda aynı olur.</div>
+        </details>
+        <details>
+          <summary>Arşivde olmayan bir oyunun yaması gelince nasıl haberim olur?</summary>
+          <div class="ans">Oyunu arayın ve <strong>Gelince Haber Ver</strong> düğmesine basıp listeden seçin. Yaması arşive eklendiğinde siteye bir sonraki girişinizde bildirim çanında görünür. Beklediğiniz oyunları Hesabım penceresindeki <strong>Beklediklerim</strong> düğmesinden görebilir ve silebilirsiniz.</div>
         </details>
         <details>
           <summary>Bu siteden oyun (NSP / XCI / ROM) indirebilir miyim?</summary>
@@ -1361,10 +1391,13 @@
         </div>
         <div class="acc-hint" id="acc-nick-hint">Bir kez kaydetmen yeterli; her cihazda otomatik hatırlanır.</div>
       </div>
+      <div class="acc-links">
       <button class="fav-chip acc-favs" id="acc-favs" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/></svg>
         <span id="acc-favs-lbl">Favorilerim</span>
       </button>
+      <button class="fav-chip acc-favs" id="acc-waits" type="button">🔔 <span id="acc-waits-lbl">Beklediklerim</span></button>
+      </div>
       <div class="cmt-head" style="margin-top:0">
         <h3>Değerlendirmelerim</h3>
         <span id="acc-total-cnt"></span>
@@ -1384,6 +1417,18 @@
         </div>
       </div>
       <div class="mod-list" id="notif-list"></div>
+    </div>
+  </div>
+
+  <!-- Gelince Haber Ver: arşivde olmayan oyunu listeden seçme -->
+  <div class="modal" id="wait-modal" role="dialog" aria-modal="true" aria-label="Gelince Haber Ver">
+    <div class="sheet wait-sheet">
+      <button class="x" id="wait-close" aria-label="Kapat">✕</button>
+      <div class="mod-head" style="margin-bottom:6px"><h2>🔔 Gelince Haber Ver</h2></div>
+      <p class="wait-desc">Oyununu listeden seç. Türkçe yaması eklenince sitedeki bildirim çanına haber düşer.</p>
+      <input class="cmt-in" id="wait-q" type="text" maxlength="80" placeholder="Oyunun adını yaz (örn. Zelda)" aria-label="Oyun ara" autocomplete="off" spellcheck="false">
+      <div class="mod-list" id="wait-list" aria-live="polite"></div>
+      <p class="wait-foot">İsteğini çevirmenler de görsün: <a href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">Discord'da yaz →</a></p>
     </div>
   </div>
 
@@ -1420,6 +1465,7 @@
         <div class="mod-tabs" id="mod-tabs">
           <button class="mod-tab on" data-mtab="evals">⭐ Değerlendirmeler</button>
           <button class="mod-tab" data-mtab="replies">💬 Cevaplar</button>
+          <button class="mod-tab" data-mtab="waits">🔔 Beklenenler</button>
           <button class="mod-tab" data-mtab="users">👥 Kullanıcılar</button>
           <button class="mod-tab" data-mtab="banned">🚫 Banlılar</button>
           <button class="mod-tab" data-mtab="announce">📣 Duyurular</button>
@@ -1520,7 +1566,7 @@
     const qInput = $("q"), clearBtn = $("clear"), seg = $("seg");
     const grid = $("grid"), rail = $("rail"), fresh = $("fresh"), count = $("count"), gridTitle = $("grid-title");
     const moreWrap = $("more-wrap"), moreBtn = $("more-btn");
-    const modal = $("modal"), accModal = $("acc-modal"), modModal = $("mod-modal"), notifModal = $("notif-modal"), annModal = $("ann-modal"), dlModal = $("dl-modal"), dlgModal = $("dlg-modal"), topBtn = $("top");
+    const modal = $("modal"), accModal = $("acc-modal"), modModal = $("mod-modal"), notifModal = $("notif-modal"), waitModal = $("wait-modal"), annModal = $("ann-modal"), dlModal = $("dl-modal"), dlgModal = $("dlg-modal"), topBtn = $("top");
 
     let all = [], list = [], shown = 0, query = "", sort = "az", active = null, hdCovers = {};
     const sortDir = { az: 1, newest: -1, rating: -1, size: -1 };
@@ -1538,6 +1584,8 @@
     const openThreads = new Set(), threadSubs = new Map();
     let actState = { seen: 0, cleared: 0 }, favs = {}, favRemote = false;
     let pendingFav = ""; // Giriş yapmadan kalbe basıldıysa oyunun Title ID'si, "Favorilerim"e basıldıysa "list"
+    let waits = {}, waitRemote = false, pendingWait = null; // Beklenen oyunlar; pendingWait: girişten sonra tamamlanacak seçim
+    let gameDb = null, gameDbJob = null, archive = null;
     let view = null; // null | { type: "fav" } | { type: "person", slug }
     let people = new Map();
 
@@ -1584,7 +1632,7 @@
     const uiPrompt = (opts) => openDialog({ ...opts, input: true });
 
     function syncBodyLock() {
-      const anyOpen = [modal, accModal, modModal, notifModal, annModal, dlModal, dlgModal].some((m) => m.classList.contains("open"));
+      const anyOpen = [modal, accModal, modModal, notifModal, waitModal, annModal, dlModal, dlgModal].some((m) => m.classList.contains("open"));
       if (!anyOpen) document.body.classList.remove("locked");
     }
 
@@ -1659,6 +1707,7 @@
         await fbMod.signInWithPopup(fbAuth, googleProvider);
       } catch (err) {
         pendingFav = "";
+        pendingWait = null;
         if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
           await fbMod.signInWithRedirect(fbAuth, googleProvider);
         } else if (err && err.code !== "auth/popup-closed-by-user") {
@@ -1672,7 +1721,7 @@
     async function askSignIn(why) {
       const ok = await uiConfirm("Giriş yapman gerekiyor", `${why} Google hesabınla birkaç saniyede giriş yapabilirsin; e-posta adresin kimseye görünmez.`, "Google ile Giriş Yap");
       if (ok) doGoogleSignIn();
-      else pendingFav = "";
+      else { pendingFav = ""; pendingWait = null; }
     }
 
     async function saveNickname(rawName) {
@@ -1842,7 +1891,7 @@
         startUserSocial(user);
         updateAuthUI();
         updateNotifBadge();
-        if (user && !isBanned && !userProfile && wasLoggedOut && !active) {
+        if (user && !isBanned && !userProfile && wasLoggedOut && !active && !waitModal.classList.contains("open")) {
           openAccModal(true);
         }
       });
@@ -2001,6 +2050,9 @@
           tag = '<span class="cmt-tag ok">💬 Cevap</span>';
           text = `<strong>${esc(displayNameForUid(x.from, "Bir kullanıcı"))}</strong>, ${game} yamasında ${x.mine ? "yorumuna" : "katıldığın konuşmaya"} cevap verdi`;
           extra = quote(x.text);
+        } else if (x.type === "wait") {
+          tag = '<span class="cmt-tag ok">🎉 Beklediğin Yama</span>';
+          text = `Beklediğin <strong>${esc(p ? shortName(p) : x.text)}</strong> yaması geldi!`;
         } else {
           tag = '<span class="cmt-tag staff">♥ Favori Güncellendi</span>';
           text = `${game} yaması güncellendi`;
@@ -2015,7 +2067,7 @@
 
     function openNotifModal() {
       if (!bellOn()) return;
-      if (!currentUser) { askSignIn("Bildirimlerini görmek için giriş yap: yorumuna cevap gelince ve favori yaman güncellenince haberin olur."); return; }
+      if (!currentUser) { askSignIn("Bildirimlerini görmek için giriş yap: yorumuna cevap gelince, favori yaman güncellenince ve beklediğin yama eklenince haberin olur."); return; }
       const maxAnnTs = Math.max(0, ...Object.values(announcementsDb || {}).map((a) => Number((a && a.ts) || 0)));
       if (maxAnnTs > getSeenTs("yamanx-seen-ann-ts")) setSeenTs("yamanx-seen-ann-ts", maxAnnTs);
       notifSeenBefore = actState.seen;
@@ -2094,6 +2146,8 @@
       myReplyIdx = {};
       threadReplies = {};
       favRemote = false;
+      waits = {};
+      waitRemote = false;
     }
     function startUserSocial(user) {
       if ((currentUser && currentUser.uid) !== (user ? user.uid : null) && (currentUser || user)) return; // Bu arada hesap değişti
@@ -2102,6 +2156,7 @@
       favs = {};
       loadActState();
       redrawFavs(before);
+      redrawWaits();
       if (!user) {
         if (view && view.type === "fav") setView(null);
         return;
@@ -2114,7 +2169,8 @@
           actState = { seen: Math.max(actState.seen, Number(v.seen) || 0), cleared: Math.max(actState.cleared, Number(v.cleared) || 0) };
           refreshNotifs();
         }),
-        watch(`favorites/${user.uid}`, (v) => onRemoteFavs(v || {}), () => { pendingFav = ""; })
+        watch(`favorites/${user.uid}`, (v) => onRemoteFavs(v || {}), () => { pendingFav = ""; }),
+        watch(`waits/${user.uid}`, (v) => onRemoteWaits(v || {}), () => { pendingWait = null; })
       ];
     }
     // Kendi yorumlarının ve cevap yazdığın yorumların altını dinle
@@ -2157,6 +2213,9 @@
         const size = f.ps && f.ps !== f.s ? `Boyut: ${f.ps} → ${f.s}` : "";
         out.push({ id: `f_${tid}`, type: "fav", tid, ts: f.u, text: [ver, size].filter(Boolean).join(" · ") || "Yeni dosya yüklendi" });
       }
+      for (const [tid, w] of Object.entries(waits)) {
+        if (w && w.u && fresh(w.u)) out.push({ id: `w_${tid}`, type: "wait", tid: w.g || tid, ts: w.u, text: String(w.n) });
+      }
       const dis = getDismissedSet("yamanx-dis-acts");
       return out.filter((x) => !dis.has(`${x.id}@${x.ts}`)).sort((a, b) => b.ts - a.ts).slice(0, 60);
     }
@@ -2166,7 +2225,7 @@
       const p = x && byTid(x.tid);
       if (!p) { showToast("Bu oyun artık listede yok.", "err"); return; }
       closeNotifModal();
-      focusCmt = x.type === "fav" ? null : { tid: x.tid, cuid: x.cuid, rid: x.rid || "" };
+      focusCmt = x.type === "fav" || x.type === "wait" ? null : { tid: x.tid, cuid: x.cuid, rid: x.rid || "" };
       if (active === p) renderCommentList(p.titleId);
       else openModal(p);
     }
@@ -2267,6 +2326,7 @@
 
     // Hesap silme, ban ve veri temizliğinde: kullanıcının beğenileri, cevapları ve yorumlarının altındakiler
     async function addSocialCleanup(patch, uid, cmtTids, full) {
+      if (full && waitRemote) patch[`waits/${uid}`] = null;
       if (!socialOn) return;
       const [allReplies, idx] = await Promise.all([
         isAdmin ? fbReq("/replies.json") : null,
@@ -2371,6 +2431,149 @@
       favs = { ...favs, ...patch };
       fbReq(`/favorites/${currentUser.uid}.json`, "PATCH", patch).catch(() => {});
       refreshNotifs();
+    }
+
+    // ---------- Gelince haber ver: arşivde olmayan oyunlar ----------
+    // Oyun adı elle yazılmaz, listeden (oyunlar.txt, update-hd-covers.yml üretir) seçilir ve Title ID ile eşleştirilir
+    const shortName = (p) => p.name.replace(/\s*-\s*Türkçe Yama$/i, "");
+    const WAIT_MAX = 50;
+    // Title ID'nin son üç hanesi güncelleme/eklenti numarasıdır; ID tutmazsa (Avrupa/Japonya sürümü) oyunun tam adına bakılır
+    function inArchive(ids, name) {
+      if (!archive || archive.of !== all) {
+        archive = { of: all, tid: new Map(), slug: new Map() };
+        for (const p of all) {
+          archive.tid.set(p.titleId.slice(0, 13), p);
+          archive.slug.set(slugOf(shortName(p)), p);
+        }
+      }
+      for (const id of ids) if (archive.tid.has(id.slice(0, 13))) return archive.tid.get(id.slice(0, 13));
+      return archive.slug.get(slugOf(name)) || null;
+    }
+    const waitIds = (tid, w) => [tid, ...String(w.i || "").split(",").filter(Boolean)];
+    const waitOf = (ids) => ids.find((id) => waits[id]) || "";
+    function redrawWaits() {
+      const n = Object.keys(waits).length;
+      $("acc-waits-lbl").textContent = n ? `Beklediklerim (${n})` : "Beklediklerim";
+      if (waitModal.classList.contains("open")) renderWaitList();
+      refreshNotifs();
+    }
+    function onRemoteWaits(remote) {
+      const first = !waitRemote, want = pendingWait;
+      waitRemote = true;
+      waits = remote;
+      checkWaits();
+      redrawWaits();
+      if (!first || !want) return;
+      pendingWait = null;
+      if (!isBanned && !waitOf(want.ids)) toggleWait(want);
+    }
+    // Beklenen oyun arşive eklendiyse bildirimi oluştur; 30 gün sonra listeden düşür
+    function checkWaits() {
+      if (!all.length || !currentUser || !waitRemote) return;
+      const patch = {};
+      for (const [tid, w] of Object.entries(waits)) {
+        if (!w) continue;
+        if (w.u) {
+          if (Date.now() - w.u > 30 * 86400000) patch[tid] = null;
+          continue;
+        }
+        const p = inArchive(waitIds(tid, w), w.n);
+        if (p) patch[tid] = { ...w, g: p.titleId, u: Date.now() };
+      }
+      if (!Object.keys(patch).length) return;
+      waits = { ...waits };
+      for (const [tid, w] of Object.entries(patch)) { if (w) waits[tid] = w; else delete waits[tid]; }
+      fbReq(`/waits/${currentUser.uid}.json`, "PATCH", patch).catch(() => {});
+    }
+    async function toggleWait({ ids, n }) {
+      if (!currentUser) {
+        pendingWait = { ids, n };
+        askSignIn(`"${n}" yaması eklenince haber vermemiz için giriş yap.`);
+        return;
+      }
+      if (!waitRemote) { showToast("Şu an kaydedilemiyor, biraz sonra tekrar dene.", "err"); return; }
+      const had = waitOf(ids), tid = had || ids[0], before = waits[tid];
+      if (!had && Object.keys(waits).length >= WAIT_MAX) { showToast(`En fazla ${WAIT_MAX} oyun bekleyebilirsin.`, "err"); return; }
+      const w = { n: n.slice(0, 160), t: Date.now() };
+      if (ids.length > 1) w.i = ids.slice(1, 6).join(",");
+      const put = (v) => {
+        waits = { ...waits };
+        if (v) waits[tid] = v; else delete waits[tid];
+        redrawWaits();
+      };
+      put(had ? null : w);
+      try {
+        await fbReq(`/waits/${currentUser.uid}/${tid}.json`, had ? "DELETE" : "PUT", had ? undefined : w);
+        showToast(had ? "Listenden çıkarıldı" : "Yaması gelince haber vereceğiz 🔔", "ok");
+      } catch {
+        put(before);
+        if (await recheckBan()) return;
+        showToast("Kaydedilemedi.", "err");
+      }
+    }
+    function loadGameDb() {
+      return gameDbJob || (gameDbJob = fetch("/YamaNX/oyunlar.txt").then((r) => {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.text();
+      }).then((t) => {
+        gameDb = t.split("\n").filter(Boolean).map((l) => {
+          const i = l.lastIndexOf("|"), n = l.slice(0, i), s = slugOf(n);
+          return { n, ids: l.slice(i + 1).trim().split(","), s, flat: s.replace(/-/g, "") };
+        });
+      }).catch((e) => { gameDbJob = null; throw e; }));
+    }
+    function findGames(raw) {
+      const id = raw.trim().toUpperCase();
+      if (/^[0-9A-F]{16}$/.test(id)) return gameDb.filter((g) => g.ids.some((x) => x.slice(0, 13) === id.slice(0, 13)));
+      const words = slugOf(raw).split("-").filter((w) => w && !/^(turkce|yama|yamasi)$/.test(w));
+      if (!words.length) return [];
+      const q = words.join("-"), flat = words.join(""), out = [];
+      for (const g of gameDb) {
+        const s = `-${g.s}`;
+        const rank = g.s === q ? 0 : g.s.startsWith(q) ? 1 : s.includes(`-${q}`) ? 2 : words.every((w) => s.includes(`-${w}`)) ? 3
+          : words.every((w) => s.includes(w)) ? 4 : flat.length > 3 && g.flat.includes(flat) ? 5 : -1;
+        if (rank >= 0) out.push([rank, g, inArchive(g.ids, g.n) ? 1 : 0]);
+      }
+      // Aynı yakınlıktakilerde yaması olmayanlar öne
+      return out.sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1].s.length - b[1].s.length || (a[1].s < b[1].s ? -1 : 1)).slice(0, 40).map((x) => x[1]);
+    }
+    function renderWaitList() {
+      const box = $("wait-list"), raw = $("wait-q").value;
+      const row = (ids, n) => {
+        const p = inArchive(ids, n), had = waitOf(ids), data = `data-ids="${esc(ids.join(","))}" data-n="${esc(n)}"`;
+        const btn = p ? `<button class="mini go" type="button" data-wact="open" data-tid="${esc(p.titleId)}">Yamayı Aç</button>`
+          : `<button class="mini ${had ? "on" : ""}" type="button" data-wact="toggle" ${data} aria-pressed="${Boolean(had)}">${had ? "✓ Bekliyorsun" : "🔔 Haber Ver"}</button>`;
+        return `<div class="wait-row"><div>${esc(n)}<small>${p ? "Türkçe yaması arşivde var" : esc(ids[0])}</small></div>${btn}</div>`;
+      };
+      if (raw.trim().length < 2) {
+        const mine = Object.entries(waits).filter(([, w]) => w && w.n).sort((a, b) => (b[1].t || 0) - (a[1].t || 0));
+        box.innerHTML = mine.length ? `<div class="cmt-head" style="margin:0"><h3>Beklediklerim</h3><span>${mine.length} oyun</span></div>` + mine.map(([tid, w]) => row(waitIds(tid, w), String(w.n))).join("")
+          : `<div class="cmt-empty">Beklediğin oyunun adını yazmaya başla.</div>`;
+        return;
+      }
+      if (!gameDb) { box.innerHTML = `<div class="cmt-empty">Oyun listesi yükleniyor…</div>`; return; }
+      const hits = findGames(raw);
+      box.innerHTML = hits.length ? hits.map((g) => row(g.ids, g.n)).join("")
+        : `<div class="cmt-empty">Bu adla bir oyun bulamadık. Oyunun İngilizce adını dene ya da <a href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">Discord'dan iste</a>.</div>`;
+    }
+    async function openWaitModal(text = "") {
+      if (isBanned) return;
+      $("wait-q").value = text;
+      waitModal.classList.add("open");
+      document.body.classList.add("locked");
+      renderWaitList();
+      $("wait-list").scrollTop = 0;
+      if (!text || matchMedia("(hover: hover)").matches) setTimeout(() => $("wait-q").focus(), 120);
+      try {
+        await loadGameDb();
+        renderWaitList();
+      } catch {
+        if ($("wait-q").value.trim().length > 1) $("wait-list").innerHTML = `<div class="cmt-empty">Oyun listesi yüklenemedi. İnternetini kontrol edip tekrar dene.</div>`;
+      }
+    }
+    function closeWaitModal() {
+      waitModal.classList.remove("open");
+      syncBodyLock();
     }
 
     // ---------- Çevirmen sayfası: /YamaNX/cevirmen/swatalk ----------
@@ -2619,9 +2822,10 @@
         grid.innerHTML = `
           <div class="state">
             <b>Aradığın oyun arşivde yok gibi görünüyor</b>
-            Farklı bir oyun adı ya da Title ID dene; aradığın yama eksikse Discord üzerinden bildirebilirsin.
+            Yaması eklenince haber verelim ya da Discord'dan iste.
             <div class="state-actions">
-              <a class="btn-red" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">Discord'dan Yama İste / Bildir</a>
+              <button class="btn-red" type="button" data-wait-open="${esc(qInput.value.trim())}">🔔 Gelince Haber Ver</button>
+              <a class="btn-ghost" href="https://discord.gg/2q9WVb64Kx" target="_blank" rel="noopener">Discord'dan Yama İste</a>
             </div>
           </div>`;
         moreWrap.style.display = "none";
@@ -3337,16 +3541,18 @@
       const box = $("mod-list");
       box.innerHTML = `<div class="cmt-empty">Veriler yükleniyor…</div>`;
       try {
-        const [comments, ratings, profiles, banned, logs, announcements, replies] = await Promise.all([
+        const [comments, ratings, profiles, banned, logs, announcements, replies, waiting] = await Promise.all([
           fbReq("/comments.json").catch(() => ({})),
           fbReq("/ratings.json").catch(() => ({})),
           fbReq("/profiles.json").catch(() => ({})),
           fbReq("/banned.json").catch(() => ({})),
           fbReq('/modLogs.json?orderBy="ts"&limitToLast=80').catch(() => ({})),
           fbReq("/announcements.json").catch(() => ({})),
-          fbReq("/replies.json").catch(() => ({}))
+          fbReq("/replies.json").catch(() => ({})),
+          fbReq("/waits.json").catch(() => ({}))
         ]);
         modCache = {
+          waits: waiting || {},
           comments: comments || {},
           ratings: ratings || {},
           profiles: profiles || {},
@@ -3471,6 +3677,24 @@
               </div>
             </div>`;
         }).join("") : `<div class="cmt-empty">${q ? "Aramayla eşleşen cevap yok." : "Henüz cevap yazılmamış."}</div>`;
+      } else if (activeModTab === "waits") {
+        const map = new Map();
+        for (const byT of Object.values(modCache.waits)) {
+          for (const [tid, w] of Object.entries(byT || {})) {
+            if (!w || !w.n || w.u || inArchive(waitIds(tid, w), w.n)) continue;
+            const x = map.get(tid) || { tid, n: String(w.n), cnt: 0, last: 0 };
+            x.cnt++;
+            x.last = Math.max(x.last, Number(w.t) || 0);
+            map.set(tid, x);
+          }
+        }
+        let rows = [...map.values()].sort((a, b) => b.cnt - a.cnt || b.last - a.last);
+        if (q) rows = rows.filter((r) => norm(`${r.n} ${r.tid}`).includes(q));
+        box.innerHTML = rows.length ? rows.slice(0, 200).map((r) => `
+            <div class="wait-row">
+              <div>${esc(r.n)}<small>${esc(r.tid)} · son istek ${esc(timeAgo(r.last))}</small></div>
+              <span class="cmt-tag me" style="flex:none">${r.cnt} kişi bekliyor</span>
+            </div>`).join("") : `<div class="cmt-empty">${q ? "Aramayla eşleşen oyun yok." : "Henüz kimse bir oyun beklemiyor."}</div>`;
       } else if (activeModTab === "announce") {
         const anns = Object.entries(announcementsDb || {})
           .filter(([, a]) => a && a.text)
@@ -3805,6 +4029,30 @@
       if (active) hideModal();
       setView({ type: "fav" });
     });
+    $("acc-waits").addEventListener("click", () => { closeAccModal(); openWaitModal(); });
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-wait-open]");
+      if (b) openWaitModal(b.dataset.waitOpen);
+    });
+    $("wait-close").addEventListener("click", closeWaitModal);
+    waitModal.addEventListener("click", (e) => { if (e.target === waitModal) closeWaitModal(); });
+    let waitTimer = null;
+    $("wait-q").addEventListener("input", () => {
+      clearTimeout(waitTimer);
+      waitTimer = setTimeout(() => {
+        renderWaitList();
+        $("wait-list").scrollTop = 0;
+        if (!gameDb) loadGameDb().then(renderWaitList, () => {});
+      }, 120);
+    });
+    $("wait-list").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-wact]");
+      if (!b) return;
+      if (b.dataset.wact === "toggle") { toggleWait({ ids: b.dataset.ids.split(","), n: b.dataset.n }); return; }
+      const p = byTid(b.dataset.tid);
+      closeWaitModal();
+      if (p) openModal(p);
+    });
     $("m-fav").addEventListener("click", () => active && toggleFav(active));
     $("m-author").addEventListener("click", (e) => {
       const a = e.target.closest("[data-person]");
@@ -3833,6 +4081,7 @@
         if (dlgModal.classList.contains("open")) closeDlg(null);
         else if (annModal.classList.contains("open")) closeAnnModal();
         else if (dlModal.classList.contains("open")) closeDlModal();
+        else if (waitModal.classList.contains("open")) closeWaitModal();
         else { closeModal(); closeAccModal(); closeModModal(); closeNotifModal(); }
       }
       else if ((e.ctrlKey && e.key.toLowerCase() === "k") || (e.key === "/" && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName))) {
@@ -4337,6 +4586,7 @@
         apply();
         redrawFavs({});
         checkFavUpdates();
+        checkWaits();
         if (hit) openModal(hit, "replace");
         else if (view) {
           setPageInfo(null);
