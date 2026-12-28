@@ -509,6 +509,62 @@ jobs:
           main()
           PY
 
+      - name: Build game list for "notify me"
+        if: always() && (github.event_name != 'schedule' || github.event.schedule == '0 */6 * * *')
+        run: |
+          python3 - <<'PY'
+          # Sitedeki "Gelince Haber Ver" penceresinin oyun listesi: docs/oyunlar.txt  (Oyun adı|TitleID,TitleID)
+          import json, os, re, time, unicodedata, urllib.request
+          from pathlib import Path
+
+          DBS = [
+              "https://raw.githubusercontent.com/blawar/titledb/master/US.en.json",
+              "https://raw.githubusercontent.com/blawar/titledb/master/GB.en.json",
+          ]
+          OUT = Path("docs/oyunlar.txt")
+
+          # docs/index.html içindeki slugOf ile aynı kalmalı
+          def slug_of(name):
+              s = re.sub("[™®©'’‘`´]", "", name)
+              s = re.sub("[İIı]", "i", s).lower()
+              s = re.sub("[\u0300-\u036f]", "", unicodedata.normalize("NFKD", s))
+              return re.sub("[^a-z0-9]+", "-", s).strip("-")
+
+          def main():
+              # Zamanlanmış çalışmada günde bir kez yeter
+              if OUT.exists() and os.environ.get("GITHUB_EVENT_NAME") == "schedule" and time.gmtime().tm_hour >= 6:
+                  return
+              names = {}
+              for url in DBS:
+                  for v in json.loads(urllib.request.urlopen(url, timeout=90).read()).values():
+                      if not isinstance(v, dict) or v.get("isDemo"):
+                          continue
+                      tid = str(v.get("id") or "").upper()
+                      # Yalnızca ana oyunlar (güncelleme, eklenti ve Switch 2 oyunları değil)
+                      if not re.fullmatch("0100[0-9A-F]{8}[02468ACE]000", tid):
+                          continue
+                      name = re.sub(r"\s+", " ", str(v.get("name") or "").replace("|", " ")).strip()
+                      name = re.sub(r"^RETAIL ONLY:\s*", "", name, flags=re.I)
+                      name = re.sub(r"\s*[-–—:]?\s*Nintendo Switch\s*™?\s*2 Edition.*$", "", name, flags=re.I)[:150].strip()
+                      if name and not re.search(r"\b(demo|kiosk)\b", name, re.I):
+                          names.setdefault(tid, name)
+              games = {}
+              for tid, name in names.items():
+                  slug = slug_of(name)
+                  if slug:
+                      games.setdefault(slug, (name, []))[1].append(tid)
+              # Kaynak yarım geldiyse eldeki listeyi bozma
+              if len(games) < 10000:
+                  raise ValueError(f"Oyun listesi eksik geldi ({len(games)})")
+              OUT.write_bytes("".join(f"{n}|{','.join(sorted(t))}\n" for _, (n, t) in sorted(games.items())).encode("utf-8"))
+              print(f"Hazır: {len(games)} oyun")
+
+          try:
+              main()
+          except Exception as e:
+              print("Oyun listesi üretilemedi:", repr(e))
+          PY
+
       - name: Commit & push if changed
         if: always()
         run: |
