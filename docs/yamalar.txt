@@ -771,3 +771,5 @@ Professor Layton and the New World of Steam|01007E301AA90000|https://archive.org
 Five Hearts Under One Roof Season 2|0100994026AF6000|https://archive.org/download/YamaNX_Sertay/Five%20Hearts%20Under%20One%20Roof%20Season%202.zip|HAИN ''X'' PARK|V1.0.0|3.48 MB
 Borderlands Game of the Year Edition|010064800F66A000|https://archive.org/download/YamaNX_Sertay/Borderlands%20Game%20of%20the%20Year%20Edition.zip|Purexperiment & Onur Arslanpay / Port: HAИN ''X'' PARK|V1.0.2|238.31 MB
 Borderlands 3 Ultimate Edition|01009970122E4000|https://archive.org/download/YamaNX_Sertay/Borderlands%203%20Ultimate%20Edition.zip|Emre / Port: HAИN ''X'' PARK|V1.0.3|14.21 MB
+Borderlands The Pre-Sequel|010007400FF24000|https://archive.org/download/YamaNX_Sertay/Borderlands%20The%20Pre-Sequel.zip|HAИN ''X'' PARK|V1.0.1|1.30 MB
+Love Too Easily|0100FD201DB60000|https://archive.org/download/YamaNX_Sertay/Love%20Too%20Easily.zip|HAИN ''X'' PARK|V1.0.2|7.45 MB
