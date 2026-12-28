@@ -495,7 +495,7 @@
     .fact-v { margin-top: 4px; font-weight: 700; font-size: 15px; word-break: break-word; }
     .tid-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 12px 12px 12px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
     .tid { font: 600 15px "JetBrains Mono", monospace; letter-spacing: .04em; }
-    .mini { padding: 7px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--muted); transition: color .2s, border-color .2s; }
+    .mini { align-items: center; justify-content: center; text-align: center; padding: 7px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--muted); transition: color .2s, border-color .2s; }
     .mini:hover { color: var(--text); }
     .mini.ok { color: #16A34A; border-color: rgba(22, 163, 74, .45); }
     .note { display: none; margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: rgba(224, 162, 46, 0.08); border: 1px solid rgba(224, 162, 46, 0.32); }
@@ -675,18 +675,12 @@
       font-weight: 800; font-size: 14px; white-space: nowrap; transition: border-color .2s, color .2s;
     }
     .sheet-actions .fav-btn:hover, .sheet-actions .fav-btn.on { border-color: rgba(255, 51, 71, 0.5); color: var(--red-2); }
-    .dock-fav {
-      display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px; border-radius: 15px; flex: none;
-      background: rgba(230, 0, 18, 0.12); border: 1px solid rgba(255, 51, 71, 0.42); color: var(--text);
-      font-weight: 800; font-size: 13.5px; white-space: nowrap; transition: background .2s, border-color .2s, color .2s;
-    }
-    .dock-fav svg { width: 18px; height: 18px; fill: var(--red-2); flex: none; }
-    .dock-fav:hover { background: rgba(230, 0, 18, 0.2); border-color: var(--red-2); }
-    .dock-fav b { min-width: 20px; padding: 1px 6px; border-radius: 99px; background: var(--red); color: #fff; font-size: 11.5px; line-height: 18px; text-align: center; }
-    .dock-fav b:empty { display: none; }
-    .dock-fav.on { background: var(--red); border-color: var(--red); color: #fff; }
-    .dock-fav.on svg { fill: #fff; }
-    .dock-fav.on b { background: #fff; color: var(--red); }
+    .dock-fav { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; flex: none; color: var(--muted); transition: background .2s, color .2s; }
+    .dock-fav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
+    .dock-fav:hover { background: var(--surface-2); color: var(--text); }
+    .dock-fav.has, .dock-fav.on { color: var(--red-2); }
+    .dock-fav.has svg, .dock-fav.on svg { fill: currentColor; }
+    .dock-fav.on { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); }
     .fav-chip {
       display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px;
       background: var(--surface); border: 1px solid var(--line-2); color: var(--soft); font-weight: 800; font-size: 13px;
@@ -936,7 +930,6 @@
       .reps, .rep-form { margin-left: 6px; }
       .nav-item.nav-auth-cta { white-space: nowrap; }
       .nav-item.nav-auth-cta svg { display: none; }
-      .dlg-acts .mini { align-items: center; justify-content: center; }
     }
     @media (max-width: 365px) {
       nav .nav-item[href*="github.com"] { display: none; }
@@ -948,9 +941,8 @@
       .sheet-actions .fav-btn { height: 48px; padding: 0 15px; }
       .dock-inner { flex-direction: row; flex-wrap: wrap; align-items: center; }
       .dock-inner .search { flex: 1 1 0; padding-right: 4px; }
-      .dock-inner .seg { flex: 1 0 100%; }
-      .dock-fav { height: 40px; padding: 0 12px; gap: 6px; font-size: 12.5px; border-radius: 13px; }
-      .dock-fav svg { width: 16px; height: 16px; }
+      .dock-inner .seg { flex: 1 0 100%; order: 2; }
+      .dock-fav { width: 40px; height: 40px; order: 1; }
       .view-bar { flex-wrap: wrap; gap: 13px; padding: 16px; border-radius: 18px; scroll-margin-top: 130px; }
       .view-av { width: 48px; height: 48px; border-radius: 15px; font-size: 22px; }
       .view-info { flex: 1 1 0; }
@@ -1044,16 +1036,15 @@
         <button class="clear" id="clear" type="button" aria-label="Temizle">✕</button>
         <span class="kbd">/</span>
       </label>
-      <button class="dock-fav" id="fav-chip" type="button" aria-pressed="false" title="Favori yamaların">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/></svg>
-        <span>Favoriler</span><b id="fav-n"></b>
-      </button>
       <div class="seg" id="seg">
         <button class="on" data-sort="az">A–Z</button>
         <button data-sort="newest">En Yeni</button>
         <button data-sort="rating">Puan ↓</button>
         <button data-sort="size">Boyut ↓</button>
       </div>
+      <button class="dock-fav" id="fav-chip" type="button" aria-pressed="false" aria-label="Favorilerim" title="Favorilerim">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/></svg>
+      </button>
     </div>
   </div>
 
@@ -1221,7 +1212,7 @@
         </details>
         <details>
           <summary>Favoriye aldığım yama güncellenince nasıl haberim olur?</summary>
-          <div class="ans">Oyunun üstündeki kalbe basıp favorilerinize ekleyin. Listenizi arama çubuğundaki "Favoriler" düğmesinden veya Hesabım penceresinden açabilirsiniz. Yaması güncellendiğinde siteye bir sonraki girişinizde bildirim çanında görünür. Bunun için Google ile giriş yapmanız yeterlidir; favorileriniz tüm cihazlarınızda aynı olur.</div>
+          <div class="ans">Oyunun üstündeki kalbe basıp favorilerinize ekleyin. Listenizi arama çubuğunun sağındaki kalpten veya Hesabım penceresinden açabilirsiniz. Yaması güncellendiğinde siteye bir sonraki girişinizde bildirim çanında görünür. Bunun için Google ile giriş yapmanız yeterlidir; favorileriniz tüm cihazlarınızda aynı olur.</div>
         </details>
         <details>
           <summary>Bu siteden oyun (NSP / XCI / ROM) indirebilir miyim?</summary>
@@ -2322,8 +2313,8 @@
     function redrawFavs(before) {
       const changed = [...new Set([...Object.keys(before), ...Object.keys(favs)])].filter((t) => Boolean(before[t]) !== Boolean(favs[t]));
       const n = Object.keys(favs).filter(byTid).length;
-      $("fav-n").textContent = n || "";
-      $("acc-favs-lbl").textContent = n ? `Favorilerim (${n})` : "Favorilerim";
+      $("fav-chip").classList.toggle("has", n > 0);
+      $("fav-chip").title = $("acc-favs-lbl").textContent = n ? `Favorilerim (${n})` : "Favorilerim";
       if (active) renderFavBtn();
       if (changed.length && view && view.type === "fav") apply();
       else changed.forEach(refreshCard);
