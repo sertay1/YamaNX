@@ -709,6 +709,14 @@
     .wait-row .mini { display: inline-flex; }
     .wait-row .mini.go { background: var(--red); border-color: var(--red); color: #fff; }
     .wait-row .mini.on { color: var(--red-2); border-color: rgba(255, 51, 71, 0.5); }
+    .wait-grp summary { list-style: none; cursor: pointer; transition: border-color .2s; }
+    .wait-grp summary::-webkit-details-marker { display: none; }
+    .wait-grp summary:hover, .wait-grp[open] summary { border-color: var(--line-2); }
+    .wait-row small.who { color: var(--muted); font-size: 12.5px; margin-top: 5px; }
+    .wait-cnt::after { content: "▾"; margin-left: 5px; display: inline-block; transition: transform .2s; }
+    .wait-grp[open] .wait-cnt::after { transform: rotate(180deg); }
+    .wait-ppl { margin: 6px 0 4px 14px; padding-left: 14px; border-left: 2px solid var(--line-2); display: grid; gap: 10px; }
+    .wait-ppl .cmt-top { font-size: 13.5px; font-weight: 700; }
     .wait-foot { margin-top: 14px; font-size: 12.5px; color: var(--muted); text-align: center; }
     .wait-foot a, .wait-sheet .cmt-empty a { color: var(--red-2); font-weight: 800; }
 
@@ -3875,22 +3883,32 @@
         }).join("") : `<div class="cmt-empty">${q ? "Aramayla eşleşen cevap yok." : "Henüz cevap yazılmamış."}</div>`;
       } else if (activeModTab === "waits") {
         const map = new Map();
-        for (const byT of Object.values(modCache.waits)) {
+        const nameOf = (uid) => displayNameForUid(uid, "Takma adı yok");
+        for (const [uid, byT] of Object.entries(modCache.waits)) {
           for (const [tid, w] of Object.entries(byT || {})) {
             if (!w || !w.n || w.u || inArchive(waitIds(tid, w), w.n)) continue;
-            const x = map.get(tid) || { tid, n: String(w.n), cnt: 0, last: 0 };
-            x.cnt++;
-            x.last = Math.max(x.last, Number(w.t) || 0);
+            const x = map.get(tid) || { tid, n: String(w.n), who: [] };
+            x.who.push({ uid, t: Number(w.t) || 0 });
             map.set(tid, x);
           }
         }
-        let rows = [...map.values()].sort((a, b) => b.cnt - a.cnt || b.last - a.last);
-        if (q) rows = rows.filter((r) => norm(`${r.n} ${r.tid}`).includes(q));
+        let rows = [...map.values()];
+        for (const r of rows) r.who.sort((a, b) => b.t - a.t);
+        rows.sort((a, b) => b.who.length - a.who.length || b.who[0].t - a.who[0].t);
+        if (q) rows = rows.filter((r) => norm(`${r.n} ${r.tid} ${r.who.map((x) => `${nameOf(x.uid)} ${x.uid}`).join(" ")}`).includes(q));
         box.innerHTML = rows.length ? rows.slice(0, 200).map((r) => `
-            <div class="wait-row">
-              <div>${esc(r.n)}<small>${esc(r.tid)} · son istek ${esc(timeAgo(r.last))}</small></div>
-              <span class="cmt-tag me" style="flex:none">${r.cnt} kişi bekliyor</span>
-            </div>`).join("") : `<div class="cmt-empty">${q ? "Aramayla eşleşen oyun yok." : "Henüz kimse bir oyun beklemiyor."}</div>`;
+            <details class="wait-grp">
+              <summary class="wait-row">
+                <div>${esc(r.n)}<small>${esc(r.tid)} · son istek ${esc(timeAgo(r.who[0].t))}</small><small class="who">👤 ${esc(r.who.slice(0, 3).map((x) => nameOf(x.uid)).join(", "))}${r.who.length > 3 ? ` ve ${r.who.length - 3} kişi daha` : ""}</small></div>
+                <span class="cmt-tag me wait-cnt" style="flex:none">${r.who.length} kişi bekliyor</span>
+              </summary>
+              <div class="wait-ppl">${r.who.map((x) => `
+                <div>
+                  <div class="cmt-top"><span>${esc(nameOf(x.uid))}</span><span class="cmt-time">${esc(timeAgo(x.t))}</span></div>
+                  <div class="mod-uid" data-copy-uid="${esc(x.uid)}" title="UID kopyala">UID: ${esc(x.uid)}</div>
+                </div>`).join("")}
+              </div>
+            </details>`).join("") : `<div class="cmt-empty">${q ? "Aramayla eşleşen oyun yok." : "Henüz kimse bir oyun beklemiyor."}</div>`;
       } else if (activeModTab === "announce") {
         const anns = Object.entries(announcementsDb || {})
           .filter(([, a]) => a && a.text)
