@@ -725,7 +725,7 @@ INAZUMA ELEVEN Victory Road|0100B36008F90000|https://archive.org/download/YamaNX
 Metal Gear Solid 2 Sons of Liberty|0100A4301AA0C000|https://archive.org/download/YamaNX_Sertay/Metal%20Gear%20Solid%202%20Sons%20of%20Liberty.zip|Mechastyler|V2.1.0|1.27 GB
 Unicorn Overlord|010069401ADB8000|https://archive.org/download/YamaNX_Sertay/Unicorn%20Overlord.zip|Mechastyler|V1.05|7.66 MB
 Say No! More|01001C3012912000|https://archive.org/download/YamaNX_Sertay/Say%20No%21%20More.zip|HAИN ''X'' PARK|V1.0.1|39.35 MB
-Retro City Rampage DX|0100F17004156000|https://archive.org/download/YamaNX_Sertay/Retro%20City%20Rampage%20DX.zip||V2.0.0|7.32 MB
+Retro City Rampage DX|0100F17004156000|https://archive.org/download/YamaNX_Sertay/Retro%20City%20Rampage%20DX.zip|Abdullah Aksu|V2.0.0|7.32 MB
 The Wreck|0100085018ADC000|https://archive.org/download/YamaNX_Sertay/The%20Wreck.zip|HAИN ''X'' PARK|V1.0.0|6.58 MB
 Blacksad Under the Skin|010032000EA2C000|https://archive.org/download/YamaNX_Sertay/Blacksad%20Under%20the%20Skin.zip|HAИN ''X'' PARK||2.75 MB
 Bayonetta Origins Cereza and the Lost Demon|0100CF5010FEC000|https://archive.org/download/YamaNX_Sertay/Bayonetta%20Origins%20Cereza%20and%20the%20Lost%20Demon.zip|HAИN ''X'' PARK||3.31 MB
