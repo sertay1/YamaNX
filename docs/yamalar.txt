@@ -722,7 +722,7 @@ Danganronpa V3 Killing Harmony Anniversary Edition|010083A016192000|https://arch
 Xenoblade Chronicles 2|0100E95004038000|https://archive.org/download/YamaNX_Sertay/Xenoblade%20Chronicles%202.zip|PATRIOTS Çeviri|V3.0.1|18.73 MB
 Catherine Full Body|0100BF00112C0000|https://archive.org/download/YamaNX_Sertay/Catherine%20Full%20Body.zip|PATRIOTS Çeviri|V1.0.1a|2406.15 MB
 INAZUMA ELEVEN Victory Road|0100B36008F90000|https://archive.org/download/YamaNX_Sertay/INAZUMA%20ELEVEN%20Victory%20Road.zip|Swatalk / Güncelleme: Mechastyler|V7.3.0|618.71 MB
-Metal Gear Solid 2 Sons of Liberty|0100A4301AA0C000|https://archive.org/download/YamaNX_Sertay/Metal%20Gear%20Solid%202%20Sons%20of%20Liberty.zip|Mechastyler|V2.1.0|1.27 GB
+Metal Gear Solid 2 Sons of Liberty|0100A4301AA0C000|https://archive.org/download/YamaNX_Sertay/Metal%20Gear%20Solid%202%20Sons%20of%20Liberty.zip|PATRIOTS Çeviri|V2.1.0|1.27 GB
 Unicorn Overlord|010069401ADB8000|https://archive.org/download/YamaNX_Sertay/Unicorn%20Overlord.zip|Mechastyler|V1.05|7.66 MB
 Say No! More|01001C3012912000|https://archive.org/download/YamaNX_Sertay/Say%20No%21%20More.zip|HAИN ''X'' PARK|V1.0.1|39.35 MB
 Retro City Rampage DX|0100F17004156000|https://archive.org/download/YamaNX_Sertay/Retro%20City%20Rampage%20DX.zip|Abdullah Aksu|V2.0.0|7.32 MB
