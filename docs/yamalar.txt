@@ -561,7 +561,6 @@ The Inner World|0100B0B00B318000|https://archive.org/download/YamaNX_Sertay/The%
 The Inner World - The Last Wind Monk|0100A9D00B31A000|https://archive.org/download/YamaNX_Sertay/The%20Inner%20World%20-%20The%20Last%20Wind%20Monk%20-%20V1.0.0.zip|Swatalk|V1.0.0|16.20 MB
 The Karate Kid Street Rumble|01008AF01E3E2000|https://archive.org/download/YamaNX_Sertay/The%20Karate%20Kid%20Street%20Rumble%20-%20V1.1.6.zip|Swatalk|V1.1.6|0.41 MB
 The Last Faith|0100C69018E4A000|https://archive.org/download/YamaNX_Sertay/The%20Last%20Faith%20-%20V1.5.12435.20.1.zip|Swatalk|V1.5.12435.20.1|17.25 MB
-The Legend of Zelda Breath of the Wild|01007EF00011E000|https://archive.org/download/YamaNX_Sertay/Zelda%20Breath%20of%20the%20Wild%20-%20T%C3%BCrk%C3%A7e%20Yama.zip|Profesör Pikachu|V1.8.2|2.82 MB
 The Legend of Zelda Echoes of Wisdom|01008CF01BAAC000|https://archive.org/download/YamaNX_Sertay/The%20Legend%20of%20Zelda%20Echoes%20of%20Wisdom%20-%20V1.1.0.zip|Swatalk|V1.1.0|0.94 MB
 The Legend of Zelda Link's Awakening|01006BB00C6F0000|https://archive.org/download/YamaNX_Sertay/The%20Legend%20of%20Zelda%20Link%27s%20Awakening%20-%20V1.1.0.zip|Swatalk|V1.1.0|0.79 MB
 The Legend of Zelda Skyward Sword HD|01002DA013484000|https://archive.org/download/YamaNX_Sertay/The%20Legend%20of%20Zelda%20Skyward%20Sword%20HD%20-%20V1.0.1.zip|Swatalk|V1.0.1|1.98 MB
@@ -774,3 +773,14 @@ Borderlands 3 Ultimate Edition|01009970122E4000|https://archive.org/download/Yam
 Borderlands The Pre-Sequel|010007400FF24000|https://archive.org/download/YamaNX_Sertay/Borderlands%20The%20Pre-Sequel.zip|HAИN ''X'' PARK|V1.0.1|1.30 MB
 Love Too Easily|0100FD201DB60000|https://archive.org/download/YamaNX_Sertay/Love%20Too%20Easily.zip|HAИN ''X'' PARK|V1.0.2|7.45 MB
 The House in Fata Morgana - Dreams of the Revenants Edition|010016101100A000|https://archive.org/download/YamaNX_Sertay/The%20House%20in%20Fata%20Morgana%20-%20Dreams%20of%20the%20Revenants%20Edition.zip|mechastyler|V1.0.0|195.52 MB
+Borderlands 2|010096F00FF22000|https://archive.org/download/YamaNX_Sertay/Borderlands%202.zip|Purexperiment / Port: HAИN ''X'' PARK|V1.0.2|2.17 MB
+Tales from the Borderlands|0100F0C011A68000|https://archive.org/download/YamaNX_Sertay/Tales%20from%20the%20Borderlands.zip|HAИN ''X'' PARK|V1.0.0|60.48 MB
+Love Too Easily 2 Summer Pocha|0100B6D026FF0000|https://archive.org/download/YamaNX_Sertay/Love%20Too%20Easily%202%20Summer%20Pocha.zip|HAИN ''X'' PARK|V1.0.0|125.58 MB
+Minecraft Story Mode - The Complete Adventure|010059C002AC2000|https://archive.org/download/YamaNX_Sertay/Minecraft%20Story%20Mode%20-%20The%20Complete%20Adventure.zip|HAИN ''X'' PARK|V1.0.0|178.70 MB
+Minecraft Story Mode - Season Two|01003EF007ABA000|https://archive.org/download/YamaNX_Sertay/Minecraft%20Story%20Mode%20-%20Season%20Two.zip|HAИN ''X'' PARK|V1.0.0|370.25 MB
+Dragon's Dogma Dark Arisen|010032C00AC58000|https://archive.org/download/YamaNX_Sertay/Dragon%27s%20Dogma%20Dark%20Arisen.zip|HAИN ''X'' PARK|V1.0.1|145.86 MB
+Burnout Paradise Remastered|0100DBF01000A000|https://archive.org/download/YamaNX_Sertay/Burnout%20Paradise%20Remastered.zip|HAИN ''X'' PARK|V1.0.0|300.0 KB
+Need for Speed Hot Pursuit Remastered|010029B0118E8000|https://archive.org/download/YamaNX_Sertay/Need%20for%20Speed%20Hot%20Pursuit%20Remastered.zip|HAИN ''X'' PARK|V1.0.3|686.3 KB
+The Legend of Zelda Breath of the Wild|01007EF00011E000|https://archive.org/download/YamaNX_Sertay/Zelda%20Breath%20of%20the%20Wild.zip|Profesör Pikachu / Update: HAИN ''X'' PARK|V1.9.0|2.76 MB
+NieR Automata - The End of YoRHa Edition|0100B8E016F76000|https://archive.org/download/YamaNX_Sertay/NieR%20Automata%20-%20The%20End%20of%20YoRHa%20Edition.zip|HAИN ''X'' PARK|V1.0.3|703.29 MB
+Tomb Raider Definitive Edition|0100092021C80000|https://archive.org/download/YamaNX_Sertay/Tomb%20Raider%20Definitive%20Edition.zip|HAИN ''X'' PARK|V1.0.3|1.10 GB
