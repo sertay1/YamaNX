@@ -765,6 +765,7 @@ Alpaca Ball: Allstars Legacy Edition|0100DE70131F4000
 Alpaca Wonders Why|0100F4A01E238000
 ALPHA|01000A800B998000
 Alpha Particle|0100E24018B68000
+Alpha Squad: Tactical Shooter|0100D5C02ADB6000
 Alphadia F|0100065029936000
 Alphadia Genesis|0100C7801232C000
 Alphadia Genesis 2|01005CE015080000
@@ -2761,6 +2762,7 @@ Brainrot Card Market Simulator|01003CF0282C0000
 Brainrot: Card Match|01008BD02A2AE000
 Brainrot: Card Match 2|010027602B770000
 Brainrot: Card Match 3|010072902B77C000
+Brainrot : Card Match 4|010016502B790000
 Brainrot Clicker: Steal All|01009210282EC000
 BRAINROT: FIGHTING|01000FE02479C000
 Brainrot: Tralalero and The Lost Soul of AI|0100386025636000
@@ -6012,6 +6014,7 @@ Endless Memories|0100031013CB2000
 Endless Monday: Dreams and Deadlines|0100E8E021126000
 Endless Ocean™ Luminous|010067B017588000
 Endless Puzzle Fun Collection|0100D6A015B12000
+Endless Turn|010028102B02C000
 Endling - Extinction is Forever|0100E9400FE34000
 Endocrisis|0100A340154E6000
 Endoparasitic|0100C1302175A000
@@ -12258,6 +12261,7 @@ OBAKEIDORO 2: Chase & Seek|010044D027C72000
 Obby Battlegrounds|0100D1402AD54000
 Obby: Build a 3D Amusement Park!|010097A02824C000
 Obby Kingdom|0100BA10258A2000
+Obby Parkour: Pet Collector 3D|0100D4102B7DE000
 Obby Parkour: Squid Escape|0100765029E92000
 Object Factory|0100635016140000
 Oblivion Dreams|0100A5F025E4C000
@@ -12477,6 +12481,7 @@ Operation Zeta|0100297013C7C000
 Operencia: The Stolen Sun|01006CF00CFA4000
 Operius DX|0100C1602096E000
 Oppidum|01004D7019986000
+Opposite Cubes|01004CE02AFAE000
 OpsCam - Body Cam Shooter|0100706023C8C000
 Optical Illusion Test|010006B026BA4000
 Opus Castle|01006E4013C70000
@@ -15721,6 +15726,8 @@ Snow Squall Grip|0100091022D7C000
 Snow White: Interactive Book|0100F7F01C034000
 Snowball Collections Bubble|0100C20014B3C000
 Snowboarding The Next Phase|0100BE200C34A000
+Snowman Boyfriend: He Melts When You Kiss Him|010005A02AD46000
+Snowman Girlfriend: She Melts When You Kiss Her|0100EA702AD44000
 Snowman Story|01007F501F96E000
 SnowRunner|0100FBD013AB6000
 SNQZ|010012101DB6C000
@@ -16514,6 +16521,7 @@ SUBNET - Escape Room Adventure|0100E0D01ABB2000
 SubOcto|0100EF801C822000
 subpar pool|010030A01B686000
 Subsurface Circular|01002C80086E6000
+Subway: 0% Escape|010062302A706000
 SUBWAY MIDNIGHT|0100038019968000
 Subway Simulator - Underground Train REMASTER|0100258027918000
 Subway Simulator - Underground Train Ride Station Ultimate Driving Games|010033601B174000

@@ -784,3 +784,4 @@ Need for Speed Hot Pursuit Remastered|010029B0118E8000|https://archive.org/downl
 The Legend of Zelda Breath of the Wild|01007EF00011E000|https://archive.org/download/YamaNX_Sertay/Zelda%20Breath%20of%20the%20Wild.zip|Profesör Pikachu / Update: HAИN ''X'' PARK|V1.9.0|2.76 MB
 NieR Automata - The End of YoRHa Edition|0100B8E016F76000|https://archive.org/download/YamaNX_Sertay/NieR%20Automata%20-%20The%20End%20of%20YoRHa%20Edition.zip|HAИN ''X'' PARK|V1.0.3|703.29 MB
 Tomb Raider Definitive Edition|0100092021C80000|https://archive.org/download/YamaNX_Sertay/Tomb%20Raider%20Definitive%20Edition.zip|HAИN ''X'' PARK|V1.0.3|1.10 GB
+STEINSGATE REBOOT|01008BC024FDE000|https://archive.org/download/YamaNX_Sertay/STEINSGATE%20REBOOT.zip|mechastyler|V1.0.4|538.70 MB
