@@ -715,7 +715,6 @@ Rhythm Heaven Groove|0100D9F01D474000|https://archive.org/download/YamaNX_Sertay
 Shin Megami Tensei III HD Remaster|01003B0012DC2000|https://archive.org/download/YamaNX_Sertay/Shin%20Megami%20Tensei%20III%20HD%20Remaster.zip|PATRIOTS Çeviri & ati & hayatim_yok|V1.0.3|141.26 MB
 Fire Emblem Engage|0100A6301214E000|https://archive.org/download/YamaNX_Sertay/Fire%20Emblem%20Engage.zip|mechastyler|V2.0.0|40.85 MB
 Ni no Kuni II Revenant Kingdom PRINCES EDITION|0100BE7013E06000|https://archive.org/download/YamaNX_Sertay/Ni%20no%20Kuni%20II%20Revenant%20Kingdom%20PRINCES%20EDITION.zip|mechastyler|V1.10|118.4 MB
-Danganronpa Trigger Happy Havoc Anniversary Edition|0100A3301618E000|https://archive.org/download/YamaNX_Sertay/Danganronpa%20Trigger%20Happy%20Havoc%20Anniversary%20Edition.zip|Mechastyler|V1.0.1|135.9 MB
 Danganronpa 2 Goodbye Despair Anniversary Edition|01003A3016190000|https://archive.org/download/YamaNX_Sertay/Danganronpa%202%20Goodbye%20Despair%20Anniversary%20Edition.zip|Mechastyler|V1.0.0|136.39 MB
 Danganronpa V3 Killing Harmony Anniversary Edition|010083A016192000|https://archive.org/download/YamaNX_Sertay/Danganronpa%20V3%20Killing%20Harmony%20Anniversary%20Edition.zip|Mechastyler|V1.0.2|128.69 MB
 Xenoblade Chronicles 2|0100E95004038000|https://archive.org/download/YamaNX_Sertay/Xenoblade%20Chronicles%202.zip|PATRIOTS Çeviri|V3.0.1|18.73 MB
@@ -785,3 +784,4 @@ The Legend of Zelda Breath of the Wild|01007EF00011E000|https://archive.org/down
 NieR Automata - The End of YoRHa Edition|0100B8E016F76000|https://archive.org/download/YamaNX_Sertay/NieR%20Automata%20-%20The%20End%20of%20YoRHa%20Edition.zip|HAИN ''X'' PARK|V1.0.3|703.29 MB
 Tomb Raider Definitive Edition|0100092021C80000|https://archive.org/download/YamaNX_Sertay/Tomb%20Raider%20Definitive%20Edition.zip|HAИN ''X'' PARK|V1.0.3|1.10 GB
 STEINSGATE REBOOT|01008BC024FDE000|https://archive.org/download/YamaNX_Sertay/STEINSGATE%20REBOOT.zip|mechastyler|V1.0.4|538.70 MB
+Danganronpa Trigger Happy Havoc Anniversary Edition|0100812014172000|https://archive.org/download/YamaNX_Sertay/Danganronpa%20Trigger%20Happy%20Havoc%20Anniversary%20Edition.zip|Mechastyler|V1.0.1|137.46 MB
