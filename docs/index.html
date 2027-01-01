@@ -501,6 +501,16 @@
     .note { display: none; margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: rgba(224, 162, 46, 0.08); border: 1px solid rgba(224, 162, 46, 0.32); }
     .note-k { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
     .note-v { color: var(--note-text); font-size: 14.5px; white-space: pre-wrap; }
+    .upd { margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+    .upd-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .upd-top b { font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; }
+    .upd-top span { font-size: 12px; color: var(--faint); font-weight: 600; flex: none; }
+    .upd-txt { margin-top: 3px; font-size: 14px; line-height: 1.5; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .upd .fact-k { margin-bottom: 8px; }
+    .upd details { margin-top: 10px; }
+    .upd summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+    .upd summary:hover { color: var(--text); }
+    .upd details .upd-it { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
     .sheet-actions { display: flex; gap: 10px; margin-top: 22px; }
     .sheet-actions .btn-red { flex: 1; height: 50px; font-size: 15px; }
     .sheet-actions .mini { padding: 0 16px; }
@@ -1317,6 +1327,7 @@
           <div class="note-k">Not</div>
           <div class="note-v" id="m-note-text"></div>
         </div>
+        <div class="upd" id="m-upd" hidden></div>
         <div class="sheet-actions">
           <button class="btn-red" type="button" data-dl-chooser="1">YamaNX ile Kur</button>
           <button class="fav-btn" id="m-fav" type="button" aria-pressed="false"></button>
@@ -1576,6 +1587,7 @@
     const GIST_URL = "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt";
     // Google, gist adresini okuyamıyor (robots.txt izin vermiyor); aynı listenin sitedeki kopyası yedek olarak kullanılır
     const LIST_COPY = "/YamaNX/yamalar.txt";
+    const NOTES_URL = GIST_URL.replace("yamalar.txt", "notlar.json");
     const SITE_URL = "https://sertay1.github.io/YamaNX/";
     const BASE = "/YamaNX/";
     const COVER = "https://raw.githubusercontent.com/sertay1/YamaNX-Covers/main/";
@@ -1604,6 +1616,7 @@
     let myReplyIdx = {}, threadReplies = {}, userSubs = [], notifSeenBefore = 0;
     const openThreads = new Set(), threadSubs = new Map();
     let actState = { seen: 0, cleared: 0 }, favs = {}, favRemote = false;
+    let updNotes = {}; // Güncelleme notları: { titleId: [{ v, t, n }] }, en yenisi başta
     let pendingFav = ""; // Giriş yapmadan kalbe basıldıysa oyunun Title ID'si, "Favorilerim"e basıldıysa "list"
     let waits = {}, waitRemote = false, pendingWait = null; // Beklenen oyunlar; pendingWait: girişten sonra tamamlanacak seçim
     let gameDb = null, gameDbJob = null, archive = null;
@@ -2109,7 +2122,7 @@
         } else {
           tag = '<span class="cmt-tag staff">♥ Favori Güncellendi</span>';
           text = `${game} yaması güncellendi`;
-          extra = `<div class="notif-quote">${esc(x.text)}</div>`;
+          extra = `<div class="notif-quote">${esc(x.text)}</div>${x.note ? `<div class="notif-quote"><strong>Ne değişti?</strong> ${esc(x.note.length > 200 ? x.note.slice(0, 200) + "…" : x.note)}</div>` : ""}`;
         }
         rows.push(row(x.ts, `act ${x.ts > notifSeenBefore ? "unread" : ""}`, `role="button" tabindex="0" data-nact="${key}"`, tag, "",
           `<div class="notif-body">${text}</div>${extra}`, `data-ndel="act" data-nid="${key}"`));
@@ -2271,7 +2284,7 @@
         if (!f || !f.u || !fresh(f.u)) continue;
         const ver = f.pv && f.pv !== f.v ? `Sürüm: ${f.pv} → ${f.v}` : "";
         const size = f.ps && f.ps !== f.s ? `Boyut: ${f.ps} → ${f.s}` : "";
-        out.push({ id: `f_${tid}`, type: "fav", tid, ts: f.u, text: [ver, size].filter(Boolean).join(" · ") || "Yeni dosya yüklendi" });
+        out.push({ id: `f_${tid}`, type: "fav", tid, ts: f.u, text: [ver, size].filter(Boolean).join(" · ") || "Yeni dosya yüklendi", note: favNote(tid, f) });
       }
       for (const [tid, w] of Object.entries(waits)) {
         if (w && w.u && fresh(w.u)) out.push({ id: `w_${tid}`, type: "wait", tid: w.g || tid, ts: w.u, text: String(w.n) });
@@ -2504,6 +2517,35 @@
         showToast("Favori kaydedilemedi.", "err");
       }
     }
+    // ---------- Güncelleme notları: yönetici uygulaması Gist'teki notlar.json dosyasına yazar ----------
+    async function loadNotes() {
+      try {
+        const r = await fetch(NOTES_URL, { cache: "no-store" });
+        if (!r.ok) return; // Henüz hiç not yazılmamışsa dosya yoktur
+        const clean = {};
+        for (const [tid, items] of Object.entries(await r.json() || {})) {
+          const ok = (Array.isArray(items) ? items : []).filter((x) => x && typeof x.n === "string" && x.n.trim())
+            .map((x) => ({ v: String(x.v || ""), t: Number(x.t) || 0, n: x.n.trim() })).sort((a, b) => b.t - a.t);
+          if (ok.length) clean[tid] = ok;
+        }
+        updNotes = clean;
+        if (active) renderUpdNotes(active);
+        refreshNotifs();
+      } catch {}
+    }
+    function renderUpdNotes(p) {
+      const box = $("m-upd"), items = updNotes[p.titleId] || [];
+      box.hidden = !items.length;
+      const row = (x) => `<div class="upd-it"><div class="upd-top"><b>${esc(x.v || "Güncelleme")}</b><span>${x.t ? esc(new Date(x.t).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })) : ""}</span></div><div class="upd-txt">${esc(x.n)}</div></div>`;
+      box.innerHTML = items.length ? `<div class="fact-k">Güncelleme Notları</div>${row(items[0])}${items.length > 1 ? `<details><summary>Önceki notlar (${items.length - 1})</summary>${items.slice(1).map(row).join("")}</details>` : ""}` : "";
+    }
+    // Favori bildiriminde yalnızca o güncellemenin notu görünsün, eski sürümün notu değil
+    function favNote(tid, f) {
+      const x = (updNotes[tid] || [])[0];
+      if (!x || (x.v || "—").slice(0, 80) !== f.v) return "";
+      return f.pv !== f.v || x.t > f.u - 30 * 86400000 ? x.n : "";
+    }
+
     // Favoriye alındığı günkü sürüm, boyut ve çevirmenle listedeki farklıysa yama güncellenmiştir
     function checkFavUpdates() {
       if (!all.length || !currentUser || !favRemote) return;
@@ -3160,6 +3202,7 @@
       $("m-tid").textContent = p.titleId;
       $("m-note").style.display = p.note ? "block" : "none";
       $("m-note-text").textContent = p.note;
+      renderUpdNotes(p);
       resetMini($("m-copy"));
       renderRatingUI(p.titleId);
       $("c-list").innerHTML = `<div class="cmt-empty">Yorumlar yükleniyor…</div>`;
@@ -4849,6 +4892,7 @@
           if (location.pathname !== viewUrl()) history.replaceState(null, "", viewUrl());
           $("view-bar").scrollIntoView({ block: "start" });
         }
+        loadNotes();
         // Firebase puan/yorum/auth servisini arka planda başlat (engellense bile arşiv tam çalışır)
         initFirebase();
       } catch (err) {
