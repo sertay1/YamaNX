@@ -293,6 +293,7 @@ Aaero: Complete Edition|010097A00CC0A000
 Aarik And The Ruined Kingdom|010013C0260B4000
 Aaron - The Little Detective|01006C7017062000
 Abandon Ship|0100A46018F8E000
+Abandoned Places Mystery: Traces of Memory|0100B9E02AE7A000
 Abarenbo Tengu & Zombie Nation|010040E012A5A000
 Abathor|0100D3601BCEE000
 Abbie's Farm for kids and toddlers|0100A6B014926000
@@ -729,6 +730,7 @@ ALIEN WAR 2 DOGFIGHT|010081601B19A000
 Aliens Drive Me Crazy|01001030160F4000
 Aliens: Fireteam Elite|010083D0180A6000
 Aliens Strike|01000E5016EF6000
+Align Them! Uniform Hunks Puzzle|010002302AA5E000
 Aliisha:The Oblivion of Twin Goddesses|010049C015A02000
 Alina of the Arena|010086D01C1DE000
 Alisa Developer's Cut|0100E4E01B3F2000
@@ -1284,6 +1286,7 @@ Arcade Archives KNUCKLE HEADS|0100A1B01E6AA000
 Arcade Archives KONAMI GT|0100472026F42000
 Arcade Archives KONAMI's TABLE TENNIS|0100B600209E6000
 Arcade Archives KOUTETSU YOUSAI STRAHL|01005370123D0000
+Arcade Archives KUNG-FU TAIKUN|0100D2302A220000
 Arcade Archives KURIKINTON|01001AD014CC6000
 Arcade Archives LABYRINTH RUNNER|01002350263D4000
 Arcade Archives Land Sea Air Squad|0100C04022482000
@@ -1747,6 +1750,7 @@ ASTROSMASH|01005DB01CA9A000
 AstroWings: Space War|0100DF401249C000
 Astrune Academy|0100E4701EBB0000
 Asylum|0100C000288E6000
+At Home with Someone Special: Photo Rotation Puzzle|0100DDC02A4E8000
 At Sundown: Shots in the Dark|010032A008754000
 At Your Feet|01005A001E98E000
 Atama|01002CC01EC82000
@@ -2744,6 +2748,8 @@ Brain Memory|010026C0198D2000
 Brain Memory 2|010000301E9A0000
 Brain Memory Training Academy|0100F5D01DA3A000
 Brain On: Dot Physics|010032B01C464000
+Brain Rot Rehab Chemistry Test|0100F9802AA6A000
+Brain Rot Rehab Math Test|010048D02AA6C000
 Brain Show|0100C5501B38A000
 Brain Teaser! Spin & Build Castle|010000D023354000
 Brain Training! Art Puzzle|01001960251DA000
@@ -3699,6 +3705,7 @@ Cinderella - An Interactive Fairytale|010002200CECA000
 Cinderella: Interactive Book|0100A7501C15A000
 Cinders|01009AC00D5F4000
 Cinnabunny|010098A0234F8000
+Cipher Investigation Files -Can You Crack the Code?-|01004D902A942000
 Cipher Monk: Ancient Calculus|01009F602723A000
 Cipheur: Trivia|0100DCA024EE8000
 Circa Infinity|0100FF0015708000
@@ -5533,6 +5540,7 @@ Drone Simulator SMASH ZOMBIES|0100E05027750000
 Drone World Tour: Flight Simulator|0100F2B020D70000
 DroneRidge|010009201121C000
 Drones Attack|010003402936C000
+Drop-Dead Delicious!? Poison Mystery|010085A02AADE000
 Drop Duchy - Complete Edition|01002840271CC000
 Drop Pop|0100FE202670C000
 Drop - System Breach|010044801AF5E000
@@ -6218,6 +6226,7 @@ Everybody 1-2-Switch!™|01006F900BF8E000
 Everybody, Hearts!|0100A6900B77A000
 EVERYBODY'S GOLF HOT SHOTS|0100821020BBC000,0100EBE020BC0000
 Everybody's Home Run Rush|010013B01962A000
+Everyday Life Puzzle with Beautiful Women: Irresistible Mature Charm|0100DC102ABD0000
 Everyday♪ Today's MENU for EMIYA Family|010031B012254000
 Everything|010031F00B246000
 Evidence Destroyer|01007CE01E662000
@@ -6332,6 +6341,7 @@ Fairytale Theatre-Momotaro's Adventure-|0100FE301CFD6000
 Fairywood Survivors|0100AC502747C000
 Faith & Shield :Tower Defense Space Wars Game 2022|0100CB0018ACC000
 FAITH: The Unholy Trinity|01004150200CE000
+Fake Word Master: Contrarian Quiz|010015002AE78000
 Fakin It XL|01001AD029DFE000
 Falcon Age|0100C3F011B58000
 FALL BUDDIES|010047C025CAC000
@@ -6700,6 +6710,7 @@ Fitness Boxing feat. HATSUNE MIKU|01000C201FCDA000
 Fitness Boxing Fist of the North Star|01008DA01A400000
 Fitness Circuit|0100DB101A31A000
 Fitness Club Simulator 2027|0100E6A028EF6000
+Fitness with the Girls: Puzzle Workout|010087002ABCA000
 Five Dates|0100C7E0134BE000
 Five Hearts Under One Roof|01008A3022CDC000
 Five Hearts Under One Roof season2|0100994026AF6000
@@ -7726,6 +7737,7 @@ Grotto|010034E01517E000
 Ground Divers!|01009FA018010000
 Grounded|01006F301AE9C000
 Groundskeeper2|01008A4017AB8000
+Group Up! Brain Sorting Puzzle|010048602AF26000
 Grow: Song of The Evertree|0100409012F96000
 Grow Your Self-Esteem|01004380248FE000
 Growbot|0100A4B014F72000
@@ -7751,6 +7763,7 @@ Guess the Character|010089900C9FA000
 Guess the Flag!|010002C01F772000
 Guess the word|01005DC00D80C000
 Guided Meditations - Calm Mind|010041E029942000
+Guided Meditations - Full-Body Relax|0100030029946000
 Guided Meditations - Good Morning|01000AD029944000
 Guided Meditations - Love Yourself|01007CA029900000
 Guidus Zero|0100A04022AEE000
@@ -7913,6 +7926,7 @@ Happy Animals Mini Golf|010066C018E50000
 Happy Autopsy|0100D380294DC000
 Happy Birthdays|010083600AE9E000
 Happy Game|010031D013A4E000
+Happy Handshake Party: Whose Hand Will You Hold?|010095402AE76000
 Happy Hike|0100AF1022F6E000
 Happy Hoarder|010057A01457E000
 Happy Hotel|0100EC302213E000
@@ -8093,6 +8107,7 @@ HENOSIS|0100B8C014824000
 Henry Halfhead|0100ABE01B73C000
 Henry The Hamster Handler|010007E00A1A4000
 Hentai Academy|010033F01FCCA000
+Hentai Alert!: Stay Focused Brain Training|010012302A814000
 Hentai Anime Girls Succubus|010063201C492000
 Hentai Balls 3D: Heavy Attraction|010021E02601E000
 Hentai Balls 3D: Perfect Motion|0100642026B1C000
@@ -8726,6 +8741,8 @@ I Love Finding MORE Cats! - Collector's Edition|0100D0D017FB6000
 I Love Finding MORE Pups - Collector's Edition|01002490185D0000
 I Love Finding Pups! - Collector's Edition|010029D0171C4000
 I Love Finding Wild Friends Collector's Edition|0100DB2020DC4000
+I Married a Dragon: Tame, Evolve & Date Anime Boys|010008D02AD34000
+I Married a Dragon: Tame, Evolve & Date Anime Girls|010092902AD32000
 I, Robot|010086901F822000
 I Saw Black Clouds|01001860140B0000
 I See Red|010072101EBBC000
@@ -8764,6 +8781,7 @@ Idol Symphony|0100A5D021EFA000
 IdolDays|01002EC014BCA000
 If Found...|01006550129C6000
 If My Heart Had Wings|01001AC00ED72000
+If She Were My Girlfriend… Dream Date Outfit Puzzle|010066702ABC6000
 Ignatius|010087601886C000
 IGS Classic Arcade Collection|0100BA001821A000
 IHUGU|0100C0F00CA9C000
@@ -9030,6 +9048,7 @@ It Takes Two|010092A0172E4000
 Itadaki Smash|01000CD0171D8000
 (Italiano) Pokémon Versione Rosso Fuoco|010092302342A000
 (Italiano) Pokémon Versione Verde Foglia|01005C7023432000
+Item Dress-Up! Happy Story|01007C602A55C000
 Item Frenzy|010028202130E000
 Item Tower|01003C001CE8C000
 Itorah|01003B7018446000
@@ -9497,6 +9516,7 @@ Kid Ball Adventure|0100E35018504000
 Kid Tripp|0100C0A004C2C000
 Kiddy Memory|0100DDC018312000
 Kid's Art Coloring Book|0100B09018208000
+Kids Corner: Jigsaw Puzzle|01000AA02A56E000
 KIDS: FARM COLORING|010000001260E000
 Kids: Farm Puzzle|0100E220152A6000
 Kids Minesweeper|01000CE02AB2C000
@@ -10787,6 +10807,7 @@ Mastho is Together|01006F50152B8000
 Match|0100C61011DEA000
 Match 3 Adventure Collection|0100F3B015B14000
 Match & Crush! Aqua Park Beauties|0100366029F08000
+Match & Howl! Wild Furry Montage Puzzle|010039602AA5C000
 Match Quest : Numbers|010063C0278A8000
 Match Three: Pirates! Heir to Davy Jones|0100699012DF6000
 Match Three Pirates II|010090C016EE4000
@@ -10799,6 +10820,7 @@ Matches Puzzle 2: Classic Logic Arcade|010014C01D8B4000
 Matches Puzzle: Classic Logic Arcade|0100CEC01AD6E000
 Matchmaker Agency|01006C201DC9C000
 Matchpoint - Tennis Championships|010088D014258000
+Matchstick IQ Puzzles: Think Outside the Box|0100BA102A94E000
 Mate'Morphosis|0100EC9027FD6000
 Material Evidence|0100B14021C90000
 - Math, BFF, and Notes - 数学と親友とネタ帳|010041C01D47C000
@@ -12135,6 +12157,7 @@ No More Slimes!!|01003D40293D6000
 No More Snow|01003FA021332000
 NO MOSAIC GIRLS with SESS-AI 2.0|01006AB01AF60000
 No One Lives Under the Lighthouse|010047401ACB2000
+No One Should Live Here: The Curse of Empty Rooms: The Curse of Empty Rooms|0100D4902A542000
 No Place for Bravery|0100410016E82000
 No Place Like Home|010019301B10A000
 NO-SKIN|01002B1026E88000
@@ -12287,6 +12310,7 @@ OCTOPATH TRAVELER II|0100A3501946E000
 Octo's Balloon Challenge|0100391021FB6000
 Odallus: The Dark Call|010084300C816000
 Odd Hue Out!|0100E5801EB94000
+Odd One Out Challenge: Everyday Mind Workout|0100C9402A654000
 Odd Shape Out!|0100ADC022352000
 OddBallers™|010079A015976000
 Oddmar|01001F100FA04000
@@ -12752,6 +12776,7 @@ ParaLily|01006BA015AFE000
 Parallel|0100F8300A95C000
 Paranautical Activity|010063400B2EC000
 Paranormal Observation|01006ED027E54000
+Paranormal Photo Lab: Can You See Them?|0100AA002A944000
 Paranormal Watcher|0100BCC024304000
 PARANORMASIGHT: The Mermaid's Curse|0100FA801DB0A000
 PARANORMASIGHT: The Seven Mysteries of Honjo|01006E5019C5A000
@@ -12988,6 +13013,7 @@ Piano: Learn and Play|010038501A6B8000
 Piano Tiles 2|01006B40253E6000
 Pic-a-Pix Deluxe|01005F900416E000
 Pic-a-Pix Pieces|010065500C980000
+Pick & Learn HIRAGANA|010063702A954000
 PICK ME UP! - Rescue Rangers -|01006050129D2000
 Pick My Heart Chapter 1|010005302101E000
 Pick My Heart Chapter 2|0100370021022000
@@ -13454,6 +13480,7 @@ Pool With Me|010063E0230CE000
 POOLS|010005B02556E000
 Poolside Boys Kiss: Passion Fruits Hotel Dating Sim|01006D6024936000
 Poolside Girls Kiss: Passion Fruits Hotel Dating Sim|010056B0248C2000
+Poolside Start with Swimsuit Beauties Summer Spot the Difference|010010102AAEA000
 Poopdie - Chapter One|010051A011AD8000
 Pooplers|01005C5011086000
 Poopy Time|010024F02764C000
@@ -13886,6 +13913,7 @@ Quest of Dungeons|01001DE005012000
 Quick Brain Letter Hunt|01008610270F6000
 Quick Brain: Number Hunt|01006470270F0000
 Quick Deduction Short Mysteries|010072E027430000
+Quick & Fun! World Flag Quiz ~ Pick Letters & Train Your Brain! ~|010081A02AAE0000
 Quick Golf|010048601E5EA000
 Quick, Quack!|010090202046C000
 Quick Race|0100CB301B1C8000
@@ -13905,6 +13933,7 @@ Quiz Brain Workout|01004750243FA000
 QUIZ! Cat Proverbs Around the World|0100C58022E8E000
 Quiz Challenge Multiplayer|010027A029B28000
 Quiz: Don’t Lose to a Kid!|0100D980273E4000
+Quiz! Unbelievable War History|010097402AA66000
 QV|010015D0127D6000
 R.B.I. Baseball 17|0100B5A004302000
 R.B.I. Baseball 18|01005CC007616000
@@ -14128,6 +14157,7 @@ Real Hentai|0100F68020B32000
 Real Hentai 4|01002DA021648000
 Real Hentai 5|0100F5C0225E6000
 Real Heroes: Firefighter|010048600CC16000
+Real or Fake? Spot the Real Gem|010069A02AD10000
 Real Time Battle Shogi Online|0100C9D00F264000
 Real Truck Simulator USA Car Games - Driving Games, Parking Sim, Car Speed Racing 2022|0100973018AA2000
 Realm of Ink|0100DE3026A54000
@@ -14146,6 +14176,8 @@ Rebel Galaxy Outlaw|0100CAA01084A000
 Rebel Transmute|01004E301CB88000
 Rebirth Blossom - The Spirit Chronicles|0100FDD02AB22000
 Reborn, and You Still Want Me to Date?|010088802990C000
+Reborn as a Traffic Cone: Road to Love Boys|010031702ACCE000
+Reborn as a Traffic Cone: Road to Love Girls|0100F0202ACCC000
 Rebus Rush|0100C91021A84000
 Rec Room|010044901F00E000
 Recall: Empty Wishes|010040F020968000
@@ -15147,7 +15179,9 @@ Seven Spirits|01005EA01B978000
 Seventh Lair|0100B05019898000
 Severed|0100157004512000
 Severed Steel|0100E1C0148F8000
+Sexy Beauties & Forbidden Getaway ~A Heart-Racing Spot the Difference Game Surrounded by Gorgeous Blondes~|010065802ABBE000
 Sexy Christmas: Santa Boys|01006CD02A41C000
+Sexy Christmas: Santa Girls|0100E8602A41A000
 Sexy Erotic Xtreme Club|0100704025126000
 SF3RA|0100DCD024892000
 SGC - Short Games Collection #1|01007BB015210000
@@ -15606,6 +15640,7 @@ Slot & Learn HIRAGANA|010030901FEC8000
 Slot & Learn KANJI|01001DE01EDC0000
 Slot & Learn KATAKANA|010067D0282E4000
 Slot & Learn My Faves Hangul|0100D5702A550000
+Slot & Learn WORLD COUNTRY SHAPES|010091A02A948000
 Slot & Learn WORLD FLAGS|0100E1A029528000
 Slots Casino Game|0100F0501BB08000
 Slots & Daggers|0100A23026CF6000
@@ -15805,6 +15840,7 @@ Solitaire Crime Stories Chapter 4|01009E602711A000
 Solitaire Crime Stories Chapter 5|0100EF60271BA000
 Solitaire Crime Stories Chapter 6|010009A0271BE000
 Solitaire Deluxe Bundle - 3 in 1|01009100115C0000
+Solitaire Dreams - Magical Girl Academy|010054A028E58000
 Solitaire Dreams - Modern Princesses|010079A028E54000
 Solitaire Dreamscapes|0100097023FF2000
 Solitaire Klondike BLACK|01007D600D242000
@@ -16699,6 +16735,7 @@ Super Crate Box|0100B2D00C63A000
 SUPER CRAZY RHYTHM CASTLE|01005B7017828000,0100A120175F6000
 Super Crush KO|010030900D9A6000
 Super Cute Alien's Adventure|010075601A484000
+Super Cute! Midsummer Beach Girls Puzzle|010077002AB82000
 Super Cyborg|0100454016E2E000
 Super Dark Deception|01006B201A606000
 Super Darling Panic／スパダリ★パニック|010007B0249CA000
@@ -19494,6 +19531,7 @@ Where’s the Octopus!?|010048A025E9E000
 Where’s the Tuna!?|0100283026A82000
 Wheretheskyis|01008ED024ABE000
 Which Country Is Larger?|0100F0C01EACC000
+Which Country Is This? Around the World City Quiz|01003BF02AA70000
 Which Era Is This? Japanese History Era Guess Quiz|0100909027920000
 Which Era Is This? World History Era Guess Quiz|0100D23027B48000
 Which KANJI? So FANCY!|0100B8501FF22000
