@@ -20,6 +20,7 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.example.yamanx.data.Patch
 import com.example.yamanx.data.PatchReview
+import com.example.yamanx.data.UpdateNote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,6 +35,9 @@ import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
+/** Yamanın kurulacağı yer */
+enum class InstallTarget { EMULATOR, SWITCH }
+
 enum class SortMode(val label: String, val shortLabel: String) {
     NAME_ASC("İsim (A - Z)", "A - Z"),
     NAME_DESC("İsim (Z - A)", "Z - A"),
@@ -46,7 +50,7 @@ enum class SortMode(val label: String, val shortLabel: String) {
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
-    val currentAppVersion = "2.5.1"
+    val currentAppVersion = "2.6.0"
 
     val allPatches = mutableStateListOf<Patch>()
     val isLoading = mutableStateOf(true)
@@ -67,6 +71,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // Favorites & Sort Mode
     val favorites = mutableStateListOf<String>()
     val currentSortMode = mutableStateOf(SortMode.NAME_ASC)
+    val installTarget = mutableStateOf(InstallTarget.EMULATOR)
+
+    /** Güncelleme notları (notlar.json): Title ID -> notlar, en yenisi başta */
+    val updateNotes = mutableStateOf<Map<String, List<UpdateNote>>>(emptyMap())
 
     // GitHub Updater States
     val isUpdateAvailable = mutableStateOf(false)
@@ -120,6 +128,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     init {
         loadFavorites()
         loadSortMode()
+        if (prefs.getString("install_target", null) == InstallTarget.SWITCH.name) installTarget.value = InstallTarget.SWITCH
         prefs.getString("game_folder_uri", null)?.let {
             gameFolderUri.value = Uri.parse(it)
         }
@@ -181,6 +190,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (_: Exception) {}
 
             applyRatingsToPatches()
+        }
+    }
+
+    private fun fetchUpdateNotes() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val req = Request.Builder()
+                    .url("https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/notlar.json")
+                    .build()
+                val raw = client.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) resp.body?.string() else null // Hiç not yoksa dosya da yoktur
+                } ?: return@launch
+                val root = JSONObject(raw)
+                val map = HashMap<String, List<UpdateNote>>()
+                for (tid in root.keys()) {
+                    val arr = root.optJSONArray(tid) ?: continue
+                    val list = (0 until arr.length()).mapNotNull { i ->
+                        val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                        val text = (o.opt("n") as? String)?.trim().orEmpty()
+                        if (text.isEmpty()) null
+                        else UpdateNote((o.opt("v") as? String)?.trim().orEmpty(), o.optLong("t", 0L), text)
+                    }.sortedByDescending { it.ts }
+                    if (list.isNotEmpty()) map[tid.uppercase(Locale.US)] = list
+                }
+                withContext(Dispatchers.Main) { updateNotes.value = map }
+            } catch (_: Exception) {}
         }
     }
 
@@ -285,6 +320,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadSortMode() {
         val ord = prefs.getInt("sort_mode", 0)
         currentSortMode.value = SortMode.entries.getOrElse(ord) { SortMode.NAME_ASC }
+    }
+
+    fun setInstallTarget(target: InstallTarget) {
+        installTarget.value = target
+        prefs.edit().putString("install_target", target.name).apply()
     }
 
     fun setSortMode(mode: SortMode) {
@@ -534,6 +574,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch(Dispatchers.IO) { refreshInstalledStatus() }
             return
         }
+        fetchUpdateNotes()
         viewModelScope.launch(Dispatchers.IO) {
             val cacheFile = File(getApplication<Application>().filesDir, "yamalar_cache.txt")
             try {
@@ -791,12 +832,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private var downloadJob: kotlinx.coroutines.Job? = null
     private val cancelRequested = java.util.concurrent.atomic.AtomicBoolean(false)
-    @Volatile private var activeDownloadCall: okhttp3.Call? = null
 
     fun cancelDownload() {
         cancelRequested.set(true)
-        try { activeDownloadCall?.cancel() } catch (_: Exception) {}
-        downloadJob?.cancel()
+    }
+
+    // Uygulama kapanıyor: iş dursun ama inen kısım kalsın
+    @Volatile private var closing = false
+
+    override fun onCleared() {
+        closing = true
+        cancelRequested.set(true)
+        super.onCleared()
     }
 
     fun dismissDownload() {
@@ -814,7 +861,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         downloadFinished.value = false
         downloadProgress.value = 0f
         downloadPatchName.value = patch.name
-        downloadStatus.value = "${patch.name} indiriliyor..."
+        downloadStatus.value = "Sunucuya bağlanılıyor..."
+        val toSwitch = installTarget.value == InstallTarget.SWITCH
 
         val app = getApplication<Application>()
         DownloadService.createChannel(app)
@@ -832,9 +880,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
         downloadJob = viewModelScope.launch(Dispatchers.IO) {
             var lastNotifPct = -1
+            var lastNotifStage = ""
             fun updateNotif(progress: Int, finished: Boolean = false, status: String = "") {
-                if (!finished && progress == lastNotifPct) return
+                val stage = status.substringBefore("...").substringBefore(":").substringBefore(".")
+                if (!finished && progress == lastNotifPct && stage == lastNotifStage) return
                 lastNotifPct = progress
+                lastNotifStage = stage
                 try {
                     app.startService(Intent(app, DownloadService::class.java).apply {
                         action = DownloadService.ACTION_UPDATE
@@ -846,7 +897,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 } catch (_: Exception) {}
             }
 
-            val tempFile = File(app.cacheDir, "${patch.titleId}_temp.zip")
+            // İndirme ve gönderme kendi iş parçacıklarında ilerler; son durumu ekrana buradan yaz
+            var lastUi = ""
+            fun show(pct: Int, text: String, notif: String = text) {
+                if (text != lastUi) {
+                    lastUi = text
+                    launch(Dispatchers.Main) {
+                        if (!downloadFinished.value) {
+                            downloadProgress.value = pct / 100f
+                            downloadStatus.value = text
+                        }
+                    }
+                }
+                updateNotif(pct, status = notif)
+            }
+
+            val resumeRoot = File(app.cacheDir, "indirme")
+            val resumeDir = File(resumeRoot, patch.titleId)
+            var keepDownload = false   // Bağlantı sorunlarında inen kısım durur, tekrar denenince kaldığı yerden sürer
             val tempExtractDir = File(app.cacheDir, "extract_${patch.titleId}")
             val safeName = safeFolderName(patch.name)
             val gameDir = File(yamaNxDir, safeName)
@@ -854,72 +922,66 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val backupDir = File(yamaNxDir, "${safeName}.__yamanx_old__")
 
             try {
-                if (!yamaNxDir.exists()) yamaNxDir.mkdirs()
+                resumeRoot.listFiles()?.forEach { if (it.name != patch.titleId) it.deleteRecursively() }
+                if (!toSwitch && !yamaNxDir.exists()) yamaNxDir.mkdirs()
 
                 // Boş alan kontrolü (#54: Android'de ZIP + geçici çıkartma için ~2.2x alan gerekir)
-                val estNeed = if (patch.sizeBytes > 0L) (patch.sizeBytes * 2L + 32L * 1024 * 1024) else (48L * 1024 * 1024)
+                // Switch'e gönderirken yalnızca ZIP'in kendisi kadar yer yeter
+                val copies = if (toSwitch) 1L else 2L
+                val estNeed = if (patch.sizeBytes > 0L) (patch.sizeBytes * copies + 32L * 1024 * 1024 - FastDownload.resumableBytes(resumeDir, patch.url)) else (48L * 1024 * 1024)
                 val cacheAvail = try { StatFs(app.cacheDir.absolutePath).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
-                val extAvail = try { StatFs(yamaNxDir.absolutePath).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
+                val extAvail = if (toSwitch) Long.MAX_VALUE else try { StatFs(yamaNxDir.absolutePath).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
                 if (cacheAvail < estNeed || extAvail < estNeed) {
                     val freeMb = minOf(cacheAvail, extAvail) / (1024 * 1024)
                     val needMb = (estNeed + 1048575L) / (1024 * 1024)
                     throw Exception("Depolamada yeterli boş alan yok (${freeMb} MB boş, ~${needMb} MB gerekli)")
                 }
 
-                // Download (with cancellation & optional SHA-256 check)
-                val call = client.newCall(Request.Builder().url(patch.url).build())
-                activeDownloadCall = call
-                val digest = if (patch.sha256.isNotEmpty()) MessageDigest.getInstance("SHA-256") else null
-
-                call.execute().use { response ->
-                    if (!response.isSuccessful) throw Exception("İndirme başarısız (HTTP ${response.code})")
-                    val body = response.body ?: throw Exception("Boş yanıt")
-                    val totalBytes = body.contentLength()
-                    if (totalBytes > 0L) {
-                        val needActual = totalBytes * 2L + 24L * 1024 * 1024
-                        val availNow = try { StatFs(app.cacheDir.absolutePath).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
-                        if (availNow < needActual) throw Exception("Depolamada yeterli boş alan yok!")
+                // 4 bağlantıyla indirir; yarım kaldıysa sürdürür
+                val downloadShare = if (toSwitch) 60 else 70
+                val tempFile = FastDownload(
+                    patch.url, resumeDir,
+                    freeBytes = { try { StatFs(app.cacheDir.absolutePath).availableBytes } catch (_: Exception) { Long.MAX_VALUE } },
+                    cancelled = { cancelRequested.get() },
+                    progress = { done, total, speed, waiting ->
+                        val pct = if (total > 0) (done * downloadShare / total).toInt() else 0
+                        val mb = 1048576.0
+                        val size = if (total > 0) "%.1f / %.1f MB".format(done / mb, total / mb) else "%.1f MB".format(done / mb)
+                        if (waiting) show(pct, "Bağlantı bekleniyor... $size", "Bağlantı bekleniyor...")
+                        else show(pct, "İndiriliyor... $size" + if (speed > 0) "  •  %.1f MB/sn".format(speed / mb) else "", "İndiriliyor... %$pct")
                     }
-                    var lastUiPct = -1
-                    body.byteStream().use { inp ->
-                        tempFile.outputStream().use { out ->
-                            val buf = ByteArray(32 * 1024)
-                            var copied = 0L
-                            var read: Int
-                            while (inp.read(buf).also { read = it } != -1) {
-                                if (cancelRequested.get()) throw kotlinx.coroutines.CancellationException("İptal edildi")
-                                out.write(buf, 0, read)
-                                digest?.update(buf, 0, read)
-                                copied += read
-                                if (totalBytes > 0) {
-                                    val pct = (copied.toFloat() / totalBytes * 70f).toInt().coerceIn(0, 70)
-                                    if (pct != lastUiPct) {
-                                        lastUiPct = pct
-                                        withContext(Dispatchers.Main) {
-                                            downloadProgress.value = pct / 100f
-                                            downloadStatus.value = "${patch.name} indiriliyor... %$pct"
-                                        }
-                                        updateNotif(pct)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                activeDownloadCall = null
+                ).run()
 
                 if (cancelRequested.get()) throw kotlinx.coroutines.CancellationException("İptal edildi")
 
                 // Opsiyonel SHA-256 doğrulama (#35)
-                if (digest != null) {
+                if (patch.sha256.isNotEmpty()) {
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    tempFile.inputStream().use { inp ->
+                        val buf = ByteArray(256 * 1024)
+                        while (true) { val n = inp.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+                    }
                     val gotHex = digest.digest().joinToString("") { "%02x".format(it) }
                     if (gotHex != patch.sha256) {
                         throw Exception("Dosya bütünlüğü (SHA-256) doğrulanamadı!")
                     }
                 }
 
+                if (toSwitch) {
+                    SwitchSender.send(app, patch.titleId, patch.name, tempFile, { cancelRequested.get() }) { pct, text ->
+                        show(60 + pct * 39 / 100, text, text.substringBefore("  •"))
+                    }
+                    withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
+                        downloadProgress.value = 1f
+                        downloadStatus.value = "✅ Yama Switch'e kuruldu! Kabloyu çıkarıp oyunu açabilirsin."
+                        downloadFinished.value = true
+                        updateNotif(100, finished = true, status = "✅ Yama Switch'e kuruldu!")
+                    }
+                    return@launch
+                }
+
                 withContext(Dispatchers.Main) { downloadStatus.value = "ZIP çıkartılıyor..."; downloadProgress.value = 0.72f }
-                updateNotif(72)
+                updateNotif(72, status = "Kuruluyor...")
 
                 // Yer çok azaldığında Android önbellekteki dosyaları kendisi siler
                 if (!tempFile.exists()) throw Exception("Depolama dolmak üzere olduğu için indirilen dosya silindi. Yer açıp tekrar deneyin.")
@@ -945,7 +1007,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (cancelRequested.get()) throw kotlinx.coroutines.CancellationException("İptal edildi")
 
                 withContext(Dispatchers.Main) { downloadStatus.value = "Yama hazırlanıyor..."; downloadProgress.value = 0.80f }
-                updateNotif(80)
+                updateNotif(80, status = "Kuruluyor...")
 
                 val titleIdFolders = findAllTitleIdFolders(tempExtractDir)
                 val exefsPatchesDirs = findFoldersByName(tempExtractDir, "exefs_patches")
@@ -1021,6 +1083,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             } catch (e: Exception) {
+                keepDownload = closing || !cancelRequested.get() &&
+                    (e is DownloadException || (e is CableException && (e as? CableRefused)?.reason != SwitchCable.REASON_INSTALL))
                 val msg = if (cancelRequested.get()) "Kurulum iptal edildi." else "Hata: ${e.message ?: "Bilinmeyen hata"}"
                 withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
                     downloadStatus.value = "❌ $msg"
@@ -1028,8 +1092,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     updateNotif(0, finished = true, status = "❌ $msg")
                 }
             } finally {
-                activeDownloadCall = null
-                try { tempFile.delete() } catch (_: Exception) {}
+                if (!keepDownload) FastDownload.clear(resumeDir)
                 try { tempExtractDir.deleteRecursively() } catch (_: Exception) {}
                 try { stageDir.deleteRecursively() } catch (_: Exception) {}
             }

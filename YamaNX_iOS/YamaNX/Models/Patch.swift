@@ -80,3 +80,37 @@ public struct PatchReview: Identifiable, Hashable {
         self.isStaff = isStaff
     }
 }
+
+/// Yöneticinin yamaya yazdığı güncelleme notu
+public struct UpdateNote: Hashable {
+    public let version: String
+    public let ts: Double        // milisaniye
+    public let text: String
+
+    public var dateText: String {
+        guard ts > 0 else { return "" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "tr_TR")
+        f.dateFormat = "d MMMM yyyy"
+        return f.string(from: Date(timeIntervalSince1970: ts / 1000))
+    }
+
+    /// notlar.json: { titleId: [{ v, t, n }] }. En yeni not başa alınır, bozuk kayıtlar atlanır.
+    public static func parse(_ data: Data) -> [String: [UpdateNote]]? {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        var out: [String: [UpdateNote]] = [:]
+        for (tid, raw) in root {
+            guard let items = raw as? [Any] else { continue }
+            var list: [UpdateNote] = []
+            for case let item as [String: Any] in items {
+                let text = ((item["n"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if text.isEmpty { continue }
+                let version = ((item["v"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                list.append(UpdateNote(version: version, ts: (item["t"] as? Double) ?? 0, text: text))
+            }
+            list.sort { $0.ts > $1.ts }
+            if !list.isEmpty { out[tid.uppercased()] = list }
+        }
+        return out
+    }
+}

@@ -1654,3 +1654,20 @@ body {
   color: var(--gold);
   font-size: 13px;
 }
+
+/* Güncelleme notları */
+.upd-notes {
+  background: rgba(0, 210, 255, 0.07);
+  border: 1px solid rgba(0, 210, 255, 0.3);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.upd-notes[hidden] { display: none; }
+.upd-title { font-size: 11px; font-weight: 700; color: #4ED4FF; margin-bottom: 6px; }
+.upd-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12.5px; color: #FFFFFF; }
+.upd-top b { min-width: 0; overflow-wrap: anywhere; }
+.upd-top span { flex: none; font-size: 11px; color: var(--text-muted); }
+.upd-txt { margin-top: 3px; font-size: 12.5px; line-height: 1.5; color: #F0F0FF; white-space: pre-wrap; overflow-wrap: anywhere; }
+.upd-notes details { margin-top: 10px; }
+.upd-notes summary { cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+.upd-notes details .upd-item { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--stroke); }

@@ -33,6 +33,7 @@ public final class AppViewModel: ObservableObject {
     
     @Published public var favorites: Set<String> = []
     @Published public var installedTitleIds: Set<String> = []
+    @Published public var updateNotes: [String: [UpdateNote]] = [:]   // Güncelleme notları, en yenisi başta
     
     @Published public var downloadingPatchId: String? = nil
     @Published public var downloadProgress: Double = 0.0
@@ -201,6 +202,17 @@ public final class AppViewModel: ObservableObject {
         }
     }
 
+    private func fetchUpdateNotes() {
+        guard let url = URL(string: "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/notlar.json") else { return }
+        let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        URLSession.shared.dataTask(with: req) { [weak self] data, response, _ in
+            // Hiç not yazılmamışsa dosya yoktur
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  let data = data, let parsed = UpdateNote.parse(data) else { return }
+            DispatchQueue.main.async { self?.updateNotes = parsed }
+        }.resume()
+    }
+
     private func applyRatingsToPatches() {
         guard !allPatches.isEmpty, !ratingsCache.isEmpty else { return }
         var updated = allPatches
@@ -274,6 +286,7 @@ public final class AppViewModel: ObservableObject {
     public func fetchPatches() {
         guard let url = URL(string: "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/yamalar.txt") else { return }
         let hdUrl = URL(string: "https://raw.githubusercontent.com/sertay1/YamaNX/main/docs/hd-covers.json")
+        fetchUpdateNotes()
         
         isLoading = true
         errorMessage = nil

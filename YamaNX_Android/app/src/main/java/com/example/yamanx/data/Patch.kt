@@ -27,6 +27,9 @@ data class Patch(
         get() = name.lowercase()
 }
 
+/** Yöneticinin yamaya yazdığı güncelleme notu */
+data class UpdateNote(val version: String, val ts: Long, val text: String)
+
 data class PatchReview(
     val uid: String,
     val name: String,

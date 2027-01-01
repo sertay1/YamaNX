@@ -36,6 +36,8 @@ YamaNX uygulamasını, daha önce hiçbir yazılım tecrübem olmadan tamamen ya
 
 - **Özel Geliştirilmiş Arayüz (SDL2)**: SDL2 ile tasarlanmış ultra hızlı, akıcı, modern ve özelleştirilebilir bir Switch arayüzü. Joy-Con ve Dokunmatik Ekran ile kusursuz çalışır.
 - **Otomatik Kurulum**: Seçtiğiniz oyunun yamasını (`contents` ve `exefs_patches` dahil) tek tıkla indirir ve SD kartınızdaki doğru klasöre otomatik olarak çıkartır.
+- **Hızlı İndirme**: Yamalar aynı anda 4 bağlantıyla indirilir; internet koparsa indirme kaldığı yerden devam eder.
+- **Kabloyla Kurulum**: Yamayı PC'ye veya Android telefona indirip USB-C kabloyla doğrudan Switch'e kurabilirsiniz.
 - **Ana Menü Kısayolu Oluşturma**: Uygulama içerisindeki Ayarlar menüsünden tek tıkla Switch ana ekranına doğrudan YamaNX kısayolu ekleyebilirsiniz.
 - **Dinamik Veri Çekme & Otomatik Güncelleme**: Yamalar sürekli güncel kalacak şekilde çevrimiçi olarak listelenir; uygulama yeni sürüm çıktığında kendi içinden güncellenebilir.
 - **Arama, Sıralama ve Favoriler**: Entegre Switch klavyesi desteği ile devasa arşiv içinde istediğiniz oyunu anında arayıp bulabilir, boyuta veya isme göre sıralayabilir ve favorilerinize ekleyebilirsiniz.
@@ -74,7 +76,7 @@ Uygulamayı ilk kez tam performansla (Applet modu olmadan) kullanabilmek için b
 ---
 
 💡 **Önemli Not:**
-Nintendo Switch üzerinden doğrudan büyük boyutlu yama dosyalarını indirmek, konsolun Wi-Fi hız limitleri nedeniyle bazen uzun sürebilir. Daha hızlı bir alternatif olarak; **Benim ve Swatalk'ın Discord sunucusuna** katılıp yamaları bilgisayarınıza indirebilir ve bir Type-C kablo yardımıyla Switch'inize manuel olarak kurabilirsiniz.
+Nintendo Switch üzerinden doğrudan büyük boyutlu yama dosyalarını indirmek, konsolun Wi-Fi hız limitleri nedeniyle bazen uzun sürebilir. Daha hızlı bir alternatif olarak aşağıdaki **Kabloyla Kurulum** yöntemini kullanabilir ya da **Benim ve Swatalk'ın Discord sunucusuna** katılıp yamaları bilgisayarınıza indirebilir ve bir Type-C kablo yardımıyla Switch'inize manuel olarak kurabilirsiniz.
 
 **YamaNX Manifest Oluşturucu Kullanımı**
 
@@ -82,6 +84,17 @@ Büyük boyutlu yamaları bilgisayardan indirip SD kartınıza elinizle attığ�
 Bunu düzeltmek için:
 YamaNX_Manifest_Oluşturucu.bat dosyasını PC'deki yama klasörünün (0100X...) içine atıp çift tıklayın.
 İşlem bitince klasörün içinde oluşan YamaNX_manifest.txt belgesiyle birlikte yamanızı Switch'inize kopyalayın.)
+
+---
+
+## 🔌 Kabloyla Kurulum (PC ve Android)
+
+1. Switch'i dock'tan çıkarın ve **YamaNX → Ayarlar → Kabloyla Yama Al** ekranını açın.
+2. Switch'i USB-C kabloyla bilgisayara veya Android telefona bağlayın. Telefon izin isterse onaylayın.
+3. YamaNX PC'de veya YamaNX Android'de kurulum hedefi olarak **Switch (kabloyla)** seçin.
+4. Yamayı açıp **İndir ve Switch'e Kur** butonuna basın. Yama Switch'e otomatik kurulur.
+
+*Kablonun veri aktarımını desteklemesi gerekir. Switch, PC ve Android uygulamalarının hepsi v2.6.0 veya üstü olmalıdır.*
 
 ---
 

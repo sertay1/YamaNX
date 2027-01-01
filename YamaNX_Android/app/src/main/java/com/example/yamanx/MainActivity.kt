@@ -92,6 +92,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.yamanx.data.Patch
 import com.example.yamanx.data.PatchReview
+import com.example.yamanx.data.UpdateNote
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -1718,9 +1719,14 @@ fun PatchDetailSheet(patch: Patch, viewModel: AppViewModel, onDismiss: () -> Uni
                             }
                         }
 
+                        UpdateNotesBox(patch.titleId, viewModel, topGap = 10.dp)
+
                         Spacer(Modifier.height(14.dp))
 
-                        AnimatedContent(targetState = confirmRemove && patch.isInstalled, label = "actions_landscape") { confirming ->
+                        InstallTargetSelector(viewModel)
+                        Spacer(Modifier.height(10.dp))
+
+                        AnimatedContent(targetState = confirmRemove && patch.isInstalled && viewModel.installTarget.value == InstallTarget.EMULATOR, label = "actions_landscape") { confirming ->
                             if (confirming) {
                                 Column {
                                     Text(
@@ -1761,28 +1767,7 @@ fun PatchDetailSheet(patch: Patch, viewModel: AppViewModel, onDismiss: () -> Uni
                                         )
                                     }
                                     Spacer(Modifier.width(8.dp))
-                                    if (patch.isInstalled) {
-                                        SoftButton(
-                                            "Yamayı Kaldır", Icons.Rounded.Delete, { confirmRemove = true },
-                                            Modifier.weight(1f),
-                                            tint = Yx.RedBright, background = Yx.Red.copy(alpha = 0.10f), border = Yx.Red.copy(alpha = 0.45f),
-                                            height = 48.dp
-                                        )
-                                    } else {
-                                        GradientButton(
-                                            if (viewModel.isDownloading.value) "Başka indirme sürüyor…" else "İndir ve Kur",
-                                            Icons.Rounded.Download,
-                                            {
-                                                if (!viewModel.isDownloading.value) {
-                                                    viewModel.downloadAndInstallPatch(patch)
-                                                    close()
-                                                }
-                                            },
-                                            Modifier.weight(1f),
-                                            height = 48.dp,
-                                            enabled = !viewModel.isDownloading.value
-                                        )
-                                    }
+                                    InstallActionButton(patch, viewModel, 48.dp, Modifier.weight(1f), onRemove = { confirmRemove = true }, onStarted = { close() })
                                 }
                             }
                         }
@@ -1869,9 +1854,14 @@ fun PatchDetailSheet(patch: Patch, viewModel: AppViewModel, onDismiss: () -> Uni
                         }
                     }
 
+                    UpdateNotesBox(patch.titleId, viewModel, topGap = 10.dp)
+
                     Spacer(Modifier.height(22.dp))
 
-                    AnimatedContent(targetState = confirmRemove && patch.isInstalled, label = "actions") { confirming ->
+                    InstallTargetSelector(viewModel)
+                    Spacer(Modifier.height(12.dp))
+
+                    AnimatedContent(targetState = confirmRemove && patch.isInstalled && viewModel.installTarget.value == InstallTarget.EMULATOR, label = "actions") { confirming ->
                         if (confirming) {
                             Column {
                                 Text(
@@ -1911,27 +1901,7 @@ fun PatchDetailSheet(patch: Patch, viewModel: AppViewModel, onDismiss: () -> Uni
                                     )
                                 }
                                 Spacer(Modifier.width(10.dp))
-                                if (patch.isInstalled) {
-                                    SoftButton(
-                                        "Yamayı Kaldır", Icons.Rounded.Delete, { confirmRemove = true },
-                                        Modifier.weight(1f),
-                                        tint = Yx.RedBright, background = Yx.Red.copy(alpha = 0.10f), border = Yx.Red.copy(alpha = 0.45f),
-                                        height = 54.dp
-                                    )
-                                } else {
-                                    GradientButton(
-                                        if (viewModel.isDownloading.value) "Başka indirme sürüyor…" else "İndir ve Kur",
-                                        Icons.Rounded.Download,
-                                        {
-                                            if (!viewModel.isDownloading.value) {
-                                                viewModel.downloadAndInstallPatch(patch)
-                                                close()
-                                            }
-                                        },
-                                        Modifier.weight(1f),
-                                        enabled = !viewModel.isDownloading.value
-                                    )
-                                }
+                                InstallActionButton(patch, viewModel, 54.dp, Modifier.weight(1f), onRemove = { confirmRemove = true }, onStarted = { close() })
                             }
                         }
                     }
@@ -1942,6 +1912,56 @@ fun PatchDetailSheet(patch: Patch, viewModel: AppViewModel, onDismiss: () -> Uni
             }
         }
     }
+}
+
+private val noteAccent = Color(0xFF4ED4FF)
+
+/** Yamanın güncelleme notları; en yenisi açık, öncekiler dokununca açılır. Not yoksa hiç görünmez. */
+@Composable
+fun UpdateNotesBox(titleId: String, viewModel: AppViewModel, topGap: Dp) {
+    val notes = viewModel.updateNotes.value[titleId] ?: return
+    var showOld by remember(titleId) { mutableStateOf(false) }
+    Spacer(Modifier.height(topGap))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(noteAccent.copy(alpha = 0.08f))
+            .border(1.dp, noteAccent.copy(alpha = 0.33f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .animateContentSize()
+    ) {
+        Text("Güncelleme Notları", color = noteAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        UpdateNoteItem(notes.first())
+        if (notes.size > 1) {
+            Text(
+                if (showOld) "Önceki notları gizle" else "Önceki notlar (${notes.size - 1})",
+                color = Yx.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showOld = !showOld }
+                    .padding(vertical = 8.dp)
+            )
+            if (showOld) notes.drop(1).forEach { UpdateNoteItem(it) }
+        }
+    }
+}
+
+@Composable
+private fun UpdateNoteItem(note: UpdateNote) {
+    val date = remember(note.ts) {
+        if (note.ts <= 0L) "" else java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale.forLanguageTag("tr-TR")).format(java.util.Date(note.ts))
+    }
+    Spacer(Modifier.height(6.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(note.version.ifBlank { "Güncelleme" }, color = Yx.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        if (date.isNotEmpty()) {
+            Spacer(Modifier.width(10.dp))
+            Text(date, color = Yx.TextMuted, fontSize = 11.sp)
+        }
+    }
+    Spacer(Modifier.height(2.dp))
+    Text(note.text, color = Yx.Text, fontSize = 13.sp, lineHeight = 18.sp)
 }
 
 @Composable
@@ -2493,6 +2513,12 @@ fun SettingsScreen(viewModel: AppViewModel, onOpenGuide: () -> Unit) {
         item { UpdateCard(viewModel) }
 
         item {
+            SettingsGroup("Yamalar Nereye Kurulsun") {
+                InstallTargetSelector(viewModel, Modifier.padding(14.dp))
+            }
+        }
+
+        item {
             SettingsGroup("İzinler") {
                 SettingsRow(
                     icon = Icons.Rounded.FolderShared, accent = Yx.Blue,
@@ -2732,6 +2758,74 @@ fun SettingsRow(
     }
 }
 
+/** Kurulum hedefi: bu telefondaki emülatör ya da kabloyla bağlı Switch. Seçim hatırlanır */
+@Composable
+fun InstallTargetSelector(viewModel: AppViewModel, modifier: Modifier = Modifier) {
+    val selected = viewModel.installTarget.value
+    val enabled = !viewModel.isDownloading.value
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Yx.Surface2)
+                .border(1.dp, Yx.Stroke, RoundedCornerShape(16.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf(InstallTarget.EMULATOR to "Emülatör", InstallTarget.SWITCH to "Switch (kabloyla)").forEach { (target, label) ->
+                val on = selected == target
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (on) Yx.Red.copy(alpha = 0.22f) else Color.Transparent)
+                        .border(1.dp, if (on) Yx.Red.copy(alpha = 0.7f) else Color.Transparent, RoundedCornerShape(12.dp))
+                        .clickable(enabled = enabled) { viewModel.setInstallTarget(target) }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = if (on) Yx.Text else Yx.TextMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+        }
+        if (selected == InstallTarget.SWITCH) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Switch'te YamaNX › Ayarlar › Kabloyla Yama Al ekranını aç, telefonu USB-C kabloyla doğrudan bağla.",
+                color = Yx.TextMuted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun InstallActionButton(patch: Patch, viewModel: AppViewModel, height: Dp, modifier: Modifier, onRemove: () -> Unit, onStarted: () -> Unit) {
+    val toSwitch = viewModel.installTarget.value == InstallTarget.SWITCH
+    if (patch.isInstalled && !toSwitch) {
+        SoftButton(
+            "Yamayı Kaldır", Icons.Rounded.Delete, onRemove, modifier,
+            tint = Yx.RedBright, background = Yx.Red.copy(alpha = 0.10f), border = Yx.Red.copy(alpha = 0.45f),
+            height = height
+        )
+    } else {
+        val busy = viewModel.isDownloading.value
+        GradientButton(
+            if (busy) "Başka indirme sürüyor…" else if (toSwitch) "İndir ve Switch'e Kur" else "İndir ve Kur",
+            Icons.Rounded.Download,
+            {
+                if (!viewModel.isDownloading.value) {
+                    viewModel.downloadAndInstallPatch(patch)
+                    onStarted()
+                }
+            },
+            modifier,
+            height = height,
+            enabled = !busy
+        )
+    }
+}
+
 @Composable
 fun SettingsDivider() {
     HorizontalDivider(Modifier.padding(start = 72.dp), thickness = 1.dp, color = Yx.Stroke)
@@ -2764,15 +2858,7 @@ fun AboutScreen(viewModel: AppViewModel) {
         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
     }
 
-    val aboutText = """Merhaba, ben SertAy.
-
-YamaNX uygulamasını, daha önce hiçbir yazılım tecrübem olmadan tamamen yapay zeka desteğiyle sıfırdan geliştirmeye çalıştım. Bu nedenle ortaya çıkması uzun vaktimi alan, bolca emek içeren bir süreç oldu. Uygulamayı kullanırken herhangi bir hatayla karşılaşırsanız veya geliştirilmesi yönünde önerileriniz olursa lütfen benimle iletişim kurmaktan çekinmeyin.
-
-Yamaların yapımcısı ben değilim. Arşivde; Swatalk'ın 470'ten fazla ücretsiz yaması ve 200'den fazla Soner Çakır, Profesör Pikachu, Dede00, emre, davetsiz57 gibi pek çok çevirmen arkadaşın internetten bulduğum yamaları yer alıyor. Tespit edebildiğim tüm isimleri oyun seçim ekranına ekledim.
-
-Sürekli güncellenen arşivimize eksik yamaların eklenmesi için bana, sıfırdan çeviri istekleriniz için ise doğrudan yapımcılara yazabilirsiniz.
-
-Bana destek olmak için sosyal medya hesaplarımdan takip edebilirsiniz."""
+    val aboutText = "Merhaba, ben SertAy. Hiçbir yazılım tecrübem olmadan, tamamen yapay zeka desteği ve büyük bir emekle geliştirdiğim YamaNX ile gönüllü çevirmenlerin (Swatalk, Soner Çakır ve topluluk emekçileri) Türkçe yamalarını Switch'te tek dokunuşla kurabilmenizi hedefledim. Tüm yama arşivini incelemek, puan vermek ve yorum yazmak için sertay1.github.io/YamaNX sitemizi ziyaret edebilirsiniz. İyi oyunlar!"
 
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) {
@@ -2816,7 +2902,7 @@ Bana destek olmak için sosyal medya hesaplarımdan takip edebilirsiniz."""
                     modifier = Modifier.fillMaxWidth(0.72f)
                 )
                 Spacer(Modifier.height(16.dp))
-                MiniChip("v2.5.1", Yx.RedBright)
+                MiniChip("v2.6.0", Yx.RedBright)
             }
         }
 
@@ -2951,6 +3037,12 @@ fun DownloadDialog(viewModel: AppViewModel) {
         onDismissRequest = { if (finished) viewModel.dismissDownload() },
         properties = DialogProperties(dismissOnBackPress = finished, dismissOnClickOutside = finished)
     ) {
+        // Ekran kapanınca bazı telefonlar USB aktarımını durdurur
+        val view = androidx.compose.ui.platform.LocalView.current
+        DisposableEffect(finished) {
+            view.keepScreenOn = !finished
+            onDispose { view.keepScreenOn = false }
+        }
         Column(
             Modifier
                 .fillMaxWidth()

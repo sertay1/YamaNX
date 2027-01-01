@@ -150,6 +150,13 @@ public struct PatchDetailSheet: View {
                         .padding(.horizontal, 20)
                     }
                     
+                    // Güncelleme notları
+                    if let notes = viewModel.updateNotes[patch.titleId], !notes.isEmpty {
+                        UpdateNotesCard(notes: notes)
+                            .id(patch.titleId)
+                            .padding(.horizontal, 20)
+                    }
+                    
                     // Kurulum hedefi
                     InstallTargetPicker(viewModel: viewModel)
                         .padding(.horizontal, 20)
@@ -322,6 +329,67 @@ public struct PatchDetailSheet: View {
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+    }
+}
+
+/// En yeni not açık durur, öncekiler dokununca açılır
+private struct UpdateNotesCard: View {
+    let notes: [UpdateNote]
+    @State private var showOld = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                Text("Güncelleme Notları")
+            }
+            .font(.system(size: 12, weight: .bold))
+            .foregroundColor(Theme.neonCyan)
+
+            row(notes[0])
+
+            if notes.count > 1 {
+                Button {
+                    withAnimation { showOld.toggle() }
+                } label: {
+                    Text(showOld ? "Önceki notları gizle" : "Önceki notlar (\(notes.count - 1))")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(Theme.textMuted)
+                }
+                if showOld {
+                    ForEach(Array(notes.dropFirst().enumerated()), id: \.offset) { item in
+                        row(item.element)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Theme.neonCyan.opacity(0.07))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(Theme.neonCyan.opacity(0.3), lineWidth: 1)
+        )
+    }
+
+    private func row(_ note: UpdateNote) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(note.version.isEmpty ? "Güncelleme" : note.version)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(.white)
+                Spacer()
+                Text(note.dateText)
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.textMuted)
+            }
+            Text(note.text)
+                .font(.system(size: 13))
+                .foregroundColor(.white)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

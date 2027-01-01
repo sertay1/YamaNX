@@ -384,4 +384,74 @@ static inline std::vector<PatchReview> buildReviews(
     return list;
 }
 
+// notlar.json -> { TITLEID: [{ v, t, n }] }, en yenisi başta
+static constexpr const char* NOTES_URL = "https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/notlar.json";
+
+static inline bool parseNoteItem(const std::string& s, size_t& i, UpdateNote& out) {
+    i++; // '{'
+    while (true) {
+        skipWs(s, i);
+        if (i >= s.size()) return false;
+        if (s[i] == '}') { i++; return true; }
+        if (s[i] == ',') { i++; continue; }
+        std::string field;
+        if (!parseString(s, i, field)) return false;
+        skipWs(s, i);
+        if (i >= s.size() || s[i] != ':') return false;
+        i++;
+        skipWs(s, i);
+        if (i >= s.size()) return false;
+        bool isStr = (s[i] == '"');
+        bool isNum = (s[i] == '-' || std::isdigit((unsigned char)s[i]));
+        bool ok;
+        if (field == "n" && isStr) ok = parseString(s, i, out.text);
+        else if (field == "v" && isStr) ok = parseString(s, i, out.version);
+        else if (field == "t" && isNum) ok = parseNumber(s, i, out.ts);
+        else ok = skipValue(s, i);
+        if (!ok) return false;
+    }
+}
+
+static inline std::map<std::string, std::vector<UpdateNote>> parseNotes(const std::string& s) {
+    std::map<std::string, std::vector<UpdateNote>> out;
+    size_t i = 0;
+    skipWs(s, i);
+    if (i >= s.size() || s[i] != '{') return out;
+    i++;
+    while (true) {
+        skipWs(s, i);
+        if (i >= s.size() || s[i] == '}') return out;
+        if (s[i] == ',') { i++; continue; }
+        std::string tid;
+        if (!parseString(s, i, tid)) return out;
+        skipWs(s, i);
+        if (i >= s.size() || s[i] != ':') return out;
+        i++;
+        skipWs(s, i);
+        if (i >= s.size()) return out;
+        if (s[i] != '[') {
+            if (!skipValue(s, i)) return out;
+            continue;
+        }
+        i++;
+        std::vector<UpdateNote> list;
+        while (true) {
+            skipWs(s, i);
+            if (i >= s.size()) return out;
+            if (s[i] == ']') { i++; break; }
+            if (s[i] == ',') { i++; continue; }
+            if (s[i] == '{') {
+                UpdateNote n;
+                if (!parseNoteItem(s, i, n)) return out;
+                if (n.text.find_first_not_of(" \n\t") != std::string::npos) list.push_back(std::move(n));
+            } else if (!skipValue(s, i)) {
+                return out;
+            }
+        }
+        std::stable_sort(list.begin(), list.end(), [](const UpdateNote& a, const UpdateNote& b) { return a.ts > b.ts; });
+        std::transform(tid.begin(), tid.end(), tid.begin(), ::toupper);
+        if (!list.empty()) out[tid] = std::move(list);
+    }
+}
+
 } // namespace Community

@@ -20,6 +20,8 @@ const FB_DB = 'https://yamanx-sertay-default-rtdb.europe-west1.firebasedatabase.
 let ratingsDb = {};
 let profilesDb = {};
 const commentsCache = {};
+const NOTES_URL = 'https://gist.githubusercontent.com/sertay1/fd1ba783e1b1c57ddb0c11e2e6bf1ea7/raw/notlar.json';
+let updateNotes = {};              // Güncelleme notları: { titleId: [{ v, t, n }] }, en yenisi başta
 
 function getRatingStats(tid) {
   const m = ratingsDb[tid];
@@ -63,6 +65,40 @@ async function fetchCommunityData() {
   } catch (e) {
     console.warn('Community data fetch skipped:', e);
   }
+}
+
+async function fetchUpdateNotes() {
+  try {
+    const res = await fetch(NOTES_URL, { cache: 'no-store' });
+    if (!res.ok) return;           // Henüz hiç not yazılmamışsa dosya yoktur
+    const clean = {};
+    for (const [tid, items] of Object.entries(await res.json() || {})) {
+      const list = (Array.isArray(items) ? items : [])
+        .filter(x => x && typeof x.n === 'string' && x.n.trim())
+        .map(x => ({ v: String(x.v || ''), t: Number(x.t) || 0, n: x.n.trim() }))
+        .sort((a, b) => b.t - a.t);
+      if (list.length) clean[tid.toUpperCase()] = list;
+    }
+    updateNotes = clean;
+    if (activePatch) renderUpdateNotes(activePatch.title_id);
+  } catch (e) {
+    console.warn('Update notes fetch skipped:', e);
+  }
+}
+
+function renderUpdateNotes(tid) {
+  const box = document.getElementById('modal-upd');
+  if (!box) return;
+  const items = updateNotes[tid] || [];
+  const row = x => `
+    <div class="upd-item">
+      <div class="upd-top"><b>${escapeHtml(x.v || 'Güncelleme')}</b><span>${x.t ? new Date(x.t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''}</span></div>
+      <div class="upd-txt">${escapeHtml(x.n)}</div>
+    </div>`;
+  box.hidden = !items.length;
+  box.innerHTML = items.length ? `
+    <div class="upd-title">🔄 Güncelleme Notları</div>${row(items[0])}
+    ${items.length > 1 ? `<details><summary>Önceki notlar (${items.length - 1})</summary>${items.slice(1).map(row).join('')}</details>` : ''}` : '';
 }
 
 async function loadModalReviews(tid) {
@@ -170,6 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupEventListeners();
   fetchInitialData();
   fetchCommunityData();
+  fetchUpdateNotes();
 });
 
 function setupEventListeners() {
@@ -765,6 +802,7 @@ function openGameModal(patch) {
   }
 
   updateModalFavState();
+  renderUpdateNotes(patch.title_id);
   loadModalReviews(patch.title_id);
   modalGame.classList.add('open');
 }

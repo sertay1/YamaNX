@@ -60,7 +60,7 @@ CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -DAPP_VERSION=\"$(APP_VERSION)\" -DUPD_CA_BUND
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions
 
 ASFLAGS	:=	-g $(ARCH)
-LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
+LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map) -Wl,--wrap=sslConnectionSetVerifyOption
 
 LIBS	:= -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -larchive -llzma -llz4 -lzstd -lexpat -lSDL2_ttf -lSDL2_image -lSDL2_gfx -lSDL2 -lfreetype -lharfbuzz -lwebp -lpng16 -ljpeg -lbz2 -lz -lEGL -lglapi -ldrm_nouveau -lnx -lstdc++ -lm
 

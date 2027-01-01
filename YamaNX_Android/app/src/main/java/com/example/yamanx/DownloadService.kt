@@ -83,7 +83,7 @@ class DownloadService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.logo)
             .setContentTitle(title)
-            .setContentText(if (finished) status else "İndiriliyor... %$progress")
+            .setContentText(if (finished || status.isNotEmpty()) status else "İndiriliyor... %$progress")
             .setContentIntent(openIntent)
             .setOngoing(!finished)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)

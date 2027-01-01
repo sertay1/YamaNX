@@ -165,15 +165,10 @@ public struct AboutView: View {
                             .font(.system(size: 15, weight: .bold))
                             .foregroundColor(.white)
                         
-                        Text("Merhaba, ben SertAy. YamaNX uygulamasını daha önce hiçbir yazılım tecrübem olmadan tamamen yapay zeka desteğiyle sıfırdan geliştirmeye çalıştım. Bu sürümle birlikte artık iPhone ve iPad'inizdeki MeloNX emülatöründe de dilediğiniz oyunu tek tıkla Türkçeleştirebilirsiniz.")
+                        Text("Merhaba, ben SertAy. Hiçbir yazılım tecrübem olmadan, tamamen yapay zeka desteği ve büyük bir emekle geliştirdiğim YamaNX ile gönüllü çevirmenlerin (Swatalk, Soner Çakır ve topluluk emekçileri) Türkçe yamalarını Switch'te tek dokunuşla kurabilmenizi hedefledim. Tüm yama arşivini incelemek, puan vermek ve yorum yazmak için sertay1.github.io/YamaNX sitemizi ziyaret edebilirsiniz. İyi oyunlar!")
                             .font(.system(size: 13))
                             .foregroundColor(Theme.textMuted)
                             .lineSpacing(4)
-                        
-                        Text("Arşivde yer alan tüm çevirmen dostlarımıza (Swatalk, Soner Çakır, Sinnerclown, Profesör Pikachu, Dede00, emre, davetsiz57 ve diğerleri) emekleri için teşekkür ederiz.")
-                            .font(.system(size: 12))
-                            .foregroundColor(Theme.textMuted.opacity(0.8))
-                            .lineSpacing(3)
                     }
                     .padding(18)
                     .yxCardStyle(radius: 18)

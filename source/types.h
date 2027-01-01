@@ -22,6 +22,13 @@ struct Patch {
     int rating_count = 0;
 };
 
+// Yöneticinin yamaya yazdığı güncelleme notu
+struct UpdateNote {
+    std::string version;
+    std::string text;
+    int64_t ts = 0; // milisaniye
+};
+
 struct PatchReview {
     std::string uid;
     std::string name;

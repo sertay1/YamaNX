@@ -1068,6 +1068,8 @@ void fetchPatches(const std::string& gist_url) {
 static std::mutex g_communityMutex;
 static std::map<std::string, std::map<std::string, int>> g_ratingsMap;
 static std::map<std::string, std::pair<std::string, bool>> g_profilesMap;
+static std::mutex g_notesMutex;
+static std::map<std::string, std::vector<UpdateNote>> g_updateNotes; // Güncelleme notları (notlar.json)
 static std::mutex g_reviewsMutex;
 static std::condition_variable g_reviewsCv;
 static std::string g_reviewsReqTid = "";
@@ -1099,6 +1101,28 @@ static void requestReviewsForPatch(const std::string& tid, bool forceRetry = fal
     g_reviewsCv.notify_one();
 }
 
+static void fetchUpdateNotes() {
+    bool ok = false;
+    std::string json = Community::httpGet(Community::NOTES_URL, 6L, &ok); // Hiç not yoksa dosya da yoktur
+    if (!ok) return;
+    auto parsed = Community::parseNotes(json);
+    std::lock_guard<std::mutex> lk(g_notesMutex);
+    g_updateNotes = std::move(parsed);
+}
+
+static std::string noteHeading(const UpdateNote& n) {
+    static const char* MONTHS[] = {"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"};
+    std::string out = n.version.empty() ? "Güncelleme" : n.version;
+    if (n.ts > 0) {
+        time_t sec = (time_t)(n.ts / 1000);
+        struct tm tmv;
+        if (localtime_r(&sec, &tmv) && tmv.tm_mon >= 0 && tmv.tm_mon < 12) {
+            out += "  ·  " + std::to_string(tmv.tm_mday) + " " + MONTHS[tmv.tm_mon] + " " + std::to_string(tmv.tm_year + 1900);
+        }
+    }
+    return out;
+}
+
 static void fetchCommunityStartup() {
     if (isOfflineMode) return;
     bool okR = false, okP = false;
@@ -1122,6 +1146,7 @@ static void reviewsWorkerFunc(void* arg) {
         svcSleepThread(50000000ull);
     }
     if (appRunning && !isOfflineMode) {
+        fetchUpdateNotes();
         fetchCommunityStartup();
     }
 
@@ -3734,6 +3759,30 @@ int main(int argc, char **argv) {
                         totalRevH += rh;
                     }
                 }
+
+                // Güncelleme notları: en yenisi yorumların üstünde, öncekiler altında
+                std::vector<UpdateNote> notesSnap;
+                {
+                    std::lock_guard<std::mutex> lk(g_notesMutex);
+                    auto nit = g_updateNotes.find(tid);
+                    if (nit != g_updateNotes.end()) notesSnap = nit->second;
+                }
+                const int noteLineH = fontSmall ? TTF_FontHeight(fontSmall) : 20;
+                std::vector<std::string> noteBodies;
+                std::vector<int> noteHeights;
+                int notesH = 0, newestNoteH = 0;
+                for (size_t ni = 0; ni < notesSnap.size(); ni++) {
+                    std::string body = wrapText(sanitizeReviewText(notesSnap[ni].text), 74);
+                    int lines = 1 + (int)std::count(body.begin(), body.end(), '\n');
+                    int nh = 42 + lines * noteLineH + 12 + 10; // başlık + metin + iç boşluk + kutular arası
+                    noteBodies.push_back(body);
+                    noteHeights.push_back(nh);
+                    notesH += nh;
+                    if (ni == 0) newestNoteH = nh;
+                }
+                bool showReviews = !loadingSnap && !errorSnap && !revsSnap.empty();
+                int statusH = showReviews ? 0 : (notesSnap.empty() ? listH : std::max(52, listH - notesH));
+                totalRevH += notesH + statusH;
                 g_reviewsMaxScroll = std::max(0, totalRevH - listH);
                 if (g_reviewsScrollY > g_reviewsMaxScroll) g_reviewsScrollY = g_reviewsMaxScroll;
                 if (g_reviewsScrollY < 0) g_reviewsScrollY = 0;
@@ -3741,15 +3790,32 @@ int main(int argc, char **argv) {
                 SDL_Rect revClip = { listX, listY, listW, listH };
                 SDL_RenderSetClipRect(renderer, &revClip);
 
+                const int listItemW = (g_reviewsMaxScroll > 0) ? (listW - 14) : listW;
+                auto drawNote = [&](size_t ni, int y) {
+                    int boxH = noteHeights[ni] - 10;
+                    if (y + boxH < listY || y > listY + listH) return;
+                    UiGfx::drawAARoundedBox(renderer, listX, y, listItemW, boxH, 10, 64, 206, 255, 20);
+                    UiGfx::drawAARoundedBorder(renderer, listX, y, listItemW, boxH, 10, false, 64, 206, 255, 70);
+                    const char* lbl = (ni == 0) ? "Güncelleme Notu" : "Önceki Not";
+                    int lw = 0, lh = 0;
+                    TTF_SizeUTF8(fontBoldSmall, lbl, &lw, &lh);
+                    drawTextMidLeft(lbl, listX + 14, y + 21, {78, 212, 255, 255}, fontBoldSmall);
+                    std::string head = truncateUtf8ToWidth(noteHeading(notesSnap[ni]), fontTiny, listItemW - lw - 42);
+                    drawTextMidLeft(head.c_str(), listX + 28 + lw, y + 21, {168, 176, 202, 255}, fontTiny);
+                    drawText(noteBodies[ni].c_str(), listX + 14, y + 40, {226, 230, 246, 255}, fontSmall);
+                };
+                if (!notesSnap.empty()) drawNote(0, listY - g_reviewsScrollY);
+                const int statusMidY = listY - g_reviewsScrollY + newestNoteH + statusH / 2;
+
                 if (loadingSnap) {
-                    drawTextMidCentered("Yorumlar yükleniyor...", listX + listW / 2, listY + listH / 2, {168, 174, 200, 255}, fontSmall);
+                    drawTextMidCentered("Yorumlar yükleniyor...", listX + listW / 2, statusMidY, {168, 174, 200, 255}, fontSmall);
                 } else if (errorSnap) {
-                    drawTextMidCentered("Yorumlar yüklenemedi — yeniden denemek için (Y) basın.", listX + listW / 2, listY + listH / 2, {255, 138, 148, 255}, fontSmall);
+                    drawTextMidCentered("Yorumlar yüklenemedi — yeniden denemek için (Y) basın.", listX + listW / 2, statusMidY, {255, 138, 148, 255}, fontSmall);
                 } else if (revsSnap.empty()) {
-                    drawTextMidCentered("Henüz puan veya yorum yapılmamış.", listX + listW / 2, listY + listH / 2, {154, 162, 188, 255}, fontSmall);
+                    drawTextMidCentered("Henüz puan veya yorum yapılmamış.", listX + listW / 2, statusMidY, {154, 162, 188, 255}, fontSmall);
                 } else {
-                    int curY = listY - g_reviewsScrollY;
-                    int itemW = (g_reviewsMaxScroll > 0) ? (listW - 14) : listW;
+                    int curY = listY - g_reviewsScrollY + newestNoteH;
+                    int itemW = listItemW;
                     for (size_t ri = 0; ri < revsSnap.size(); ri++) {
                         const auto& rev = revsSnap[ri];
                         int rh = rowHeights[ri];
@@ -3787,14 +3853,20 @@ int main(int argc, char **argv) {
                         }
                         curY += rh;
                     }
-
-                    if (g_reviewsMaxScroll > 0) {
-                        int sbX = listX + listW - 6;
-                        int thumbH = std::max(30, (listH * listH) / totalRevH);
-                        int thumbY = listY + (g_reviewsScrollY * (listH - thumbH)) / g_reviewsMaxScroll;
-                        UiGfx::drawAARoundedBox(renderer, sbX, listY, 6, listH, 3, 255, 255, 255, 32);
-                        UiGfx::drawAARoundedBox(renderer, sbX, thumbY, 6, thumbH, 3, 255, 62, 80, 225);
+                }
+                {
+                    int ny = listY - g_reviewsScrollY + (totalRevH - notesH) + newestNoteH;
+                    for (size_t ni = 1; ni < notesSnap.size(); ni++) {
+                        drawNote(ni, ny);
+                        ny += noteHeights[ni];
                     }
+                }
+                if (g_reviewsMaxScroll > 0) {
+                    int sbX = listX + listW - 6;
+                    int thumbH = std::max(30, (listH * listH) / totalRevH);
+                    int thumbY = listY + (g_reviewsScrollY * (listH - thumbH)) / g_reviewsMaxScroll;
+                    UiGfx::drawAARoundedBox(renderer, sbX, listY, 6, listH, 3, 255, 255, 255, 32);
+                    UiGfx::drawAARoundedBox(renderer, sbX, thumbY, 6, thumbH, 3, 255, 62, 80, 225);
                 }
                 SDL_RenderSetClipRect(renderer, NULL);
 
