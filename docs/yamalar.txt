@@ -767,7 +767,6 @@ The Wolf Among Us Remastered|0100E000276F6000|https://archive.org/download/YamaN
 Five Hearts Under One Roof|01008A3022CDC000|https://archive.org/download/YamaNX_Sertay/Five%20Hearts%20Under%20One%20Roof.zip|HAИN ''X'' PARK|V1.0.0|1.48 MB
 Professor Layton and the New World of Steam|01007E301AA90000|https://archive.org/download/YamaNX_Sertay/Professor%20Layton%20and%20the%20New%20World%20of%20Steam.zip|Yapımcı: ebuone / Port: mechastyler|V1.0.2|64.63 MB
 Five Hearts Under One Roof Season 2|0100994026AF6000|https://archive.org/download/YamaNX_Sertay/Five%20Hearts%20Under%20One%20Roof%20Season%202.zip|HAИN ''X'' PARK|V1.0.0|3.48 MB
-Borderlands Game of the Year Edition|010064800F66A000|https://archive.org/download/YamaNX_Sertay/Borderlands%20Game%20of%20the%20Year%20Edition.zip|Purexperiment & Onur Arslanpay / Port: HAИN ''X'' PARK|V1.0.2|238.31 MB
 Borderlands 3 Ultimate Edition|01009970122E4000|https://archive.org/download/YamaNX_Sertay/Borderlands%203%20Ultimate%20Edition.zip|Emre / Port: HAИN ''X'' PARK|V1.0.3|14.21 MB
 Borderlands The Pre-Sequel|010007400FF24000|https://archive.org/download/YamaNX_Sertay/Borderlands%20The%20Pre-Sequel.zip|HAИN ''X'' PARK|V1.0.1|1.30 MB
 Love Too Easily|0100FD201DB60000|https://archive.org/download/YamaNX_Sertay/Love%20Too%20Easily.zip|HAИN ''X'' PARK|V1.0.2|7.45 MB
@@ -785,3 +784,5 @@ NieR Automata - The End of YoRHa Edition|0100B8E016F76000|https://archive.org/do
 Tomb Raider Definitive Edition|0100092021C80000|https://archive.org/download/YamaNX_Sertay/Tomb%20Raider%20Definitive%20Edition.zip|HAИN ''X'' PARK|V1.0.3|1.10 GB
 STEINSGATE REBOOT|01008BC024FDE000|https://archive.org/download/YamaNX_Sertay/STEINSGATE%20REBOOT.zip|mechastyler|V1.0.4|538.70 MB
 Danganronpa Trigger Happy Havoc Anniversary Edition|0100812014172000|https://archive.org/download/YamaNX_Sertay/Danganronpa%20Trigger%20Happy%20Havoc%20Anniversary%20Edition.zip|Mechastyler|V1.0.1|137.46 MB
+Wolfenstein Youngblood|01003BD00CAAE000|https://archive.org/download/YamaNX_Sertay/Wolfenstein%20Youngblood.zip|HAИN ''X'' PARK|V1.5|581.3 KB
+Borderlands Game of the Year Edition|010064800F66A000|https://archive.org/download/YamaNX_Sertay/Borderlands%20Game%20of%20the%20Year%20Edition.zip|Purexperiment & Onur Arslanpay / Port: HAИN ''X'' PARK|V1.0.2|635.6 KB
