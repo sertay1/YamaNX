@@ -805,6 +805,13 @@
 
     /* ---------- ÖZEL DİYALOG, İNDİRME SEÇİCİ & TOAST ---------- */
     .modal.top-layer { z-index: 250; }
+    #nick-modal { z-index: 240; }
+    .nick-err { min-height: 20px; margin-top: 8px; font-size: 13.5px; color: #ff8a94; }
+    [data-theme="light"] .nick-err { color: var(--red); }
+    .nick-foot { display: flex; justify-content: center; gap: 18px; margin-top: 14px; }
+    .nick-foot button { font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+    .nick-foot button:hover { color: var(--text); }
+    #nick-save { width: 100%; height: 46px; justify-content: center; margin-top: 4px; }
     .dlg-sheet { padding: 24px 26px; width: min(460px, 100%); }
     .dlg-title { font-family: var(--display); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; padding-right: 34px; }
     .dlg-desc { margin-top: 8px; font-size: 13.5px; color: var(--muted); line-height: 1.55; white-space: pre-line; }
@@ -1289,7 +1296,7 @@
         </details>
         <details>
           <summary>Puan vermek ve yorum yapmak için neden Google girişi isteniyor?</summary>
-          <div class="ans">Google girişi yalnızca bot ve spam yorumları engellemek içindir. E-posta adresiniz veya Google profil bilgileriniz veritabanında saklanmaz ve paylaşılmaz; yalnızca seçtiğiniz kullanıcı adı, yorumlarınız, cevaplarınız ve beğenileriniz görünür. Favorilerinizi sizden başkası göremez; beklediğiniz oyunları yalnızca site yöneticisi görebilir. Puan ve yorumunuzu dilediğiniz zaman silebilirsiniz.</div>
+          <div class="ans">Google girişi yalnızca bot ve spam yorumları engellemek içindir. E-posta adresiniz veya Google profil bilgileriniz veritabanında saklanmaz ve paylaşılmaz; yalnızca seçtiğiniz kullanıcı adı, yorumlarınız, cevaplarınız ve beğenileriniz görünür. Giriş yaptıktan sonra bir kullanıcı adı seçmeniz gerekir. Favorilerinizi sizden başkası göremez; beklediğiniz oyunları yalnızca site yöneticisi görebilir. Puan ve yorumunuzu dilediğiniz zaman silebilirsiniz.</div>
         </details>
         <details>
           <summary>Favoriye aldığım yama güncellenince nasıl haberim olur?</summary>
@@ -1562,6 +1569,21 @@
   </div>
 
   <!-- Site İçi Özel Onay / Giriş Diyaloğu (Tarayıcı alert/confirm/prompt yerine) -->
+  <!-- Zorunlu kullanıcı adı: giriş yapan herkes seçmeden devam edemez, bu yüzden kapatma düğmesi yok -->
+  <div class="modal" id="nick-modal" role="dialog" aria-modal="true" aria-labelledby="nick-title">
+    <form class="sheet dlg-sheet" id="nick-form">
+      <div class="dlg-title" id="nick-title" style="padding-right:0">Kullanıcı adını seç</div>
+      <div class="dlg-desc">Devam etmek için bir kullanıcı adı belirlemen gerekiyor. Yorumlarında bu ad görünür ve sonradan değiştirilemez.</div>
+      <input class="cmt-in dlg-in" id="nick-in" type="text" maxlength="24" placeholder="Kullanıcı adın (2–24 karakter)" aria-label="Kullanıcı adı" aria-describedby="nick-err" autocomplete="nickname">
+      <div class="nick-err" id="nick-err" role="alert"></div>
+      <button class="btn-red" id="nick-save" type="submit">Kaydet ve Devam Et</button>
+      <div class="nick-foot">
+        <button type="button" id="nick-logout">Çıkış Yap</button>
+        <button type="button" id="nick-delete">Hesabımı Sil</button>
+      </div>
+    </form>
+  </div>
+
   <div class="modal top-layer" id="dlg-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <div class="sheet dlg-sheet">
       <button class="x" id="dlg-x" aria-label="Kapat">✕</button>
@@ -1642,6 +1664,7 @@
     const openThreads = new Set(), threadSubs = new Map();
     let actState = { seen: 0, cleared: 0 }, favs = {}, favRemote = false;
     let updNotes = {}; // Güncelleme notları: { titleId: [{ v, t, n }] }, en yenisi başta
+    let profileKnown = false; // Profil gerçekten okundu mu
     let pendingFav = ""; // Giriş yapmadan kalbe basıldıysa oyunun Title ID'si, "Favorilerim"e basıldıysa "list"
     let waits = {}, waitRemote = false, pendingWait = null; // Beklenen oyunlar; pendingWait: girişten sonra tamamlanacak seçim
     let gameDb = null, gameDbJob = null, archive = null;
@@ -1696,7 +1719,7 @@
     const uiPrompt = (opts) => openDialog({ ...opts, input: true });
 
     function syncBodyLock() {
-      const anyOpen = [modal, accModal, modModal, notifModal, waitModal, annModal, dlModal, dlgModal].some((m) => m.classList.contains("open"));
+      const anyOpen = [modal, accModal, modModal, notifModal, waitModal, annModal, dlModal, dlgModal, $("nick-modal")].some((m) => m.classList.contains("open"));
       if (!anyOpen) document.body.classList.remove("locked");
     }
 
@@ -1825,6 +1848,37 @@
     }
 
     // KVKK: Kullanıcının kendi hesabını, kullanıcı adını, tüm yorum ve puanlarını kalıcı olarak silmesi (#45)
+    // Kullanıcı adı da Google girişi gibi zorunlu. Profil okunamadıysa (bağlantı hatası) adı olan kişiye yanlışlıkla sorulmaz.
+    const needNick = () => Boolean(currentUser && !isBanned && profileKnown && !userProfile);
+    function syncNickWall() {
+      const box = $("nick-modal"), open = box.classList.contains("open"), need = needNick();
+      if (need === open) return;
+      box.classList.toggle("open", need);
+      if (need) {
+        $("nick-in").value = "";
+        $("nick-err").textContent = "";
+        document.body.classList.add("locked");
+        setTimeout(() => $("nick-in").focus(), 120);
+      } else syncBodyLock();
+    }
+    // Girişten önce basılan kalp / "Haber Ver", kullanıcı adı da seçilince tamamlanır
+    function runPending() {
+      if (!currentUser || (!userProfile && !isBanned)) return;
+      if (pendingFav && favRemote) {
+        const want = pendingFav;
+        pendingFav = "";
+        if (!isBanned) {
+          if (want === "list") setView({ type: "fav" });
+          else if (byTid(want) && !favs[want]) toggleFav(byTid(want));
+        }
+      }
+      if (pendingWait && waitRemote) {
+        const want = pendingWait;
+        pendingWait = null;
+        if (!isBanned && !waitOf(want.ids)) toggleWait(want);
+      }
+    }
+
     async function deleteMyAccountAndData() {
       if (!currentUser) return;
       const left = Math.ceil((30000 - (Date.now() - lastCommentAt)) / 1000);
@@ -1887,6 +1941,7 @@
 
     function updateAuthUI() {
       applyBanWall();
+      syncNickWall();
       const btn = $("auth-btn"), modBtn = $("mod-open");
       if (currentUser) {
         btn.classList.remove("nav-auth-cta");
@@ -1906,12 +1961,12 @@
         renderCommentFormState(active.titleId);
         renderCommentList(active.titleId);
       }
+      runPending();
     }
 
     function attachFirebaseAuth() {
       if (!fbAuth || !fbDb || !fbMod) return;
       fbMod.onAuthStateChanged(fbAuth, async (user) => {
-        const wasLoggedOut = !currentUser;
         if (unsubUserBan) { unsubUserBan(); unsubUserBan = null; }
         if (unsubUserNotices) { unsubUserNotices(); unsubUserNotices = null; }
         stopUserSocial();
@@ -1920,6 +1975,7 @@
         isBanned = false;
         banInfo = null;
         userProfile = null;
+        profileKnown = false;
         myUserComments = {};
         myNoticesDb = {};
         if (user) {
@@ -1927,8 +1983,10 @@
             const [adm, ban, prof] = await Promise.all([
               fbReq(`/admins/${user.uid}.json`).catch(() => null),
               fbReq(`/banned/${user.uid}.json`).catch(() => null),
-              fbReq(`/profiles/${user.uid}.json`).catch(() => null)
+              fbReq(`/profiles/${user.uid}.json`).catch(() => undefined)
             ]);
+            if (currentUser !== user) return; // Bu arada hesap değişti
+            profileKnown = prof !== undefined;
             isAdmin = adm === true;
             isBanned = Boolean(ban);
             banInfo = (ban && typeof ban === "object") ? ban : null;
@@ -1955,9 +2013,6 @@
         startUserSocial(user);
         updateAuthUI();
         updateNotifBadge();
-        if (user && !isBanned && !userProfile && wasLoggedOut && !active && !waitModal.classList.contains("open")) {
-          openAccModal(true);
-        }
       });
     }
 
@@ -2010,8 +2065,9 @@
         if (currentUser && profilesDb[currentUser.uid] && profilesDb[currentUser.uid].name) {
           userProfile = profilesDb[currentUser.uid];
           updateAuthUI();
-        } else if (active) {
-          renderCommentList(active.titleId);
+        } else {
+          if (currentUser && !userProfile && !profileKnown) { profileKnown = true; syncNickWall(); }
+          if (active) renderCommentList(active.titleId);
         }
       }, () => {});
 
@@ -2508,17 +2564,12 @@
       refreshNotifs();
     }
     function onRemoteFavs(remote) {
-      const before = favs, first = !favRemote, want = pendingFav;
+      const before = favs, first = !favRemote;
       favRemote = true;
       favs = remote;
       redrawFavs(before);
       checkFavUpdates();
-      if (!first || !want) return;
-      // Giriş yapmadan basılan kalbi girişten sonra tamamla
-      pendingFav = "";
-      if (isBanned) return;
-      if (want === "list") setView({ type: "fav" });
-      else if (byTid(want) && !favs[want]) toggleFav(byTid(want));
+      if (first) runPending();
     }
     function favSignIn(want) {
       pendingFav = want;
@@ -2613,14 +2664,12 @@
       refreshNotifs();
     }
     function onRemoteWaits(remote) {
-      const first = !waitRemote, want = pendingWait;
+      const first = !waitRemote;
       waitRemote = true;
       waits = remote;
       checkWaits();
       redrawWaits();
-      if (!first || !want) return;
-      pendingWait = null;
-      if (!isBanned && !waitOf(want.ids)) toggleWait(want);
+      if (first) runPending();
     }
     // Beklenen oyun arşive eklendiyse bildirimi oluştur; 30 gün sonra listeden düşür
     function checkWaits() {
@@ -4374,6 +4423,7 @@
       try { localStorage.setItem("yamanx-theme", next); } catch {}
     });
     window.addEventListener("keydown", (e) => {
+      if (needNick() && !dlgModal.classList.contains("open")) return; // Önce kullanıcı adı
       if (e.key === "Escape") {
         if (dlgModal.classList.contains("open")) closeDlg(null);
         else if (annModal.classList.contains("open")) closeAnnModal();
@@ -4429,6 +4479,30 @@
     accModal.addEventListener("click", (e) => { if (e.target === accModal) closeAccModal(); });
     $("acc-logout").addEventListener("click", async () => { closeAccModal(); if (fbMod && fbAuth) await fbMod.signOut(fbAuth); });
     $("acc-delete").addEventListener("click", deleteMyAccountAndData);
+    $("nick-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = $("nick-save"), errEl = $("nick-err");
+      errEl.textContent = "";
+      btn.disabled = true;
+      try {
+        await saveNickname($("nick-in").value);
+        showToast("Hoş geldin! Kullanıcı adın kaydedildi ✓", "ok");
+      } catch (err) {
+        if (await recheckBan()) { syncNickWall(); return; }
+        errEl.textContent = /^HTTP|fetch/i.test(err.message || "") ? "Kaydedilemedi, biraz sonra tekrar dene." : err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    $("nick-logout").addEventListener("click", async () => {
+      pendingFav = ""; pendingWait = null;
+      if (fbMod && fbAuth) await fbMod.signOut(fbAuth);
+    });
+    $("nick-delete").addEventListener("click", deleteMyAccountAndData);
+    // Sekme tuşuyla arkadaki sayfaya geçilmesin
+    document.addEventListener("focusin", (e) => {
+      if (needNick() && !dlgModal.classList.contains("open") && !$("nick-modal").contains(e.target)) $("nick-in").focus();
+    });
     $("acc-nick-save").addEventListener("click", async () => {
       const btn = $("acc-nick-save"), hint = $("acc-nick-hint");
       btn.disabled = true;
